@@ -1,0 +1,27 @@
+<div class="paint container">
+  <app-page-intro
+    emoji="🖌️"
+    title="Pedro Paint"
+    subtitle="Pincel, spray, balde de tinta, formas, carimbos e espelho para pintar o que você imaginar."
+    color="pink"
+  />
+
+  <app-paint-studio (saved)="keep($event)" />
+
+  @let result = keepResult();
+
+  @if (result.status === 'saved') {
+    <p class="paint__message paint__message--saved" role="status">
+      <span aria-hidden="true">🖼️</span>
+      <span>
+        “{{ result.title }}” foi para a sua pasta.
+        <a class="paint__link" routerLink="/desenhos">Ver em Meus desenhos</a>
+      </span>
+    </p>
+  } @else if (result.status === 'error') {
+    <p class="paint__message paint__message--error" role="alert">
+      <span aria-hidden="true">⚠️</span>
+      Não deu para guardar o quadro neste aparelho. Tente baixar o arquivo.
+    </p>
+  }
+</div>

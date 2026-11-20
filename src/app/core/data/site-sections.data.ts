@@ -27,6 +27,14 @@ export const SITE_SECTIONS: readonly SiteSection[] = [
     color: 'orange',
   },
   {
+    id: 'pedro-paint',
+    label: 'Pedro Paint',
+    route: '/pedro-paint',
+    emoji: '🖌️',
+    description: 'Meu programa de pintura: pincel, spray, balde de tinta, formas, carimbos e espelho.',
+    color: 'pink',
+  },
+  {
     id: 'galeria',
     label: 'Galeria',
     route: '/galeria',
@@ -165,7 +173,7 @@ export const PRIMARY_SECTIONS: readonly SiteSection[] = ['inicio', 'falar', 'des
  */
 export const NAVIGATION_GROUPS: readonly NavigationGroup[] = [
   { id: 'comecar', label: 'Começar', sections: ['inicio', 'falar'].map(findSection) },
-  { id: 'criar', label: 'Criar', sections: ['desenhos', 'pedro-tube', 'ideias'].map(findSection) },
+  { id: 'criar', label: 'Criar', sections: ['desenhos', 'pedro-paint', 'pedro-tube', 'ideias'].map(findSection) },
   {
     id: 'brincar',
     label: 'Brincar',

@@ -1,0 +1,114 @@
+<div class="studio">
+  <!-- Folha ------------------------------------------------------------- -->
+  <div class="studio__paper" [attr.data-mark-count]="marks().length">
+    <canvas
+      #canvas
+      class="studio__canvas"
+      [width]="paperWidth"
+      [height]="paperHeight"
+      role="img"
+      aria-label="Quadro do Pedro Paint. Arraste o dedo ou o mouse para pintar."
+      (pointerdown)="startGesture($event)"
+      (pointermove)="continueGesture($event)"
+      (pointerup)="endGesture($event)"
+      (pointercancel)="endGesture($event)"
+    ></canvas>
+
+    <!-- A prévia não recebe toques: eles atravessam até o quadro de baixo. -->
+    <canvas
+      #preview
+      class="studio__preview"
+      [width]="paperWidth"
+      [height]="paperHeight"
+      aria-hidden="true"
+    ></canvas>
+
+    @if (isMirrored()) {
+      <span class="studio__mirror-line" aria-hidden="true"></span>
+    }
+
+    @if (isEmpty()) {
+      <p class="studio__hint" aria-hidden="true">
+        <span class="studio__hint-emoji">🎨</span>
+        Escolha uma ferramenta e pinte aqui!
+      </p>
+    }
+  </div>
+
+  <!-- Desfazer e limpar ------------------------------------------------- -->
+  <div class="studio__history" role="group" aria-label="Desfazer e limpar">
+    <button type="button" class="studio__action" [disabled]="!canUndo()" (click)="undo()">
+      <span aria-hidden="true">↩️</span>
+      Desfazer
+    </button>
+
+    <button type="button" class="studio__action" [disabled]="!canRedo()" (click)="redo()">
+      <span aria-hidden="true">↪️</span>
+      Refazer
+    </button>
+
+    <button
+      type="button"
+      class="studio__action"
+      [class.studio__action--warning]="isConfirmingClear()"
+      [disabled]="isEmpty()"
+      (click)="clear()"
+    >
+      <span aria-hidden="true">{{ isConfirmingClear() ? '⚠️' : '🗑️' }}</span>
+      {{ isConfirmingClear() ? 'Tem certeza?' : 'Limpar' }}
+    </button>
+  </div>
+
+  <!-- Ferramentas ------------------------------------------------------- -->
+  <app-paint-toolbox
+    class="studio__toolbox"
+    [(tool)]="tool"
+    [(color)]="color"
+    [(size)]="size"
+    [(isFilled)]="isFilled"
+    [(isMirrored)]="isMirrored"
+    [(stamp)]="stamp"
+  />
+
+  <!-- Guardar ----------------------------------------------------------- -->
+  <div class="keep">
+    <div class="field keep__field">
+      <label class="field__label" for="titulo-quadro">Nome do quadro</label>
+      <input
+        #titleField
+        id="titulo-quadro"
+        class="field__control"
+        type="text"
+        maxlength="40"
+        autocomplete="off"
+        placeholder="Ex.: Meu foguete"
+        [value]="title()"
+        (input)="title.set(titleField.value)"
+      />
+    </div>
+
+    <div class="keep__actions">
+      <button
+        type="button"
+        class="button button--primary button--block"
+        [disabled]="isEmpty() || isSaving()"
+        (click)="save()"
+      >
+        <span aria-hidden="true">💾</span>
+        {{ isSaving() ? 'Guardando…' : 'Guardar quadro' }}
+      </button>
+
+      <button
+        type="button"
+        class="button button--secondary button--block"
+        [disabled]="isEmpty()"
+        (click)="download()"
+      >
+        <span aria-hidden="true">⬇️</span>
+        Baixar
+      </button>
+    </div>
+  </div>
+
+  <p class="visually-hidden" role="status" aria-live="polite">{{ statusMessage() }}</p>
+</div>

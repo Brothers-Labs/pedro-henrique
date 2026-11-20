@@ -26,6 +26,7 @@ import type {
   DrawingPoint,
   DrawingTool,
 } from '../../../core/models/drawing.model';
+import { canvasToPngBlob, downloadBlob, toImageFileName } from '../../../core/utils/canvas-image';
 import {
   isFarEnough,
   paintDot,
@@ -258,7 +259,7 @@ export class DrawingBoard {
     this.isSaving.set(true);
 
     try {
-      const blob = await toPngBlob(this.canvas().nativeElement);
+      const blob = await canvasToPngBlob(this.canvas().nativeElement);
 
       if (!blob) {
         this.announce('Não deu para guardar o desenho. Tente de novo.');
@@ -279,21 +280,14 @@ export class DrawingBoard {
       return;
     }
 
-    const blob = await toPngBlob(this.canvas().nativeElement);
+    const blob = await canvasToPngBlob(this.canvas().nativeElement);
 
     if (!blob) {
       this.announce('Não deu para preparar o arquivo. Tente de novo.');
       return;
     }
 
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-
-    link.href = url;
-    link.download = `${sanitizeFileName(this.title())}.png`;
-    link.click();
-
-    URL.revokeObjectURL(url);
+    downloadBlob(blob, toImageFileName(this.title(), 'desenho'));
     this.announce('Arquivo baixado.');
   }
 
@@ -378,21 +372,6 @@ export class DrawingBoard {
 
     this.confirmTimeout = null;
   }
-}
-
-/** Nome de arquivo seguro a partir do que a criança escreveu. */
-function sanitizeFileName(title: string): string {
-  const cleaned = title
-    .normalize('NFD')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '');
-
-  return cleaned || 'desenho';
-}
-
-function toPngBlob(canvas: HTMLCanvasElement): Promise<Blob | null> {
-  return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
 }
 
 function readDraft(): readonly DrawingMark[] {

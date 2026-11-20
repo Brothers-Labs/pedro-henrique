@@ -36,6 +36,16 @@ export const routes: Routes = [
     loadComponent: () => import('./features/drawings/drawings-page').then((m) => m.DrawingsPage),
   },
   {
+    path: 'pedro-paint',
+    title: 'Pedro Paint',
+    data: {
+      description:
+        'Pedro Paint: o programa de pintura do Pedro Henrique, com pincel, spray, balde de tinta, formas, carimbos e modo espelho.',
+    },
+    loadComponent: () =>
+      import('./features/pedro-paint/pedro-paint-page').then((m) => m.PedroPaintPage),
+  },
+  {
     path: 'galeria',
     title: 'Galeria',
     data: {
