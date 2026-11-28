@@ -208,6 +208,10 @@ function blockSentence(blockId: string, catalog: CraftCatalog): string {
       break;
   }
 
+  if (block.circuit?.role === 'source' && block.toggleInto === null) {
+    return 'Está sempre ligado: encostado na linha, numa porta, numa lâmpada ou numa TNT, dá o comando sem precisar de alavanca.';
+  }
+
   if (block.circuit?.role === 'source') {
     return 'Coloque no chão e use para ligar e desligar. Ligada, ela abre a porta e acende a TNT encostadas nela ou na linha.';
   }
@@ -226,6 +230,14 @@ function blockSentence(blockId: string, catalog: CraftCatalog): string {
 
   if (block.shape === 'half') {
     return 'Meio bloco: coloque para fazer degraus baixinhos; dois, um em cima do outro, fecham um bloco inteiro.';
+  }
+
+  if (block.shape === 'chair') {
+    return 'Cadeira para enfeitar a casa: o encosto fica virado para o norte, e dá para subir no assento.';
+  }
+
+  if (block.textures.side.detail === 'letter') {
+    return 'Bloco com letra: coloque um do lado do outro para escrever palavras, como o seu nome.';
   }
 
   if (block.shape === 'carpet') {

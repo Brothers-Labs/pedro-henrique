@@ -2,7 +2,7 @@ import { HEROES } from '../../pedro-maker/config/hero.config';
 import { TestBed } from '@angular/core/testing';
 
 import { recipeRequirements } from '../engine/simulation/crafting';
-import type { ContentFile, CraftContent, CraftingRecipe } from '../models/content.model';
+import { CHAIR_SEAT_HEIGHT, type ContentFile, type CraftContent, type CraftingRecipe } from '../models/content.model';
 import { CraftContentService } from '../services/craft-content.service';
 import {
   type ContentFiles as MutableFiles,
@@ -224,6 +224,66 @@ describe('Conteúdo do PedroCraft', () => {
       expect(lever?.circuit).toEqual({ role: 'source', powered: false, switchesInto: null });
       expect(leverOn?.circuit).toEqual({ role: 'source', powered: true, switchesInto: null });
       expect(leverOn?.drops).toBe('lever');
+    });
+
+    it('o bloco branco sai de 4 areias, e cada bloco de letra vira o seguinte, de A a Z, até voltar ao branco', () => {
+      const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+      const chain = ['white-block', ...[...letters].map((letter) => `letter-${letter.toLowerCase()}`), 'white-block'];
+      const whiteRecipe = content.recipes.crafting.find((recipe) => recipe.id === 'white-block');
+
+      expect(whiteRecipe ? recipeRequirements(whiteRecipe) : []).toEqual([{ item: 'sand', count: 4 }]);
+      expect(whiteRecipe?.output.count).toBe(4);
+
+      [...letters].forEach((letter, index) => {
+        const id = chain[index + 1];
+        const block = content.blocks.find((candidate) => candidate.id === id);
+
+        expect(block?.name).withContext(id).toBe(`Bloco letra ${letter}`);
+        expect([block?.textures.top.label, block?.textures.side.label]).withContext(id).toEqual([letter, letter]);
+        expect(block?.textures.side.detail).withContext(id).toBe('letter');
+        expect(content.items.find((item) => item.id === id)?.places).withContext(id).toBe(id);
+      });
+
+      chain.slice(1).forEach((target, index) => {
+        const recipe = content.recipes.crafting.find((candidate) => candidate.output.item === target && candidate.type === 'shapeless' && candidate.ingredients[0].item === chain[index]);
+
+        expect(recipe ? recipeRequirements(recipe) : []).withContext(target).toEqual([{ item: chain[index], count: 1 }]);
+      });
+    });
+
+    for (const material of ['diamond', 'gold', 'netherite', 'emerald', 'redstone'] as const) {
+      it(`a cadeira de ${material} sai da mesa com 6 blocos de ${material}, quebra como o bloco e dá para subir no assento`, () => {
+        const chairId = `${material}-chair`;
+        const blockId = `${material}-block`;
+        const recipe = content.recipes.crafting.find((candidate) => candidate.output.item === chairId);
+        const chair = content.blocks.find((block) => block.id === chairId);
+        const whole = content.blocks.find((block) => block.id === blockId);
+        const item = content.items.find((candidate) => candidate.id === chairId);
+
+        expect(recipe?.station).toBe('workbench');
+        expect(recipe ? recipeRequirements(recipe) : []).toEqual([{ item: blockId, count: 6 }]);
+        expect(chair?.shape).toBe('chair');
+        expect(chair?.solid).toBeTrue();
+        expect(chair?.collisionHeight).toBe(CHAIR_SEAT_HEIGHT);
+        expect(chair?.minTier).toBe(whole?.minTier);
+        expect(chair?.blastResistant).withContext('aguenta a TNT como o bloco inteiro').toBe(whole?.blastResistant);
+        expect(chair?.circuit).withContext('a de redstone dá o comando como o bloco').toEqual(whole?.circuit ?? null);
+        expect(item?.icon).toEqual(jasmine.objectContaining({ type: 'sprite', shape: 'chair' }));
+        expect(item?.places).toBe(chairId);
+      });
+    }
+
+    it('o bloco e o meio bloco de redstone dão o comando sempre ligados, sem alavanca para desligar', () => {
+      const redstone = content.blocks.filter((block) => block.id.startsWith('redstone-'));
+      const recipe = content.recipes.crafting.find((candidate) => candidate.output.item === 'redstone-block');
+
+      expect(redstone.map((block) => block.id)).toEqual(['redstone-block', 'redstone-half', 'redstone-chair']);
+      expect(recipe ? recipeRequirements(recipe) : []).toEqual(jasmine.arrayWithExactContents([{ item: 'string', count: 8 }, { item: 'coal', count: 1 }]));
+
+      for (const block of redstone) {
+        expect(block.circuit).withContext(block.id).toEqual({ role: 'source', powered: true, switchesInto: null });
+        expect(block.toggleInto).withContext(block.id).toBeNull();
+      }
     });
 
     it('a linha da mochila agora se coloca no chão e leva o comando; a porta obedece a ele', () => {
@@ -519,6 +579,18 @@ describe('Conteúdo do PedroCraft', () => {
       expect(errorOf(() => parseCraftContent(files)).message).toContain('use de 1 a 3 algarismos');
     });
 
+    it('recusa bloco de letra sem a letra, com letra minúscula ou com mais de uma letra', () => {
+      delete record(record(entry(files, 'blocks', 'blocks', 'letter-a')['textures'])['all'])['label'];
+      record(record(entry(files, 'blocks', 'blocks', 'letter-b')['textures'])['all'])['label'] = 'b';
+      record(record(entry(files, 'blocks', 'blocks', 'letter-c')['textures'])['all'])['label'] = 'CD';
+
+      expect(errorOf(() => parseCraftContent(files)).message).toContain('o "detail" "letter" precisa do "label" com a letra');
+
+      record(record(entry(files, 'blocks', 'blocks', 'letter-a')['textures'])['all'])['label'] = 'A';
+
+      expect(errorOf(() => parseCraftContent(files)).message).toContain('use uma letra maiúscula, de "A" a "Z"');
+    });
+
     it('recusa explosão maior que a da bomba nuclear', () => {
       record(entry(files, 'blocks', 'blocks', 'nuclear-bomb')['explosive'])['radius'] = 31;
 
@@ -616,6 +688,18 @@ describe('Conteúdo do PedroCraft', () => {
 
       expect(message).toContain('bloco "string-line": a linha do circuito precisa de shape "wire"');
       expect(message).toContain('bloco "lever": a alavanca precisa de "toggleInto"');
+    });
+
+    it('aceita fonte sem "toggleInto" só se ela ficar sempre ligada, como a redstone', () => {
+      record(entry(files, 'blocks', 'blocks', 'redstone-block')['circuit'])['powered'] = false;
+
+      expect(errorOf(() => parseCraftContent(files)).message).toContain('bloco "redstone-block": a alavanca precisa de "toggleInto"');
+    });
+
+    it('não aceita cadeira com colisão fora do assento: o herói flutuaria ou afundaria nela', () => {
+      entry(files, 'blocks', 'blocks', 'gold-chair')['collisionHeight'] = 1;
+
+      expect(errorOf(() => parseCraftContent(files)).message).toContain('bloco "gold-chair": uma cadeira precisa ser sólida, vazada e ter collisionHeight 0.5625');
     });
 
     it('só a linha cola na parede, e cada versão de parede fica no lado certo', () => {

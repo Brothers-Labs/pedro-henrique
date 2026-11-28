@@ -41,6 +41,10 @@ describe('Ajuda do PedroCraft', () => {
     expect(byId.get('oak-log')?.obtain).toContain('quebrando tronco de carvalho');
     expect(byId.get('wool')?.obtain).toContain('ovelha');
     expect(byId.get('water-bucket')?.obtain).toContain('balde');
+    expect(byId.get('redstone-block')?.use).toContain('sempre ligado');
+    expect(byId.get('redstone-chair')?.use).withContext('a cadeira de redstone também dá o comando').toContain('sempre ligado');
+    expect(byId.get('gold-chair')?.use).toContain('Cadeira para enfeitar a casa');
+    expect(byId.get('letter-p')?.use).toContain('escrever palavras');
   });
 
   it('lista todas as receitas e tudo o que a fornalha faz', () => {

@@ -270,4 +270,36 @@ describe('Circuitos do PedroCraft: alavanca, linha, porta e TNT', () => {
 
     expect(at(4, FLOOR, 5)).toBe('door');
   });
+
+  it('o bloco de redstone fica sempre ligado: acende a linha e a lâmpada sem alavanca, e apagam quando ele sai', () => {
+    place('redstone-block', 1);
+    place('string-line', 2);
+    place('lamp', 3);
+
+    expect([at(2, FLOOR, 5), at(3, FLOOR, 5)]).toEqual(['string-line-on', 'lamp-on']);
+
+    remove(1);
+
+    expect([at(2, FLOOR, 5), at(3, FLOOR, 5)]).toEqual(['string-line', 'lamp']);
+  });
+
+  it('o meio bloco e a cadeira de redstone também dão o comando: abrem a porta e acendem a TNT encostadas', () => {
+    place('door', 2);
+    place('redstone-half', 1);
+
+    expect(at(2, FLOOR, 5)).toBe('door-open');
+
+    place('tnt', 5);
+    place('redstone-chair', 4);
+
+    expect(ignited).toEqual([`5,${FLOOR},5`]);
+  });
+
+  it('usar o bloco de redstone não o desliga: só a alavanca liga e desliga', () => {
+    place('redstone-block', 1);
+    place('lamp', 2);
+    flip(1);
+
+    expect([at(1, FLOOR, 5), at(2, FLOOR, 5)]).toEqual(['redstone-block', 'lamp-on']);
+  });
 });

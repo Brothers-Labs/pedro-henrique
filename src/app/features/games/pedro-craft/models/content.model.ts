@@ -66,6 +66,7 @@ export const TEXTURE_DETAILS = [
   'band',
   'lever',
   'radiation',
+  'letter',
 ] as const;
 
 export type TextureDetail = (typeof TEXTURE_DETAILS)[number];
@@ -81,7 +82,10 @@ export interface TextureSpec {
   /** Pelo menos uma cor; o que cada posição significa depende do padrão. */
   readonly colors: readonly string[];
   readonly detail: TextureDetail | null;
-  /** Número pintado na faixa (`band`): a força da TNT gigante, para a criança ler no bloco. */
+  /**
+   * Texto pintado no bloco: o número da faixa (`band`), a força da TNT gigante,
+   * ou a letra grande (`letter`) dos blocos do alfabeto.
+   */
   readonly label: string | null;
 }
 
@@ -95,10 +99,14 @@ export interface TextureSpec {
  * `wire` é a linha do circuito: deitada no chão, liga-se sozinha às vizinhas
  * como o trilho e leva o comando da alavanca; com `attachedTo`, fica colada
  * na parede.
+ * `chair` é a cadeira: quatro pernas, o assento e o encosto virado para o norte.
  */
-export const BLOCK_SHAPES = ['cube', 'cross', 'liquid', 'torch', 'fence', 'slab', 'rail', 'carpet', 'half', 'wire'] as const;
+export const BLOCK_SHAPES = ['cube', 'cross', 'liquid', 'torch', 'fence', 'slab', 'rail', 'carpet', 'half', 'wire', 'chair'] as const;
 
 export type BlockShape = (typeof BLOCK_SHAPES)[number];
+
+/** Altura do assento da cadeira: a colisão para nela, e dá para subir e ficar em pé no assento. */
+export const CHAIR_SEAT_HEIGHT = 9 / 16;
 
 export const TOOL_TYPES = ['pickaxe', 'axe', 'shovel', 'hoe', 'sword', 'shears'] as const;
 
@@ -147,8 +155,9 @@ export interface PortalBlock {
 
 /**
  * O papel do bloco num circuito: `source` dá o comando quando está ligada (a
- * alavanca, que o herói liga e desliga); `wire` leva o comando adiante (a
- * linha); `receiver` muda de jeito quando o comando chega (a porta abre).
+ * alavanca, que o herói liga e desliga, e a redstone, sempre ligada); `wire`
+ * leva o comando adiante (a linha); `receiver` muda de jeito quando o comando
+ * chega (a porta abre).
  * A TNT não precisa de papel: comando ligado encostado nela acende o pavio.
  */
 export const CIRCUIT_ROLES = ['source', 'wire', 'receiver'] as const;
@@ -161,7 +170,8 @@ export interface CircuitPart {
   readonly powered: boolean;
   /**
    * O mesmo bloco no outro jeito, para onde o circuito o troca (linha apagada ↔
-   * acesa, porta fechada ↔ aberta); `null` na alavanca, que só o herói troca.
+   * acesa, porta fechada ↔ aberta); `null` nas fontes: a alavanca só o herói
+   * troca, e a redstone nunca desliga.
    */
   readonly switchesInto: string | null;
 }
@@ -288,6 +298,7 @@ export const ICON_SHAPES = [
   'flint',
   'flint-and-steel',
   'hamburger',
+  'chair',
   'fries',
   'blob',
 ] as const;

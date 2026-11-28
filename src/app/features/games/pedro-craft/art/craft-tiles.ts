@@ -445,6 +445,11 @@ function paintPanelDetail(
     case 'radiation':
       paintRadiation(solid, accent);
       return;
+    case 'letter':
+      if (label) {
+        paintLetter(solid, label, accent);
+      }
+      return;
     case 'plain':
     case null:
     case 'sapling':
@@ -494,6 +499,60 @@ function paintLabeledBand(solid: SetPixel, label: string, ink: string, band: str
           solid(left + index * (DIGIT_WIDTH + 1) + column, DIGIT_TOP + rowIndex, ink);
         }
       });
+    });
+  });
+}
+
+/** Letras de 5 × 7 pixels, linha por linha: `#` é pixel pintado. */
+const LETTERS: Readonly<Record<string, readonly string[]>> = {
+  A: ['.###.', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
+  B: ['####.', '#...#', '#...#', '####.', '#...#', '#...#', '####.'],
+  C: ['.###.', '#...#', '#....', '#....', '#....', '#...#', '.###.'],
+  D: ['####.', '#...#', '#...#', '#...#', '#...#', '#...#', '####.'],
+  E: ['#####', '#....', '#....', '####.', '#....', '#....', '#####'],
+  F: ['#####', '#....', '#....', '####.', '#....', '#....', '#....'],
+  G: ['.###.', '#...#', '#....', '#.###', '#...#', '#...#', '.###.'],
+  H: ['#...#', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
+  I: ['#####', '..#..', '..#..', '..#..', '..#..', '..#..', '#####'],
+  J: ['..###', '...#.', '...#.', '...#.', '#..#.', '#..#.', '.##..'],
+  K: ['#...#', '#..#.', '#.#..', '##...', '#.#..', '#..#.', '#...#'],
+  L: ['#....', '#....', '#....', '#....', '#....', '#....', '#####'],
+  M: ['#...#', '##.##', '#.#.#', '#.#.#', '#...#', '#...#', '#...#'],
+  N: ['#...#', '##..#', '#.#.#', '#.#.#', '#..##', '#...#', '#...#'],
+  O: ['.###.', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.'],
+  P: ['####.', '#...#', '#...#', '####.', '#....', '#....', '#....'],
+  Q: ['.###.', '#...#', '#...#', '#...#', '#.#.#', '#..#.', '.##.#'],
+  R: ['####.', '#...#', '#...#', '####.', '#.#..', '#..#.', '#...#'],
+  S: ['.####', '#....', '#....', '.###.', '....#', '....#', '####.'],
+  T: ['#####', '..#..', '..#..', '..#..', '..#..', '..#..', '..#..'],
+  U: ['#...#', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.'],
+  V: ['#...#', '#...#', '#...#', '#...#', '#...#', '.#.#.', '..#..'],
+  W: ['#...#', '#...#', '#...#', '#.#.#', '#.#.#', '##.##', '#...#'],
+  X: ['#...#', '#...#', '.#.#.', '..#..', '.#.#.', '#...#', '#...#'],
+  Y: ['#...#', '#...#', '.#.#.', '..#..', '..#..', '..#..', '..#..'],
+  Z: ['#####', '....#', '...#.', '..#..', '.#...', '#....', '#####'],
+};
+
+/** Cada pixel da letra vira um quadradinho de 2 × 2: a letra ocupa o bloco todo, para ler de longe. */
+const LETTER_SCALE = 2;
+
+/** A letra grande do bloco do alfabeto, centralizada dentro da moldura. */
+function paintLetter(solid: SetPixel, letter: string, ink: string): void {
+  const rows = LETTERS[letter];
+  const left = Math.floor((TILE_SIZE - rows[0].length * LETTER_SCALE) / 2);
+  const top = Math.floor((TILE_SIZE - rows.length * LETTER_SCALE) / 2);
+
+  rows.forEach((row, rowIndex) => {
+    [...row].forEach((pixel, column) => {
+      if (pixel !== '#') {
+        return;
+      }
+
+      for (let dy = 0; dy < LETTER_SCALE; dy += 1) {
+        for (let dx = 0; dx < LETTER_SCALE; dx += 1) {
+          solid(left + column * LETTER_SCALE + dx, top + rowIndex * LETTER_SCALE + dy, ink);
+        }
+      }
     });
   });
 }

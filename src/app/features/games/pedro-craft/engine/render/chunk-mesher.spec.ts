@@ -1,4 +1,5 @@
 import type { CraftCatalog } from '../../content/craft-catalog';
+import { CHAIR_SEAT_HEIGHT } from '../../models/content.model';
 import { loadTestCatalog } from '../../testing/craft-test-content';
 import { VoxelWorld } from '../../world/voxel-world';
 import { BlockProperties } from '../block-properties';
@@ -292,6 +293,23 @@ describe('Malha dos chunks do PedroCraft', () => {
       put('stone', 6, 5, 5);
 
       expect(faces(mesh().opaque)).toBe(6);
+    });
+  });
+
+  describe('cadeira', () => {
+    it('desenha quatro pernas, o assento e o encosto inteiros, no passe recortado, do chão até a altura do bloco', () => {
+      put('stone', 5, 4, 5);
+      put('diamond-chair', 5, 5, 5);
+
+      const result = mesh();
+      const heights = Array.from({ length: result.cutout.positions.length / 3 }, (_, index) => result.cutout.positions[index * 3 + 1]);
+
+      // Seis peças com as seis faces cada: as pernas, o assento e o encosto são finos, nada fica escondido.
+      expect(faces(result.cutout)).toBe(36);
+      expect(faces(result.opaque)).withContext('a pedra de baixo continua inteira à mostra').toBe(6);
+      expect(Math.min(...heights)).toBe(5);
+      expect(Math.max(...heights)).toBe(6);
+      expect(heights).withContext('o topo do assento').toContain(5 + CHAIR_SEAT_HEIGHT);
     });
   });
 
