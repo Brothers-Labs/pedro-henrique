@@ -32,7 +32,10 @@ const MAX_FUSE_MS = 10_000;
 const MAX_BLAST_RADIUS = 30;
 
 /** Até três algarismos cabem na faixa da TNT: "500". */
-const TEXTURE_LABEL = /^\d{1,3}$/;
+const BAND_LABEL = /^\d{1,3}$/;
+
+/** Uma letra maiúscula só, grande, ocupando o bloco do alfabeto. */
+const LETTER_LABEL = /^[A-Z]$/;
 
 export function parseBlocks(value: unknown): readonly BlockDefinition[] {
   const root = JsonReader.root('blocks', value).object();
@@ -159,19 +162,30 @@ export function parseTexture(texture: JsonObjectReader): TextureSpec {
   };
 }
 
-/** O número só tem onde ser pintado na faixa da TNT. */
+/**
+ * O texto só tem onde ser pintado em dois detalhes: o número na faixa da TNT
+ * e a letra do bloco do alfabeto, que sem a letra não teria o que mostrar.
+ */
 function parseLabel(texture: JsonObjectReader, detail: TextureDetail | null): string | null {
   const label = texture.optionalField('label');
+
+  if (detail === 'letter' && !label) {
+    return texture.fail('o "detail" "letter" precisa do "label" com a letra');
+  }
 
   if (!label) {
     return null;
   }
 
-  if (detail !== 'band') {
-    return texture.fail('"label" só vale com o "detail" "band"');
-  }
-
   const text = label.string();
 
-  return TEXTURE_LABEL.test(text) ? text : label.fail('use de 1 a 3 algarismos, como "500"');
+  if (detail === 'band') {
+    return BAND_LABEL.test(text) ? text : label.fail('use de 1 a 3 algarismos, como "500"');
+  }
+
+  if (detail === 'letter') {
+    return LETTER_LABEL.test(text) ? text : label.fail('use uma letra maiúscula, de "A" a "Z"');
+  }
+
+  return texture.fail('"label" só vale com o "detail" "band" ou "letter"');
 }

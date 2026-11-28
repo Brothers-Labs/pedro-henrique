@@ -1,4 +1,5 @@
 import { AIR } from '../../content/craft-catalog';
+import { CHAIR_SEAT_HEIGHT } from '../../models/content.model';
 import type { VoxelWorld } from '../../world/voxel-world';
 import { type BlockProperties, SHAPE_CODE, type WallOffset, wallOffsetOf } from '../block-properties';
 import { RAIL_DIRECTIONS, type RailDirection, railConnections } from '../rails';
@@ -122,6 +123,25 @@ const WALL_LINE_GAP = 1 / 16;
 /** O tapete tem a espessura do trilho: deitado no chão, quase não muda a altura dos pés. */
 const CARPET_BOX = { min: [0, 0, 0], max: [1, 1 / 16, 1] } as const;
 
+const CHAIR_EDGE = 2 / 16;
+const CHAIR_LEG = 2 / 16;
+const CHAIR_SEAT = 2 / 16;
+
+/**
+ * A cadeira, peça por peça: quatro pernas, o assento por cima delas e o
+ * encosto em pé na beirada norte, como o escudo de um trono.
+ */
+const CHAIR_BOXES: readonly Box[] = [
+  ...[CHAIR_EDGE, 1 - CHAIR_EDGE - CHAIR_LEG].flatMap((legX) =>
+    [CHAIR_EDGE, 1 - CHAIR_EDGE - CHAIR_LEG].map((legZ): Box => ({
+      min: [legX, 0, legZ],
+      max: [legX + CHAIR_LEG, CHAIR_SEAT_HEIGHT - CHAIR_SEAT, legZ + CHAIR_LEG],
+    })),
+  ),
+  { min: [CHAIR_EDGE, CHAIR_SEAT_HEIGHT - CHAIR_SEAT, CHAIR_EDGE], max: [1 - CHAIR_EDGE, CHAIR_SEAT_HEIGHT, 1 - CHAIR_EDGE] },
+  { min: [CHAIR_EDGE, CHAIR_SEAT_HEIGHT, CHAIR_EDGE], max: [1 - CHAIR_EDGE, 1, CHAIR_EDGE + CHAIR_LEG] },
+];
+
 interface Box {
   readonly min: Vector;
   readonly max: Vector;
@@ -189,6 +209,9 @@ class CellMesher {
         return;
       case SHAPE_CODE.wire:
         this.wire(writer, block, x, y, z);
+        return;
+      case SHAPE_CODE.chair:
+        CHAIR_BOXES.forEach((box) => this.box(writer, block, x, y, z, box, () => true));
         return;
     }
   }

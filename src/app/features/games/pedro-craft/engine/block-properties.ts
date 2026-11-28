@@ -14,6 +14,7 @@ export const SHAPE_CODE: Readonly<Record<BlockShape, number>> = {
   carpet: 8,
   half: 9,
   wire: 10,
+  chair: 11,
 };
 
 /** Um passo de lado, até o vizinho em x ou em z. */

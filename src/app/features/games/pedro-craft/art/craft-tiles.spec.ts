@@ -46,6 +46,27 @@ describe('Faces pintadas do PedroCraft', () => {
     expect(radiation(11, 5)).withContext('o vão entre a pá de cima e a da direita').not.toBe(INK);
   });
 
+  it('pinta a letra grande do bloco do alfabeto, em pixels dobrados e centralizada', () => {
+    const letterA = painted({ pattern: 'panel', colors: ['#f7f7f7', '#d6d6d6', INK], detail: 'letter', label: 'A' });
+
+    // A letra tem 10 × 14 pixels: começa na coluna 3 e na linha 1.
+    expect([letterA(5, 1), letterA(10, 2)]).withContext('o alto do "A"').toEqual([INK, INK]);
+    expect([letterA(3, 7), letterA(12, 8)]).withContext('a trave do meio, de ponta a ponta').toEqual([INK, INK]);
+    expect(letterA(3, 1)).withContext('o canto vazio ao lado do alto').not.toBe(INK);
+    expect(letterA(7, 4)).withContext('o furo de dentro do "A"').not.toBe(INK);
+  });
+
+  it('tem desenho para todas as letras de A a Z, e cada uma é diferente das outras', () => {
+    const drawings = [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'].map((letter) => {
+      const pixel = painted({ pattern: 'panel', colors: ['#f7f7f7', '#d6d6d6', INK], detail: 'letter', label: letter });
+
+      return Array.from({ length: TILE_SIZE * TILE_SIZE }, (_, index) => (pixel(index % TILE_SIZE, Math.floor(index / TILE_SIZE)) === INK ? '#' : '.')).join('');
+    });
+
+    drawings.forEach((drawing, index) => expect(drawing).withContext(String(index)).toContain('#'));
+    expect(new Set(drawings).size).toBe(26);
+  });
+
   it('a face com número tem chave própria, e a chave das faces sem número continua a mesma', () => {
     expect(textureKey(band(null))).toBe(`panel|#ef7d1a,${INK},${BAND}|band`);
     expect(textureKey(band('5'))).not.toBe(textureKey(band('50')));

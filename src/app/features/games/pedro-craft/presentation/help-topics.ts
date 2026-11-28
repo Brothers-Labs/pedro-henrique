@@ -189,17 +189,33 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     id: 'meios-blocos',
     emoji: '🪜',
     title: 'Meios blocos',
-    summary: 'Degraus baixinhos de ouro, diamante, esmeralda e netherite.',
+    summary: 'Degraus baixinhos de ouro, diamante, esmeralda, netherite e redstone.',
     steps: [
       {
         text: 'Na mesa, 3 blocos iguais em fila viram 6 meios blocos.',
-        items: ['gold-half', 'diamond-half', 'emerald-half', 'netherite-half'],
+        items: ['gold-half', 'diamond-half', 'emerald-half', 'netherite-half', 'redstone-half'],
       },
       { text: 'Coloque um meio bloco no chão: ele tem só a metade da altura, um degrau baixinho.', control: 'use' },
       { text: 'Coloque outro meio bloco igual em cima dele: os dois viram um bloco inteiro!', items: ['gold-half', 'gold-block'], control: 'use' },
       { text: 'Na mochila, 2 meios blocos iguais também voltam a ser um bloco.', control: 'backpack' },
     ],
     tip: 'O meio bloco de netherite é forte como o bloco inteiro: nem a TNT quebra.',
+  },
+  {
+    id: 'letras-e-cadeiras',
+    emoji: '🔤',
+    title: 'Letras e cadeiras',
+    summary: 'Escreva palavras com blocos e enfeite a casa com cadeiras.',
+    steps: [
+      { text: 'Na mochila, 4 areias viram 4 blocos brancos.', items: ['sand', 'white-block'], control: 'backpack' },
+      { text: 'Na mochila, 1 bloco branco vira a letra A; a letra A vira a B, e assim até o Z.', items: ['white-block', 'letter-a', 'letter-b'], control: 'backpack' },
+      { text: 'Coloque as letras uma do lado da outra para escrever palavras, como o seu nome.', items: ['letter-p', 'letter-e', 'letter-d', 'letter-r', 'letter-o'], control: 'use' },
+      {
+        text: 'Na mesa, 6 blocos de diamante, ouro, netherite, esmeralda ou redstone, no desenho de uma cadeira, viram 2 cadeiras.',
+        items: ['diamond-chair', 'gold-chair', 'netherite-chair', 'emerald-chair', 'redstone-chair'],
+      },
+    ],
+    tip: 'A cadeira de redstone também fica sempre ligada: encostada numa lâmpada, acende a luz.',
   },
   {
     id: 'alavanca',
@@ -214,6 +230,10 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
       { text: 'Leve a linha até uma porta: ligue a alavanca e a porta abre; desligue e ela fecha.', items: ['lever', 'string', 'door'] },
       { text: 'Na mesa, 4 vidros em volta de 1 tocha viram uma lâmpada. Leve a linha até ela e ligue a alavanca: a lâmpada acende!', items: ['glass', 'torch', 'lamp'] },
       { text: 'Leve a linha até uma TNT, ou coloque a linha em cima dela, e ligue a alavanca. Corra para longe!', items: ['string', 'tnt'] },
+      {
+        text: 'Na mesa, 8 linhas em volta de 1 carvão viram um bloco de redstone. Ele fica sempre ligado: não precisa de alavanca!',
+        items: ['string', 'coal', 'redstone-block'],
+      },
     ],
     tip: 'Quando a alavanca está ligada, a linha inteira fica amarela: dá para ver por onde o comando passa.',
   },

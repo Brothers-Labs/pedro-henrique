@@ -17,7 +17,7 @@
       "properties": {
         "id": { "$ref": "common.schema.json#/$defs/id", "not": { "const": "air" } },
         "name": { "type": "string", "minLength": 1, "description": "Nome mostrado na tela, em português." },
-        "shape": { "enum": ["cube", "cross", "liquid", "torch", "fence", "slab", "rail", "carpet", "half", "wire"], "description": "carpet: tapete fininho no chão; não pode ser sólido e precisa de chão firme embaixo. half: meio bloco, sólido e com collisionHeight 0.5. wire: a linha do circuito, deitada no chão ou, com attachedTo, colada na parede; só para blocos com circuit.role \"wire\"." },
+        "shape": { "enum": ["cube", "cross", "liquid", "torch", "fence", "slab", "rail", "carpet", "half", "wire", "chair"], "description": "carpet: tapete fininho no chão; não pode ser sólido e precisa de chão firme embaixo. half: meio bloco, sólido e com collisionHeight 0.5. wire: a linha do circuito, deitada no chão ou, com attachedTo, colada na parede; só para blocos com circuit.role \"wire\". chair: a cadeira (pernas, assento e encosto ao norte), sólida, vazada e com collisionHeight 0.5625, a altura do assento." },
         "solid": { "type": "boolean" },
         "transparent": { "type": "boolean", "description": "Tem partes vazadas e não esconde as faces dos vizinhos." },
         "hardness": { "type": ["number", "null"], "minimum": 0, "maximum": 60, "description": "Segundos com a mão; null = não quebra." },
@@ -66,7 +66,7 @@
         },
         "circuit": {
           "type": ["object", "null"],
-          "description": "Peça de circuito. source: a alavanca, que o herói troca pelo toggleInto; wire: a linha, que leva o comando; receiver: muda de jeito quando o comando chega (a porta abre, a lâmpada acende). Uma TNT encostada no comando ligado acende sozinha.",
+          "description": "Peça de circuito. source: a alavanca, que o herói troca pelo toggleInto, ou a redstone, sem toggleInto e sempre ligada (powered true); wire: a linha, que leva o comando; receiver: muda de jeito quando o comando chega (a porta abre, a lâmpada acende). Uma TNT encostada no comando ligado acende sozinha.",
           "required": ["role", "powered"],
           "additionalProperties": false,
           "properties": {

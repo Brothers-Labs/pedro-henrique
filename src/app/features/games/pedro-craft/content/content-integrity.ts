@@ -1,4 +1,4 @@
-import type { ContentFile, CraftContent, GoalDefinition } from '../models/content.model';
+import { CHAIR_SEAT_HEIGHT, type ContentFile, type CraftContent, type GoalDefinition } from '../models/content.model';
 
 /** Id reservado para o vazio: nenhum bloco do JSON pode usá-lo. */
 export const AIR_ID = 'air';
@@ -70,6 +70,11 @@ export function findIntegrityProblems(content: CraftContent): readonly Integrity
     // O desenho do meio bloco tem meia altura: a colisão precisa bater, senão o herói flutua ou afunda nele.
     if (definition.shape === 'half' && (!definition.solid || definition.collisionHeight !== 0.5)) {
       problems.push({ file: 'blocks', message: `${owner}: um meio bloco precisa ser sólido e ter collisionHeight 0.5` });
+    }
+
+    // O desenho da cadeira para no assento: a colisão precisa bater com ele para a criança subir e ficar em pé ali.
+    if (definition.shape === 'chair' && (!definition.solid || !definition.transparent || definition.collisionHeight !== CHAIR_SEAT_HEIGHT)) {
+      problems.push({ file: 'blocks', message: `${owner}: uma cadeira precisa ser sólida, vazada e ter collisionHeight ${CHAIR_SEAT_HEIGHT}` });
     }
 
     // A explosão acende a TNT vizinha em vez de quebrá-la: uma TNT que aguenta explosão nunca entraria na reação em cadeia.
@@ -257,7 +262,8 @@ function findCircuitProblems(content: CraftContent): readonly IntegrityProblem[]
     const otherId = circuit.role === 'source' ? definition.toggleInto : circuit.switchesInto;
     const other = otherId ? blocks.get(otherId) : undefined;
 
-    if (circuit.role === 'source' && !otherId) {
+    // Fonte sem "toggleInto" nunca troca de jeito (a redstone): só faz sentido se ficar sempre ligada.
+    if (circuit.role === 'source' && !otherId && !circuit.powered) {
       problems.push({ file: 'blocks', message: `${owner}: a alavanca precisa de "toggleInto" para o herói ligar e desligar` });
     }
 

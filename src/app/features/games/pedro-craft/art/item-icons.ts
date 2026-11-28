@@ -111,6 +111,15 @@ const SPRITES: Readonly<Record<IconShape, (brush: SpriteBrush, colors: readonly 
     brush.rect(3, 7, 10, 7, box ?? '#e53935');
     brush.rect(4, 8, 8, 1, lighten(box ?? '#e53935', 0.3));
   },
+  /** A cadeira de lado: encosto alto, assento e pernas, na cor do bloco de que ela é feita. */
+  chair: (brush, [body, shine]) => {
+    const color = body ?? '#c08a50';
+
+    brush.rect(4, 2, 2, 12, color);
+    brush.rect(4, 8, 9, 2, color);
+    brush.rect(11, 10, 2, 4, color);
+    brush.line(5, 3, 5, 6, shine ?? lighten(color, 0.35), 1);
+  },
   /** A bolinha das criaturas (Verity, Falsity, Cruelty, Lovity): corpo, bochecha e boca nas cores dela. */
   blob: (brush, [skin, cheek, mouth]) => {
     const body = skin ?? '#ffc23a';

@@ -1,5 +1,5 @@
 import type { CraftCatalog } from '../../content/craft-catalog';
-import type { ItemDefinition } from '../../models/content.model';
+import type { BlockShape, ItemDefinition } from '../../models/content.model';
 import { recipeRequirements } from './crafting';
 import { CHEST_SIZE, type SlotContent } from './inventory';
 
@@ -13,12 +13,13 @@ export function bestTools(catalog: CraftCatalog): readonly ItemDefinition[] {
 /** Renewable supply chest: strongest tools, building materials, then useful equipment. */
 export function infiniteSupplies(catalog: CraftCatalog): SlotContent[] {
   const tools = bestTools(catalog);
-  // Decorations go last: when the chest runs out of room, they are the ones left out (every carpet included).
-  const decorative = ['oak-leaves', 'wool', 'flower-red', 'flower-yellow', 'gold-block', 'iron-block', 'diamond-block', 'emerald-block', 'netherite-block'];
+  // Decorations go last: when the chest runs out of room, they are the ones left out (every carpet, chair and letter included).
+  const decorative = ['oak-leaves', 'wool', 'flower-red', 'flower-yellow', 'gold-block', 'iron-block', 'diamond-block', 'emerald-block', 'netherite-block', 'white-block'];
+  const decorativeShapes: readonly BlockShape[] = ['carpet', 'half', 'chair'];
   const isDecorative = (item: ItemDefinition): boolean => {
-    const shape = item.places === null ? null : catalog.block(item.places).shape;
+    const block = item.places === null ? null : catalog.block(item.places);
 
-    return decorative.includes(item.id) || shape === 'carpet' || shape === 'half';
+    return decorative.includes(item.id) || (block !== null && (decorativeShapes.includes(block.shape) || block.textures.side.detail === 'letter'));
   };
   const isExplosive = (itemId: string): boolean => {
     const places = catalog.item(itemId).places;
