@@ -8,8 +8,8 @@ import {
   signal,
 } from '@angular/core';
 
-import type { DrawingCardData } from '../../../core/models/drawing.model';
-import { DrawingLibraryService } from '../../../core/services/drawing-library.service';
+import type { DrawingCardData } from '../../../../core/models/drawing.model';
+import { DrawingLibraryService } from '../../../../core/services/drawing-library.service';
 
 /** Tempo que o botão de apagar fica pedindo confirmação. */
 const CONFIRM_TIMEOUT_IN_MS = 4000;

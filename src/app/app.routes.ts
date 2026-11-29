@@ -26,14 +26,17 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/communication/communication-page').then((m) => m.CommunicationPage),
   },
+  // A antiga prancheta virou o Pedro Paint: links e favoritos guardados continuam chegando no lugar certo.
+  { path: 'desenhos', redirectTo: 'pedro-paint' },
   {
-    path: 'desenhos',
-    title: 'Meus desenhos',
+    path: 'pedro-paint',
+    title: 'Pedro Paint',
     data: {
       description:
-        'A prancheta do Pedro Henrique: escolha as cores, desenhe no site e guarde os desenhos no aparelho.',
+        'Pedro Paint: o programa de pintura do Pedro Henrique, com pincel, spray, balde de tinta, formas, carimbos e modo espelho.',
     },
-    loadComponent: () => import('./features/drawings/drawings-page').then((m) => m.DrawingsPage),
+    loadComponent: () =>
+      import('./features/pedro-paint/pedro-paint-page').then((m) => m.PedroPaintPage),
   },
   {
     path: 'galeria',

@@ -1,0 +1,64 @@
+<div class="paint container">
+  <app-page-intro
+    emoji="🖌️"
+    title="Pedro Paint"
+    subtitle="Pincel, spray, balde de tinta, formas, carimbos e espelho para pintar o que você imaginar."
+    color="pink"
+  />
+
+  <app-paint-studio (saved)="keep($event)" />
+
+  @let result = keepResult();
+
+  @if (result.status === 'saved') {
+    <p class="paint__message paint__message--saved" role="status">
+      <span aria-hidden="true">🖼️</span>
+      <span>
+        “{{ result.title }}” foi para a sua pasta.
+        <button type="button" class="paint__link" (click)="showShelf()">Ver em Meus desenhos</button>
+      </span>
+    </p>
+  } @else if (result.status === 'error') {
+    <p class="paint__message paint__message--error" role="alert">
+      <span aria-hidden="true">⚠️</span>
+      Não deu para guardar o quadro neste aparelho. Tente baixar o arquivo.
+    </p>
+  }
+
+  <section #shelf id="minha-pasta" class="paint__shelf" tabindex="-1" aria-labelledby="estante-titulo">
+    <app-section-heading
+      emoji="🖼️"
+      eyebrow="Minha pasta"
+      title="Meus desenhos"
+      [subtitle]="countLabel()"
+      titleId="estante-titulo"
+      [isCentered]="false"
+    />
+
+    @switch (status()) {
+      @case ('loading') {
+        <p class="paint__loading" role="status">Abrindo a sua pasta de desenhos…</p>
+      }
+
+      @case ('error') {
+        <app-empty-state
+          emoji="😕"
+          title="Não deu para abrir a pasta"
+          [message]="errorMessage() ?? 'Tente novamente daqui a pouco.'"
+        />
+      }
+
+      @default {
+        @if (isEmpty()) {
+          <app-empty-state
+            emoji="🎨"
+            title="Nenhum desenho guardado ainda"
+            message="Pinte um quadro lá em cima e toque em Guardar quadro."
+          />
+        } @else {
+          <app-drawing-shelf [drawings]="drawings()" />
+        }
+      }
+    }
+  </section>
+</div>

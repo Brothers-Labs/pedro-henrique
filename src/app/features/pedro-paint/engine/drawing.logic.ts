@@ -1,5 +1,5 @@
-import { PAPER_COLOR } from '../../core/data/drawing.data';
-import type { BrushMark, DrawingMark, DrawingPoint, StampMark } from '../../core/models/drawing.model';
+import { PAPER_COLOR } from '../../../core/data/drawing.data';
+import type { BrushMark, DrawingMark, DrawingPoint, StampMark } from '../../../core/models/drawing.model';
 
 /**
  * Desenho no canvas, sem Angular e sem eventos.
@@ -21,20 +21,6 @@ export function clearPaper(
 ): void {
   context.fillStyle = PAPER_COLOR;
   context.fillRect(0, 0, width, height);
-}
-
-/** Redesenha a folha inteira a partir das marcas guardadas. */
-export function paintMarks(
-  context: CanvasRenderingContext2D,
-  marks: readonly DrawingMark[],
-  width: number,
-  height: number,
-): void {
-  clearPaper(context, width, height);
-
-  for (const mark of marks) {
-    paintMark(context, mark);
-  }
 }
 
 export function paintMark(context: CanvasRenderingContext2D, mark: DrawingMark): void {
