@@ -1,7 +1,6 @@
 import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
 
 import type { DrawingCardData } from '../../core/models/drawing.model';
 import { DrawingLibraryService, type DrawingLibraryStatus } from '../../core/services/drawing-library.service';
@@ -45,7 +44,7 @@ describe('PedroPaintPage', () => {
     };
 
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: DrawingLibraryService, useValue: library }],
+      providers: [{ provide: DrawingLibraryService, useValue: library }],
     });
 
     fixture = TestBed.createComponent(PedroPaintPage);
@@ -58,9 +57,13 @@ describe('PedroPaintPage', () => {
     expect(save).toHaveBeenCalledOnceWith('Meu foguete', jasmine.any(Blob), PAINT_WIDTH, PAINT_HEIGHT);
     expect(text()).toContain('“Meu foguete” foi para a sua pasta.');
 
-    const link = (fixture.nativeElement as HTMLElement).querySelector('a.paint__link');
-    expect(link?.getAttribute('href')).toBe('/pedro-paint#minha-pasta');
-    expect((fixture.nativeElement as HTMLElement).querySelector('#minha-pasta')).not.toBeNull();
+    const shelf = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('#minha-pasta');
+    const scrollIntoView = spyOn(shelf as HTMLElement, 'scrollIntoView');
+
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button.paint__link')?.click();
+
+    expect(scrollIntoView).toHaveBeenCalledOnceWith(jasmine.objectContaining({ block: 'start' }));
+    expect(document.activeElement).toBe(shelf);
   });
 
   it('abre a pasta de desenhos do aparelho logo que a página aparece', () => {

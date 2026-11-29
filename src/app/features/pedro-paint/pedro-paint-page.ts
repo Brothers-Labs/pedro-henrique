@@ -1,5 +1,13 @@
-import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  type ElementRef,
+  inject,
+  OnInit,
+  signal,
+  viewChild,
+} from '@angular/core';
 
 import { DrawingLibraryService } from '../../core/services/drawing-library.service';
 import { pickRandom } from '../../core/utils/shuffle';
@@ -26,12 +34,13 @@ type KeepResult =
 @Component({
   selector: 'app-pedro-paint-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PageIntro, PaintStudio, SectionHeading, EmptyState, DrawingShelf, RouterLink],
+  imports: [PageIntro, PaintStudio, SectionHeading, EmptyState, DrawingShelf],
   templateUrl: './pedro-paint-page.html',
   styleUrl: './pedro-paint-page.scss',
 })
 export class PedroPaintPage implements OnInit {
   private readonly library = inject(DrawingLibraryService);
+  private readonly shelf = viewChild.required<ElementRef<HTMLElement>>('shelf');
 
   protected readonly keepResult = signal<KeepResult>({ status: 'idle' });
   protected readonly drawings = this.library.drawings;
@@ -47,6 +56,19 @@ export class PedroPaintPage implements OnInit {
 
   ngOnInit(): void {
     void this.library.load();
+  }
+
+  /**
+   * Leva até a pasta, logo abaixo do estúdio. O foco vai junto, para quem usa
+   * teclado ou leitor de tela continuar dali; com movimento reduzido, pula
+   * direto em vez de deslizar.
+   */
+  protected showShelf(): void {
+    const shelf = this.shelf().nativeElement;
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    shelf.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'start' });
+    shelf.focus({ preventScroll: true });
   }
 
   protected async keep({ blob, title }: PaintingToKeep): Promise<void> {

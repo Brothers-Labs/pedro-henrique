@@ -15,7 +15,7 @@
       <span aria-hidden="true">🖼️</span>
       <span>
         “{{ result.title }}” foi para a sua pasta.
-        <a class="paint__link" routerLink="/pedro-paint" fragment="minha-pasta">Ver em Meus desenhos</a>
+        <button type="button" class="paint__link" (click)="showShelf()">Ver em Meus desenhos</button>
       </span>
     </p>
   } @else if (result.status === 'error') {
@@ -25,7 +25,7 @@
     </p>
   }
 
-  <section id="minha-pasta" class="paint__shelf" aria-labelledby="estante-titulo">
+  <section #shelf id="minha-pasta" class="paint__shelf" tabindex="-1" aria-labelledby="estante-titulo">
     <app-section-heading
       emoji="🖼️"
       eyebrow="Minha pasta"

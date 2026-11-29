@@ -28,7 +28,12 @@
   }
 
   &__link {
+    padding: 0;
+    border: 0;
+    background: none;
+    font: inherit;
     font-weight: 700;
+    cursor: pointer;
     color: var(--text-strong);
     text-decoration: underline;
     text-underline-offset: 3px;
@@ -36,6 +41,11 @@
 
   &__shelf {
     margin-top: var(--space-8);
+
+    &:focus {
+      outline: none;
+    }
+
     scroll-margin-top: calc(var(--header-height) + var(--space-4));
   }
 
