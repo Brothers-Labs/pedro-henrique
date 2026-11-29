@@ -26,15 +26,8 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/communication/communication-page').then((m) => m.CommunicationPage),
   },
-  {
-    path: 'desenhos',
-    title: 'Meus desenhos',
-    data: {
-      description:
-        'A prancheta do Pedro Henrique: escolha as cores, desenhe no site e guarde os desenhos no aparelho.',
-    },
-    loadComponent: () => import('./features/drawings/drawings-page').then((m) => m.DrawingsPage),
-  },
+  // A antiga prancheta virou o Pedro Paint: links e favoritos guardados continuam chegando no lugar certo.
+  { path: 'desenhos', redirectTo: 'pedro-paint' },
   {
     path: 'pedro-paint',
     title: 'Pedro Paint',

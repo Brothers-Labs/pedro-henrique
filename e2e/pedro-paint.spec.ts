@@ -77,6 +77,12 @@ test('Pedro Paint paints with every kind of tool, keeps the draft and saves to t
   await page.screenshot({ path: test.info().outputPath('pedro-paint.png'), fullPage: true });
 
   await page.getByRole('link', { name: 'Ver em Meus desenhos' }).click();
-  await expect(page).toHaveURL(/\/desenhos$/);
-  await expect(page.getByText('Quadro do teste')).toBeVisible();
+  await expect(page).toHaveURL(/\/pedro-paint#minha-pasta$/);
+  await expect(page.locator('#minha-pasta').getByText('Quadro do teste')).toBeInViewport();
+
+  // A gaveta Desenhos saiu do menu; o endereço antigo leva ao Pedro Paint, com a mesma pasta.
+  await expect(page.getByRole('link', { name: 'Desenhos', exact: true })).toHaveCount(0);
+  await page.goto('/desenhos');
+  await expect(page).toHaveURL(/\/pedro-paint$/);
+  await expect(page.locator('#minha-pasta').getByText('Quadro do teste')).toBeVisible();
 });

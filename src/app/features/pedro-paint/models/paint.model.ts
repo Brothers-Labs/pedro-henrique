@@ -3,7 +3,7 @@ import type { DrawingPoint, StampMark } from '../../../core/models/drawing.model
 /**
  * Modelos do Pedro Paint.
  *
- * Como na prancheta, o quadro é uma lista de marcas e não uma imagem pronta:
+ * O quadro é uma lista de marcas e não uma imagem pronta:
  * desfazer volta uma marca, o rascunho pesa alguns kilobytes e redesenhar a
  * folha inteira produz exatamente os mesmos pixels. Por isso nenhuma marca
  * guarda nada aleatório — o spray guarda a semente, não os pontinhos.

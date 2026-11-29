@@ -4,8 +4,8 @@ import type { PaintTool, PaintToolOption } from '../models/paint.model';
 /**
  * Conteúdo do Pedro Paint.
  *
- * A paleta e os carimbos vêm da prancheta (`core/data/drawing.data.ts`): as
- * duas telas pintam com as mesmas cores e guardam na mesma pasta.
+ * A paleta e os carimbos ficam em `core/data/drawing.data.ts`, junto da pasta
+ * de desenhos do aparelho, onde os quadros são guardados.
  */
 
 /** Tamanho interno da folha, em pixels. Deitada, como a tela de um computador. */

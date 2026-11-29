@@ -1,6 +1,7 @@
-import { DRAWING_HEIGHT, DRAWING_WIDTH, PAPER_COLOR } from '../../core/data/drawing.data';
-import type { DrawingMark } from '../../core/models/drawing.model';
-import { clearPaper, isFarEnough, paintMarks, toPaperPoint } from './drawing.logic';
+import { PAPER_COLOR } from '../../../core/data/drawing.data';
+import type { DrawingMark } from '../../../core/models/drawing.model';
+import { PAINT_HEIGHT, PAINT_WIDTH } from '../data/paint.data';
+import { clearPaper, isFarEnough, paintMark, toPaperPoint } from './drawing.logic';
 
 function createContext(width = 200, height = 300): CanvasRenderingContext2D {
   const canvas = document.createElement('canvas');
@@ -27,15 +28,15 @@ describe('toPaperPoint', () => {
   const bounds = { left: 0, top: 0, width: 300, height: 400 };
 
   it('converte a posição da tela para a coordenada da folha', () => {
-    const point = toPaperPoint(150, 200, bounds, DRAWING_WIDTH, DRAWING_HEIGHT);
+    const point = toPaperPoint(150, 200, bounds, PAINT_WIDTH, PAINT_HEIGHT);
 
-    expect(point.x).toBeCloseTo(DRAWING_WIDTH / 2, 5);
-    expect(point.y).toBeCloseTo(DRAWING_HEIGHT / 2, 5);
+    expect(point.x).toBeCloseTo(PAINT_WIDTH / 2, 5);
+    expect(point.y).toBeCloseTo(PAINT_HEIGHT / 2, 5);
   });
 
   it('desconta o deslocamento do elemento na página', () => {
     const shifted = { left: 100, top: 50, width: 300, height: 400 };
-    const point = toPaperPoint(100, 50, shifted, DRAWING_WIDTH, DRAWING_HEIGHT);
+    const point = toPaperPoint(100, 50, shifted, PAINT_WIDTH, PAINT_HEIGHT);
 
     expect(point.x).toBe(0);
     expect(point.y).toBe(0);
@@ -68,7 +69,13 @@ describe('clearPaper', () => {
   });
 });
 
-describe('paintMarks', () => {
+/** Folha branca com as marcas por cima, na ordem: o mesmo caminho do redesenho do quadro. */
+function paintOnPaper(context: CanvasRenderingContext2D, marks: readonly DrawingMark[]): void {
+  clearPaper(context, context.canvas.width, context.canvas.height);
+  marks.forEach((mark) => paintMark(context, mark));
+}
+
+describe('paintMark', () => {
   it('desenha o traço sobre o papel branco', () => {
     const context = createContext();
     const marks: readonly DrawingMark[] = [
@@ -83,29 +90,10 @@ describe('paintMarks', () => {
       },
     ];
 
-    paintMarks(context, marks, 200, 300);
+    paintOnPaper(context, marks);
 
     expect(pixelAt(context, 100, 150)).toBe('255,0,0,255');
     expect(pixelAt(context, 100, 20)).toBe(WHITE);
-  });
-
-  it('apaga o que não está mais na lista, que é o desfazer da tela', () => {
-    const context = createContext();
-    const stroke: DrawingMark = {
-      kind: 'traco',
-      color: '#ff0000',
-      size: 20,
-      points: [
-        { x: 20, y: 150 },
-        { x: 180, y: 150 },
-      ],
-    };
-
-    paintMarks(context, [stroke], 200, 300);
-    expect(pixelAt(context, 100, 150)).toBe('255,0,0,255');
-
-    paintMarks(context, [], 200, 300);
-    expect(pixelAt(context, 100, 150)).toBe(WHITE);
   });
 
   it('a borracha pinta com a cor do papel', () => {
@@ -131,7 +119,7 @@ describe('paintMarks', () => {
       },
     ];
 
-    paintMarks(context, marks, 200, 300);
+    paintOnPaper(context, marks);
 
     expect(pixelAt(context, 100, 150)).toBe(WHITE);
     expect(pixelAt(context, 30, 150)).toBe('255,0,0,255');
@@ -140,12 +128,7 @@ describe('paintMarks', () => {
   it('um toque sem arrasto vira um pontinho', () => {
     const context = createContext();
 
-    paintMarks(
-      context,
-      [{ kind: 'traco', color: '#0000ff', size: 40, points: [{ x: 100, y: 150 }] }],
-      200,
-      300,
-    );
+    paintOnPaper(context, [{ kind: 'traco', color: '#0000ff', size: 40, points: [{ x: 100, y: 150 }] }]);
 
     expect(pixelAt(context, 100, 150)).toBe('0,0,255,255');
     expect(pixelAt(context, 100, 100)).toBe(WHITE);
@@ -158,7 +141,7 @@ describe('paintMarks', () => {
       { kind: 'traco', color: '#00ff00', size: 30, points: [{ x: 100, y: 150 }] },
     ];
 
-    paintMarks(context, marks, 200, 300);
+    paintOnPaper(context, marks);
 
     expect(pixelAt(context, 100, 150)).toBe('0,255,0,255');
   });

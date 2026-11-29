@@ -19,14 +19,6 @@ export const SITE_SECTIONS: readonly SiteSection[] = [
     color: 'purple',
   },
   {
-    id: 'desenhos',
-    label: 'Desenhos',
-    route: '/desenhos',
-    emoji: '🎨',
-    description: 'A minha prancheta: escolho as cores e desenho o que eu quiser.',
-    color: 'orange',
-  },
-  {
     id: 'pedro-paint',
     label: 'Pedro Paint',
     route: '/pedro-paint',
@@ -157,11 +149,11 @@ export const EXPLORABLE_SECTIONS: readonly SiteSection[] = SITE_SECTIONS.filter(
  * Destinos fixos da barra inferior do celular.
  *
  * São os quatro lugares que o Pedro Henrique usa no dia a dia: a prancha de
- * falar, a prancheta de desenho e os jogos. O resto do site — inclusive a
+ * falar, o Pedro Paint e os jogos. O resto do site — inclusive a
  * galeria de fotos — continua a um toque de distância, no menu lateral que o
  * botão "Mais" abre.
  */
-export const PRIMARY_SECTIONS: readonly SiteSection[] = ['inicio', 'falar', 'desenhos', 'jogos'].map(
+export const PRIMARY_SECTIONS: readonly SiteSection[] = ['inicio', 'falar', 'pedro-paint', 'jogos'].map(
   findSection,
 );
 
@@ -173,7 +165,7 @@ export const PRIMARY_SECTIONS: readonly SiteSection[] = ['inicio', 'falar', 'des
  */
 export const NAVIGATION_GROUPS: readonly NavigationGroup[] = [
   { id: 'comecar', label: 'Começar', sections: ['inicio', 'falar'].map(findSection) },
-  { id: 'criar', label: 'Criar', sections: ['desenhos', 'pedro-paint', 'pedro-tube', 'ideias'].map(findSection) },
+  { id: 'criar', label: 'Criar', sections: ['pedro-paint', 'pedro-tube', 'ideias'].map(findSection) },
   {
     id: 'brincar',
     label: 'Brincar',

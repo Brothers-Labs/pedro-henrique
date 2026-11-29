@@ -1,8 +1,10 @@
+import { signal } from '@angular/core';
 import { type ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
 
-import { DrawingLibraryService } from '../../core/services/drawing-library.service';
+import type { DrawingCardData } from '../../core/models/drawing.model';
+import { DrawingLibraryService, type DrawingLibraryStatus } from '../../core/services/drawing-library.service';
 import { PaintStudio } from './components/paint-studio/paint-studio';
 import { PAINT_FALLBACK_TITLES, PAINT_HEIGHT, PAINT_WIDTH } from './data/paint.data';
 import { PAINT_DRAFT_STORAGE_KEY } from './engine/paint-draft';
@@ -11,6 +13,9 @@ import { PedroPaintPage } from './pedro-paint-page';
 describe('PedroPaintPage', () => {
   let fixture: ComponentFixture<PedroPaintPage>;
   let save: jasmine.Spy;
+  let load: jasmine.Spy;
+  let drawings: ReturnType<typeof signal<readonly DrawingCardData[]>>;
+  let status: ReturnType<typeof signal<DrawingLibraryStatus>>;
 
   const text = (): string => (fixture.nativeElement as HTMLElement).textContent?.replace(/\s+/g, ' ') ?? '';
 
@@ -25,23 +30,55 @@ describe('PedroPaintPage', () => {
   beforeEach(() => {
     localStorage.removeItem(PAINT_DRAFT_STORAGE_KEY);
     save = jasmine.createSpy('save').and.resolveTo(undefined);
+    load = jasmine.createSpy('load').and.resolveTo(undefined);
+    drawings = signal<readonly DrawingCardData[]>([]);
+    status = signal<DrawingLibraryStatus>('ready');
+
+    const library = {
+      save,
+      load,
+      drawings,
+      status,
+      errorMessage: signal<string | null>(null),
+      totalCount: () => drawings().length,
+      isEmpty: () => status() === 'ready' && drawings().length === 0,
+    };
 
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: DrawingLibraryService, useValue: { save } }],
+      providers: [provideRouter([]), { provide: DrawingLibraryService, useValue: library }],
     });
 
     fixture = TestBed.createComponent(PedroPaintPage);
     fixture.detectChanges();
   });
 
-  it('guarda o quadro na pasta dos desenhos e mostra o caminho até ela', async () => {
+  it('guarda o quadro na pasta dos desenhos e leva até ela, na própria página', async () => {
     await keep('  Meu foguete ');
 
     expect(save).toHaveBeenCalledOnceWith('Meu foguete', jasmine.any(Blob), PAINT_WIDTH, PAINT_HEIGHT);
     expect(text()).toContain('“Meu foguete” foi para a sua pasta.');
 
     const link = (fixture.nativeElement as HTMLElement).querySelector('a.paint__link');
-    expect(link?.getAttribute('href')).toBe('/desenhos');
+    expect(link?.getAttribute('href')).toBe('/pedro-paint#minha-pasta');
+    expect((fixture.nativeElement as HTMLElement).querySelector('#minha-pasta')).not.toBeNull();
+  });
+
+  it('abre a pasta de desenhos do aparelho logo que a página aparece', () => {
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(text()).toContain('0 desenhos guardados');
+    expect(text()).toContain('Nenhum desenho guardado ainda');
+  });
+
+  it('mostra os desenhos guardados, os da antiga prancheta junto com os quadros novos', () => {
+    drawings.set([
+      { id: 'a', title: 'Dinossauro', createdAt: '2026-10-01T10:00:00.000Z', width: 1200, height: 1600, imageUrl: 'blob:a' },
+      { id: 'b', title: 'Foguete', createdAt: '2026-11-28T10:00:00.000Z', width: 1280, height: 800, imageUrl: 'blob:b' },
+    ]);
+    fixture.detectChanges();
+
+    expect(text()).toContain('2 desenhos guardados');
+    expect(text()).toContain('Dinossauro');
+    expect(text()).toContain('Foguete');
   });
 
   it('sem nome, sorteia um título bonito', async () => {

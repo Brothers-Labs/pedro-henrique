@@ -15,7 +15,7 @@
       <span aria-hidden="true">🖼️</span>
       <span>
         “{{ result.title }}” foi para a sua pasta.
-        <a class="paint__link" routerLink="/desenhos">Ver em Meus desenhos</a>
+        <a class="paint__link" routerLink="/pedro-paint" fragment="minha-pasta">Ver em Meus desenhos</a>
       </span>
     </p>
   } @else if (result.status === 'error') {
@@ -24,4 +24,41 @@
       Não deu para guardar o quadro neste aparelho. Tente baixar o arquivo.
     </p>
   }
+
+  <section id="minha-pasta" class="paint__shelf" aria-labelledby="estante-titulo">
+    <app-section-heading
+      emoji="🖼️"
+      eyebrow="Minha pasta"
+      title="Meus desenhos"
+      [subtitle]="countLabel()"
+      titleId="estante-titulo"
+      [isCentered]="false"
+    />
+
+    @switch (status()) {
+      @case ('loading') {
+        <p class="paint__loading" role="status">Abrindo a sua pasta de desenhos…</p>
+      }
+
+      @case ('error') {
+        <app-empty-state
+          emoji="😕"
+          title="Não deu para abrir a pasta"
+          [message]="errorMessage() ?? 'Tente novamente daqui a pouco.'"
+        />
+      }
+
+      @default {
+        @if (isEmpty()) {
+          <app-empty-state
+            emoji="🎨"
+            title="Nenhum desenho guardado ainda"
+            message="Pinte um quadro lá em cima e toque em Guardar quadro."
+          />
+        } @else {
+          <app-drawing-shelf [drawings]="drawings()" />
+        }
+      }
+    }
+  </section>
 </div>

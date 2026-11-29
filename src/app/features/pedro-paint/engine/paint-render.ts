@@ -1,6 +1,6 @@
 import { PAPER_COLOR } from '../../../core/data/drawing.data';
 import type { DrawingPoint } from '../../../core/models/drawing.model';
-import { clearPaper, paintDot, paintMark, paintSegment } from '../../drawings/drawing.logic';
+import { clearPaper, paintDot, paintMark, paintSegment } from './drawing.logic';
 import {
   FILL_TOLERANCE,
   PAINT_ERASER_RATIO,

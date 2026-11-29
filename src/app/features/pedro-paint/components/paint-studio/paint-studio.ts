@@ -14,7 +14,7 @@ import {
 import { DRAWING_COLORS, DRAWING_STAMPS } from '../../../../core/data/drawing.data';
 import type { DrawingPoint } from '../../../../core/models/drawing.model';
 import { canvasToPngBlob, downloadBlob, toImageFileName } from '../../../../core/utils/canvas-image';
-import { isFarEnough, toPaperPoint } from '../../../drawings/drawing.logic';
+import { isFarEnough, toPaperPoint } from '../../engine/drawing.logic';
 import {
   MAX_PAINT_HISTORY,
   PAINT_HEIGHT,

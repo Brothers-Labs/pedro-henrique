@@ -1,8 +1,8 @@
 /**
  * Saída de imagens desenhadas em canvas: PNG, nome de arquivo e download.
  *
- * A prancheta e o Pedro Paint entregam o desenho do mesmo jeito; ficar num
- * lugar só garante que os dois salvem arquivos com o mesmo formato de nome.
+ * Fica fora do Pedro Paint porque não sabe nada de pintura: qualquer tela que
+ * desenhe em canvas salva o arquivo com o mesmo formato de nome.
  */
 
 /** Converte a folha em PNG. `null` quando o navegador não consegue gerar a imagem. */

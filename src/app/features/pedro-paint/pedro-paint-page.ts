@@ -1,9 +1,12 @@
-import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, OnInit, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 
 import { DrawingLibraryService } from '../../core/services/drawing-library.service';
 import { pickRandom } from '../../core/utils/shuffle';
+import { EmptyState } from '../../shared/components/empty-state/empty-state';
 import { PageIntro } from '../../shared/components/page-intro/page-intro';
+import { SectionHeading } from '../../shared/components/section-heading/section-heading';
+import { DrawingShelf } from './components/drawing-shelf/drawing-shelf';
 import { type PaintingToKeep, PaintStudio } from './components/paint-studio/paint-studio';
 import { PAINT_FALLBACK_TITLES, PAINT_HEIGHT, PAINT_WIDTH } from './data/paint.data';
 
@@ -14,23 +17,37 @@ type KeepResult =
   | { readonly status: 'error' };
 
 /**
- * Página do Pedro Paint.
+ * Página do Pedro Paint: o estúdio em cima e a pasta de desenhos embaixo.
  *
- * O estúdio entrega o PNG pronto e a página guarda na mesma pasta da
- * prancheta: o quadro pintado aqui aparece junto dos desenhos em
- * "Meus desenhos", sem uma segunda estante para cuidar.
+ * O estúdio entrega o PNG pronto e a página guarda na pasta do aparelho. A
+ * mesma pasta já guardava os desenhos da antiga prancheta, então eles
+ * continuam aparecendo aqui, junto dos quadros novos.
  */
 @Component({
   selector: 'app-pedro-paint-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [PageIntro, PaintStudio, RouterLink],
+  imports: [PageIntro, PaintStudio, SectionHeading, EmptyState, DrawingShelf, RouterLink],
   templateUrl: './pedro-paint-page.html',
   styleUrl: './pedro-paint-page.scss',
 })
-export class PedroPaintPage {
+export class PedroPaintPage implements OnInit {
   private readonly library = inject(DrawingLibraryService);
 
   protected readonly keepResult = signal<KeepResult>({ status: 'idle' });
+  protected readonly drawings = this.library.drawings;
+  protected readonly status = this.library.status;
+  protected readonly errorMessage = this.library.errorMessage;
+  protected readonly isEmpty = this.library.isEmpty;
+
+  protected readonly countLabel = computed(() => {
+    const total = this.library.totalCount();
+
+    return total === 1 ? '1 desenho guardado' : `${total} desenhos guardados`;
+  });
+
+  ngOnInit(): void {
+    void this.library.load();
+  }
 
   protected async keep({ blob, title }: PaintingToKeep): Promise<void> {
     const name = title.trim() || pickRandom(PAINT_FALLBACK_TITLES) || 'Meu quadro';
