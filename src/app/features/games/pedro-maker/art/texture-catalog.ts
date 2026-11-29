@@ -1,239 +1,248 @@
 import { TILE_SIZE } from '../config/physics.config';
-import type { CharacterPalette } from '../config/character.config';
-import type {
-  BossDefinition,
-  EnemyKind,
-  LevelObject,
-  LevelTheme,
-  PowerUpKind,
-} from '../models/level.model';
+import { DEFAULT_LOOK, paletteFor, type CharacterPalette } from '../config/character.config';
 import {
-  paintCloudLayer,
-  paintFarLayer,
-  paintMidLayer,
-  paintSky,
-  paintSpotlight,
-} from './background-art';
+  formatCoinValue,
+  giantCoinValue,
+  isGiantCoinType,
+  type LevelObject,
+  type LevelTheme,
+  type PowerUpKind,
+  type SurpriseContent,
+} from '../models/level.model';
 import {
   MOVING_PLATFORM_HEIGHT,
   MOVING_PLATFORM_WIDTH,
+  paintCannon,
   paintBrick,
   paintCheckpoint,
-  paintCheckpointStrip,
+  paintGoalFlag,
   paintCrumble,
   paintDoor,
+  paintCoinChest,
+  paintGoldenDoor,
   paintLava,
-  paintLavaStrip,
+  paintCeilingSpring,
   paintMovingPlatform,
   paintPlatformTile,
+  paintCastleFrame,
+  paintInvisibleGrass,
   paintPortalFrame,
   paintPortalSwirl,
+  paintMultiCoinBlock,
+  paintSlide,
   paintSecretDoor,
   paintSign,
+  paintSkeletonPlatform,
+  paintSpikes,
   paintSpring,
-  paintSpringStrip,
   paintSurprise,
-  paintSurpriseStrip,
+  paintSurpriseBadge,
   paintTerrainTile,
-  paintTileset,
   PORTAL_HEIGHT,
   PORTAL_SWIRL_SIZE,
   PORTAL_WIDTH,
+  COIN_CHEST_SIZE,
   TALL_SPRITE_HEIGHT,
   TALL_SPRITE_WIDTH,
 } from './block-art';
 import { paint } from './canvas';
 import {
+  ARROW_HEIGHT,
+  ARROW_WIDTH,
+  BALLOONS_HEIGHT,
+  BALLOONS_WIDTH,
+  BARREL_HEIGHT,
+  BARREL_WIDTH,
   BUSH_HEIGHT,
   BUSH_WIDTH,
+  CRATE_SIZE,
+  FENCE_HEIGHT,
+  FENCE_WIDTH,
   FLOWER_SIZE,
+  GRASS_HEIGHT,
+  GRASS_WIDTH,
+  LAMP_HEIGHT,
+  LAMP_WIDTH,
+  paintArrowSign,
+  paintBalloons,
+  paintBarrel,
   paintBush,
+  paintCrate,
+  paintFence,
   paintFlower,
+  paintGrass,
+  paintLamp,
   paintRock,
+  paintSnowman,
+  paintPumpkinDecor,
+  paintToadstool,
   paintTree,
+  PUMPKIN_HEIGHT,
+  PUMPKIN_WIDTH,
   ROCK_HEIGHT,
   ROCK_WIDTH,
+  SNOWMAN_HEIGHT,
+  SNOWMAN_WIDTH,
+  TOADSTOOL_SIZE,
   TREE_HEIGHT,
   TREE_WIDTH,
 } from './decor-art';
-import { BOSS_FRAME_HEIGHT, BOSS_FRAME_WIDTH, paintBossStrip } from './boss-art';
-import { ENEMY_FRAME, paintEnemyIcon, paintEnemyStrip } from './enemy-art';
+import { paintEnemyIcon } from './enemy-art';
 import {
-  CHEST_HEIGHT,
-  CHEST_WIDTH,
+  BIG_COIN_SIZE,
   COIN_SIZE,
+  HUGE_COIN_SIZE,
   CRYSTAL_HEIGHT,
   CRYSTAL_WIDTH,
   HEART_SIZE,
-  paintChestStrip,
+  paintNumberedCoin,
+  paintBigCoin,
   paintCoinIcon,
-  paintCoinStrip,
+  paintHugeCoin,
   paintCrystal,
   paintHeart,
-  paintParticleDot,
-  paintParticleSpark,
-  paintParticleStar,
   paintPowerUp,
   POWER_UP_SIZE,
 } from './item-art';
+import {
+  ANA_PORTRAIT,
+  BRUNO_PORTRAIT,
+  CAIO_PORTRAIT,
+  DUDA_PORTRAIT,
+  GIUSEPPE_PORTRAIT,
+  GUI_PORTRAIT,
+  LUIGI_PORTRAIT,
+  MARIO_PORTRAIT,
+  NINA_PORTRAIT,
+  OTTO_PORTRAIT,
+  paintOverallsPortrait,
+  RAFA_PORTRAIT,
+  TINA_PORTRAIT,
+  VAVA_PORTRAIT,
+  ZECA_PORTRAIT,
+} from './overalls-art';
+import { CORAL_PORTRAIT, DAISY_PORTRAIT, ESTRELA_PORTRAIT, JADE_PORTRAIT, paintPrincessPortrait, PEACH_PORTRAIT } from './princess-art';
+import { paintWarioPortrait } from './wario-art';
 import { THEME_PALETTES, type ThemePalette } from './palettes';
-import { PEDRO_FRAME_HEIGHT, PEDRO_FRAME_WIDTH, paintPedroPortrait, paintPedroStrip } from './pedro-art';
-
-/** Nomes das texturas no motor. Um lugar só, para nenhum texto se repetir solto. */
-export const TEXTURES = {
-  pedro: 'pedro',
-  tiles: 'tiles',
-  coin: 'coin',
-  crystal: 'crystal',
-  heart: 'heart',
-  boss: 'boss',
-  chest: 'chest',
-  brick: 'brick',
-  surprise: 'surprise',
-  spring: 'spring',
-  crumble: 'crumble',
-  movingPlatform: 'moving-platform',
-  lava: 'lava',
-  checkpoint: 'checkpoint',
-  door: 'door',
-  secretDoor: 'secret-door',
-  portalFrame: 'portal-frame',
-  portalSwirl: 'portal-swirl',
-  sign: 'sign',
-  tree: 'tree',
-  bush: 'bush',
-  flower: 'flower',
-  rock: 'rock',
-  sky: 'sky',
-  far: 'far',
-  mid: 'mid',
-  clouds: 'clouds',
-  spotlight: 'spotlight',
-  dot: 'particle-dot',
-  star: 'particle-star',
-  spark: 'particle-spark',
-} as const;
-
-export function powerUpTexture(kind: PowerUpKind): string {
-  return `power-${kind}`;
-}
-
-export function enemyTexture(kind: EnemyKind): string {
-  return `enemy-${kind}`;
-}
-
-/** Uma textura a gerar: quadros opcionais para as tiras de animação. */
-export interface TextureSpec {
-  readonly key: string;
-  readonly frameWidth?: number;
-  readonly frameHeight?: number;
-  readonly create: () => HTMLCanvasElement;
-}
-
-export interface TextureRequest {
-  readonly theme: LevelTheme;
-  readonly character: CharacterPalette;
-  readonly boss?: BossDefinition;
-}
-
-const ENEMIES: readonly EnemyKind[] = ['slime', 'spiky', 'bat', 'robot', 'ghost'];
-const POWER_UPS: readonly PowerUpKind[] = ['super-jump', 'shield', 'turbo', 'magnet', 'wings'];
-
-/** Tudo o que uma fase precisa desenhar, na ordem em que vale gerar. */
-export function textureSpecsFor(request: TextureRequest): readonly TextureSpec[] {
-  const palette = THEME_PALETTES[request.theme];
-  const theme = request.theme;
-  const boss = request.boss;
-
-  return [
-    { key: TEXTURES.sky, create: () => paintSky(palette) },
-    { key: TEXTURES.far, create: () => paintFarLayer(palette) },
-    { key: TEXTURES.mid, create: () => paintMidLayer(palette) },
-    { key: TEXTURES.clouds, create: paintCloudLayer },
-    { key: TEXTURES.spotlight, create: paintSpotlight },
-    { key: TEXTURES.tiles, create: () => paintTileset(palette) },
-    {
-      key: TEXTURES.pedro,
-      frameWidth: PEDRO_FRAME_WIDTH,
-      frameHeight: PEDRO_FRAME_HEIGHT,
-      create: () => paintPedroStrip(request.character),
-    },
-    ...ENEMIES.map((kind) => ({
-      key: enemyTexture(kind),
-      frameWidth: ENEMY_FRAME,
-      frameHeight: ENEMY_FRAME,
-      create: () => paintEnemyStrip(kind),
-    })),
-    ...(boss
-      ? [
-          {
-            key: TEXTURES.boss,
-            frameWidth: BOSS_FRAME_WIDTH,
-            frameHeight: BOSS_FRAME_HEIGHT,
-            create: () => paintBossStrip(boss),
-          },
-          { key: TEXTURES.chest, frameWidth: CHEST_WIDTH, frameHeight: CHEST_HEIGHT, create: paintChestStrip },
-        ]
-      : []),
-    { key: TEXTURES.coin, frameWidth: COIN_SIZE, frameHeight: COIN_SIZE, create: paintCoinStrip },
-    { key: TEXTURES.crystal, create: () => paint(CRYSTAL_WIDTH, CRYSTAL_HEIGHT, paintCrystal) },
-    { key: TEXTURES.heart, create: () => paint(HEART_SIZE, HEART_SIZE, paintHeart) },
-    ...POWER_UPS.map((kind) => ({
-      key: powerUpTexture(kind),
-      create: () => paint(POWER_UP_SIZE, POWER_UP_SIZE, (context) => paintPowerUp(context, kind)),
-    })),
-    { key: TEXTURES.brick, create: () => paint(TILE_SIZE, TILE_SIZE, paintBrick) },
-    { key: TEXTURES.surprise, frameWidth: TILE_SIZE, frameHeight: TILE_SIZE, create: paintSurpriseStrip },
-    { key: TEXTURES.spring, frameWidth: TILE_SIZE, frameHeight: TILE_SIZE, create: paintSpringStrip },
-    { key: TEXTURES.crumble, create: () => paint(TILE_SIZE, TILE_SIZE / 2, paintCrumble) },
-    {
-      key: TEXTURES.movingPlatform,
-      create: () => paint(MOVING_PLATFORM_WIDTH, MOVING_PLATFORM_HEIGHT, paintMovingPlatform),
-    },
-    { key: TEXTURES.lava, frameWidth: TILE_SIZE, frameHeight: TILE_SIZE, create: paintLavaStrip },
-    {
-      key: TEXTURES.checkpoint,
-      frameWidth: TALL_SPRITE_WIDTH,
-      frameHeight: TALL_SPRITE_HEIGHT,
-      create: paintCheckpointStrip,
-    },
-    { key: TEXTURES.door, create: () => paint(TALL_SPRITE_WIDTH, TALL_SPRITE_HEIGHT, paintDoor) },
-    { key: TEXTURES.secretDoor, create: () => paint(TALL_SPRITE_WIDTH, TALL_SPRITE_HEIGHT, paintSecretDoor) },
-    { key: TEXTURES.portalFrame, create: () => paint(PORTAL_WIDTH, PORTAL_HEIGHT, paintPortalFrame) },
-    { key: TEXTURES.portalSwirl, create: () => paint(PORTAL_SWIRL_SIZE, PORTAL_SWIRL_SIZE, paintPortalSwirl) },
-    { key: TEXTURES.sign, create: () => paint(TILE_SIZE, TILE_SIZE, paintSign) },
-    { key: TEXTURES.tree, create: () => paint(TREE_WIDTH, TREE_HEIGHT, (context) => paintTree(context, theme, palette)) },
-    { key: TEXTURES.bush, create: () => paint(BUSH_WIDTH, BUSH_HEIGHT, (context) => paintBush(context, theme, palette)) },
-    { key: TEXTURES.flower, create: () => paint(FLOWER_SIZE, FLOWER_SIZE, (context) => paintFlower(context, palette)) },
-    { key: TEXTURES.rock, create: () => paint(ROCK_WIDTH, ROCK_HEIGHT, (context) => paintRock(context, palette)) },
-    { key: TEXTURES.dot, create: paintParticleDot },
-    { key: TEXTURES.star, create: paintParticleStar },
-    { key: TEXTURES.spark, create: paintParticleSpark },
-  ];
-}
+import { PEDRO_FRAME_HEIGHT, PEDRO_FRAME_WIDTH, paintPedroPortrait } from './pedro-art';
+import { paintVoxelIcon } from './voxel-tiles';
+import {
+  LOCK_ART_SIZE,
+  LOCKED_DOOR_HEIGHT,
+  LOCKED_DOOR_WIDTH,
+  paintChain,
+  paintClimbChain,
+  paintCrusher,
+  paintKey,
+  paintLever,
+  paintLockedDoor,
+  paintWideCrusher,
+  WIDE_CRUSHER_ART_WIDTH,
+} from './lock-art';
+import { PATH_ART_SIZE, paintFireBar, paintFireTrap, paintPSwitch, paintTalkingFlower, paintWarpPipe } from './path-art';
 
 /* Ícones do editor ------------------------------------------------------------- */
 
 const ICON_SIZE = TILE_SIZE;
 
 /**
- * Ícone de uma peça na grade do editor, com o mesmo desenho do jogo.
+ * Ícones do editor são pintados com três vezes os pixels da célula: na grade
+ * ampliada e em telas 4K ficam nítidos, sem borrar ao esticar.
+ */
+export const SHARP_ICON_SCALE = 3;
+
+/**
+ * Ícone de uma peça na grade do editor, pintado em 2D a partir do mesmo
+ * catálogo de peças que o jogo monta em 3D.
  *
  * Peças maiores que uma célula (árvore, portal, bandeira) são reduzidas para
  * caber nela — no editor o que importa é reconhecer a peça.
  */
-export function paintObjectIcon(object: Pick<LevelObject, 'type' | 'properties'>, theme: LevelTheme): HTMLCanvasElement {
+export function paintObjectIcon(object: Pick<LevelObject, 'type' | 'properties'>, theme: LevelTheme, scale = 1): HTMLCanvasElement {
   const palette = THEME_PALETTES[theme];
 
-  return paint(ICON_SIZE, ICON_SIZE, (context) => drawIcon(context, object, theme, palette));
+  return paint(ICON_SIZE * scale, ICON_SIZE * scale, (context) => {
+    context.scale(scale, scale);
+    drawIcon(context, object, theme, palette);
+  });
 }
 
-/** O Pedro parado, pintado em `scale` vezes o tamanho do jogo para ficar nítido ampliado. */
-export function paintPedroIcon(character: CharacterPalette, scale = 1): HTMLCanvasElement {
+/** O herói parado, pintado em `scale` vezes o tamanho base para ficar nítido ampliado. */
+export function paintCharacterIcon(character: CharacterPalette, scale = 1): HTMLCanvasElement {
   return paint(PEDRO_FRAME_WIDTH * scale, PEDRO_FRAME_HEIGHT * scale, (context) => {
     context.scale(scale, scale);
-    paintPedroPortrait(context, character);
+    paintCharacterPortrait(context, character);
   });
+}
+
+/** Todos os heróis dividem o mesmo quadro de retrato; o Pedro e o Wario têm pintor próprio, e os de macacão, um só. */
+function paintCharacterPortrait(context: CanvasRenderingContext2D, character: CharacterPalette): void {
+  switch (character.hero) {
+    case 'pedro':
+    case 'pedrere':
+      paintPedroPortrait(context, character);
+      return;
+    case 'wario':
+      paintWarioPortrait(context, character);
+      return;
+    case 'gui':
+      paintOverallsPortrait(context, character, GUI_PORTRAIT);
+      return;
+    case 'mario':
+      paintOverallsPortrait(context, character, MARIO_PORTRAIT);
+      return;
+    case 'luigi':
+      paintOverallsPortrait(context, character, LUIGI_PORTRAIT);
+      return;
+    case 'giuseppe':
+      paintOverallsPortrait(context, character, GIUSEPPE_PORTRAIT);
+      return;
+    case 'zeca':
+      paintOverallsPortrait(context, character, ZECA_PORTRAIT);
+      return;
+    case 'tina':
+      paintOverallsPortrait(context, character, TINA_PORTRAIT);
+      return;
+    case 'bruno':
+      paintOverallsPortrait(context, character, BRUNO_PORTRAIT);
+      return;
+    case 'ana':
+      paintOverallsPortrait(context, character, ANA_PORTRAIT);
+      return;
+    case 'caio':
+      paintOverallsPortrait(context, character, CAIO_PORTRAIT);
+      return;
+    case 'nina':
+      paintOverallsPortrait(context, character, NINA_PORTRAIT);
+      return;
+    case 'otto':
+      paintOverallsPortrait(context, character, OTTO_PORTRAIT);
+      return;
+    case 'vava':
+      paintOverallsPortrait(context, character, VAVA_PORTRAIT);
+      return;
+    case 'rafa':
+      paintOverallsPortrait(context, character, RAFA_PORTRAIT);
+      return;
+    case 'duda':
+      paintOverallsPortrait(context, character, DUDA_PORTRAIT);
+      return;
+    case 'estrela':
+      paintPrincessPortrait(context, character, ESTRELA_PORTRAIT);
+      return;
+    case 'jade':
+      paintPrincessPortrait(context, character, JADE_PORTRAIT);
+      return;
+    case 'coral':
+      paintPrincessPortrait(context, character, CORAL_PORTRAIT);
+      return;
+    case 'peach':
+      paintPrincessPortrait(context, character, PEACH_PORTRAIT);
+      return;
+    case 'daisy':
+      paintPrincessPortrait(context, character, DAISY_PORTRAIT);
+      return;
+  }
 }
 
 function drawIcon(
@@ -252,11 +261,35 @@ function drawIcon(
     context.restore();
   };
 
+  if (isGiantCoinType(object.type)) {
+    const label = formatCoinValue(giantCoinValue(object.type));
+
+    fit(HUGE_COIN_SIZE, HUGE_COIN_SIZE, (inner) => paintNumberedCoin(inner, HUGE_COIN_SIZE, label));
+    return;
+  }
+
   switch (object.type) {
     case 'ground':
     case 'stone':
     case 'ice':
-      paintTerrainTile(context, object.type, 3, palette);
+      paintTerrainTile(context, object.type, palette);
+      return;
+    case 'sand':
+      paintVoxelIcon(context, ICON_SIZE, palette, 'sand');
+      return;
+    case 'wood':
+      paintVoxelIcon(context, ICON_SIZE, palette, 'wood');
+      return;
+    case 'pipe':
+      paintVoxelIcon(context, ICON_SIZE, palette, 'pipe-side', 'pipe-top');
+      return;
+    case 'desert-mountain':
+      paintVoxelIcon(context, ICON_SIZE, palette, 'mesa-side', 'mesa-top');
+      return;
+    case 'cloud':
+    case 'rainbow-block':
+    case 'rainbow-bridge':
+      paintVoxelIcon(context, ICON_SIZE, palette, object.type);
       return;
     case 'platform':
       paintPlatformTile(context, palette);
@@ -264,14 +297,84 @@ function drawIcon(
     case 'lava':
       paintLava(context);
       return;
+    case 'water':
+      paintVoxelIcon(context, ICON_SIZE, palette, 'water');
+      return;
+    case 'spikes':
+      paintSpikes(context);
+      return;
+    case 'invisible-grass':
+      paintInvisibleGrass(context, palette);
+      return;
+    case 'cannon':
+      paintCannon(context);
+      return;
+    case 'fire-bar':
+      fit(PATH_ART_SIZE, PATH_ART_SIZE, paintFireBar);
+      return;
+    case 'fire-trap':
+      fit(PATH_ART_SIZE, PATH_ART_SIZE, paintFireTrap);
+      return;
+    case 'warp-pipe':
+      fit(PATH_ART_SIZE, PATH_ART_SIZE, paintWarpPipe);
+      return;
+    case 'p-switch':
+      fit(PATH_ART_SIZE, PATH_ART_SIZE, paintPSwitch);
+      return;
+    case 'key':
+      fit(LOCK_ART_SIZE, LOCK_ART_SIZE, paintKey);
+      return;
+    case 'locked-door':
+      fit(LOCKED_DOOR_WIDTH, LOCKED_DOOR_HEIGHT, paintLockedDoor);
+      return;
+    case 'chain':
+      fit(LOCK_ART_SIZE, LOCK_ART_SIZE, paintChain);
+      return;
+    case 'lever':
+      fit(LOCK_ART_SIZE, LOCK_ART_SIZE, paintLever);
+      return;
+    case 'crusher':
+      fit(LOCK_ART_SIZE, LOCK_ART_SIZE, paintCrusher);
+      return;
+    case 'wide-crusher':
+      fit(WIDE_CRUSHER_ART_WIDTH, LOCK_ART_SIZE, paintWideCrusher);
+      return;
+    case 'climb-chain':
+      fit(LOCK_ART_SIZE, LOCK_ART_SIZE, paintClimbChain);
+      return;
+    case 'talking-flower':
+      fit(PATH_ART_SIZE, PATH_ART_SIZE, paintTalkingFlower);
+      return;
     case 'brick':
       paintBrick(context);
       return;
+    case 'note':
+      paintVoxelIcon(context, ICON_SIZE, palette, 'note');
+      return;
+    case 'on-off-switch':
+      paintVoxelIcon(context, ICON_SIZE, palette, 'switch-on');
+      return;
+    case 'red-block':
+    case 'blue-block':
+      paintVoxelIcon(context, ICON_SIZE, palette, object.type);
+      return;
+    case 'pow-block':
+      paintVoxelIcon(context, ICON_SIZE, palette, 'pow');
+      return;
+    case 'exclamation-block':
+      paintVoxelIcon(context, ICON_SIZE, palette, 'exclamation');
+      return;
     case 'surprise':
-      paintSurprise(context);
+      paintSurpriseIcon(context, object.properties?.contents, object.properties?.powerUp, palette);
       return;
     case 'spring':
       paintSpring(context);
+      return;
+    case 'ceiling-spring':
+      paintCeilingSpring(context);
+      return;
+    case 'slide':
+      paintSlide(context);
       return;
     case 'crumble':
       paintCrumble(context);
@@ -279,11 +382,30 @@ function drawIcon(
     case 'moving-platform':
       fit(MOVING_PLATFORM_WIDTH, MOVING_PLATFORM_HEIGHT * 2, paintMovingPlatform);
       return;
+    case 'skeleton-platform':
+      fit(MOVING_PLATFORM_WIDTH, MOVING_PLATFORM_HEIGHT * 2, paintSkeletonPlatform);
+      return;
     case 'slime':
     case 'spiky':
     case 'bat':
     case 'robot':
     case 'ghost':
+    case 'turtle':
+    case 'piranha':
+    case 'penguin':
+    case 'lava-bubble':
+    case 'bee':
+    case 'goomba':
+    case 'bullet':
+    case 'thwomp':
+    case 'king-slime':
+    case 'iron-ball':
+    case 'fish':
+    case 'jumping-fish':
+    case 'king-cactus':
+    case 'living-pumpkin':
+    case 'witch':
+    case 'walking-bomb':
       paintEnemyIcon(context, object.type);
       return;
     case 'boss':
@@ -291,6 +413,15 @@ function drawIcon(
       return;
     case 'coin':
       fit(COIN_SIZE, COIN_SIZE, paintCoinIcon);
+      return;
+    case 'big-coin':
+      fit(BIG_COIN_SIZE, BIG_COIN_SIZE, paintBigCoin);
+      return;
+    case 'huge-coin':
+      fit(HUGE_COIN_SIZE, HUGE_COIN_SIZE, paintHugeCoin);
+      return;
+    case 'mega-coin':
+      fit(HUGE_COIN_SIZE, HUGE_COIN_SIZE, (inner) => paintNumberedCoin(inner, HUGE_COIN_SIZE, '★'));
       return;
     case 'crystal':
       fit(CRYSTAL_WIDTH, CRYSTAL_HEIGHT, paintCrystal);
@@ -302,15 +433,25 @@ function drawIcon(
       fit(POWER_UP_SIZE, POWER_UP_SIZE, (inner) => paintPowerUp(inner, object.properties?.powerUp ?? 'super-jump'));
       return;
     case 'start':
-      fit(PEDRO_FRAME_WIDTH, PEDRO_FRAME_HEIGHT, (inner) =>
-        paintPedroPortrait(inner, { cap: '#2b7fd9', shirt: '#ff8a3d', backpack: '#4cc26b', backpackStyle: 'dino' }),
-      );
+      fit(PEDRO_FRAME_WIDTH, PEDRO_FRAME_HEIGHT, (inner) => paintPedroPortrait(inner, paletteFor(DEFAULT_LOOK, 'pedro')));
       return;
     case 'checkpoint':
-      fit(TALL_SPRITE_WIDTH, TALL_SPRITE_HEIGHT, (inner) => paintCheckpoint(inner, true));
+      fit(TALL_SPRITE_WIDTH, TALL_SPRITE_HEIGHT, paintCheckpoint);
       return;
     case 'portal':
+      if (object.properties?.portalLook === 'flag') {
+        fit(TALL_SPRITE_WIDTH, TALL_SPRITE_HEIGHT, paintGoalFlag);
+        return;
+      }
+
       fit(PORTAL_WIDTH, PORTAL_HEIGHT, (inner) => {
+        if (object.properties?.portalLook === 'castle') {
+          // O portão do castelo é menor que o arco: o redemoinho entra encolhido.
+          paintCastleFrame(inner);
+          inner.drawImage(paint(PORTAL_SWIRL_SIZE, PORTAL_SWIRL_SIZE, paintPortalSwirl), 34, 56, 44, 44);
+          return;
+        }
+
         inner.drawImage(paint(PORTAL_SWIRL_SIZE, PORTAL_SWIRL_SIZE, paintPortalSwirl), 8, 16);
         paintPortalFrame(inner);
       });
@@ -318,8 +459,14 @@ function drawIcon(
     case 'door':
       fit(TALL_SPRITE_WIDTH, TALL_SPRITE_HEIGHT, paintDoor);
       return;
+    case 'golden-door':
+      fit(TALL_SPRITE_WIDTH, TALL_SPRITE_HEIGHT, paintGoldenDoor);
+      return;
     case 'secret-door':
       fit(TALL_SPRITE_WIDTH, TALL_SPRITE_HEIGHT, paintSecretDoor);
+      return;
+    case 'coin-chest':
+      fit(COIN_CHEST_SIZE, COIN_CHEST_SIZE, paintCoinChest);
       return;
     case 'tree':
       fit(TREE_WIDTH, TREE_HEIGHT, (inner) => paintTree(inner, theme, palette));
@@ -333,11 +480,65 @@ function drawIcon(
     case 'rock':
       fit(ROCK_WIDTH, ROCK_HEIGHT, (inner) => paintRock(inner, palette));
       return;
+    case 'fence':
+      fit(FENCE_WIDTH, FENCE_HEIGHT, paintFence);
+      return;
+    case 'snowman':
+      fit(SNOWMAN_WIDTH, SNOWMAN_HEIGHT, paintSnowman);
+      return;
+    case 'toadstool':
+      fit(TOADSTOOL_SIZE, TOADSTOOL_SIZE, paintToadstool);
+      return;
+    case 'barrel':
+      fit(BARREL_WIDTH, BARREL_HEIGHT, paintBarrel);
+      return;
+    case 'lamp':
+      fit(LAMP_WIDTH, LAMP_HEIGHT, paintLamp);
+      return;
+    case 'grass':
+      fit(GRASS_WIDTH, GRASS_HEIGHT, (inner) => paintGrass(inner, palette));
+      return;
+    case 'arrow':
+      fit(ARROW_WIDTH, ARROW_HEIGHT, paintArrowSign);
+      return;
+    case 'pumpkin':
+      fit(PUMPKIN_WIDTH, PUMPKIN_HEIGHT, paintPumpkinDecor);
+      return;
+    case 'crate':
+      fit(CRATE_SIZE, CRATE_SIZE, paintCrate);
+      return;
+    case 'balloons':
+      fit(BALLOONS_WIDTH, BALLOONS_HEIGHT, paintBalloons);
+      return;
     case 'sign':
-      paintSign(context);
+      paintSign(context, object.properties?.text ?? '');
       return;
     case 'hint':
     case 'mascot-tip':
       return;
+  }
+}
+
+/**
+ * O Lucky Block e o bloco de moedas têm cara própria; os outros, a do "?",
+ * com um selo no canto que conta o que sai dele (sem conteúdo, são moedas).
+ */
+function paintSurpriseIcon(
+  context: CanvasRenderingContext2D,
+  contents: SurpriseContent | undefined,
+  powerUp: PowerUpKind | undefined,
+  palette: ThemePalette,
+): void {
+  switch (contents) {
+    case 'lucky':
+      paintVoxelIcon(context, ICON_SIZE, palette, 'lucky');
+      return;
+    case 'multi-coins':
+      paintMultiCoinBlock(context);
+      return;
+    default:
+      paintSurprise(context);
+      // Sem poder escolhido, a surpresa de poder solta o Super Pulo, como no jogo.
+      paintSurpriseBadge(context, contents ?? 'coins', powerUp ?? 'super-jump');
   }
 }

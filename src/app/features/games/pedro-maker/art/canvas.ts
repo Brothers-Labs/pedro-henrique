@@ -3,8 +3,9 @@
  *
  * Toda a arte do Pedro Maker é desenhada em código: não existe arquivo de
  * imagem para baixar, falhar ou pesar no carregamento — e nenhum traço vem de
- * outro jogo. Estes pintores não conhecem o Phaser; o editor usa os mesmos
- * desenhos para mostrar as peças.
+ * outro jogo. O motor 3D reaproveita estes utilitários nas próprias texturas;
+ * os pintores de peças em 2D servem aos ícones do editor e ao retrato do
+ * personagem.
  */
 
 /** Contorno padrão, o mesmo azul-escuro das bordas "de gibi" do site. */
@@ -37,26 +38,6 @@ export function paint(width: number, height: number, painter: Painter): HTMLCanv
   painter(context2d(canvas));
 
   return canvas;
-}
-
-/** Tira horizontal de quadros de animação, cada um pintado pela mesma função. */
-export function paintStrip(
-  frameWidth: number,
-  frameHeight: number,
-  frames: number,
-  painter: (context: CanvasRenderingContext2D, frame: number) => void,
-): HTMLCanvasElement {
-  return paint(frameWidth * frames, frameHeight, (context) => {
-    for (let frame = 0; frame < frames; frame += 1) {
-      context.save();
-      context.translate(frame * frameWidth, 0);
-      context.beginPath();
-      context.rect(0, 0, frameWidth, frameHeight);
-      context.clip();
-      painter(context, frame);
-      context.restore();
-    }
-  });
 }
 
 export function roundedRect(
@@ -150,6 +131,35 @@ export function eye(context: CanvasRenderingContext2D, x: number, y: number, siz
   context.fillStyle = '#ffffff';
   circle(context, x + size * lookX + size * 0.12, y - size * 0.15, size * 0.18);
   context.fill();
+}
+
+export type Point = readonly [number, number];
+
+/** Braço ou perna de personagem: traço grosso com contorno. */
+export function limb(context: CanvasRenderingContext2D, from: Point, to: Point, color: string): void {
+  context.beginPath();
+  context.moveTo(from[0], from[1]);
+  context.lineTo(to[0], to[1]);
+  context.strokeStyle = OUTLINE;
+  context.lineWidth = 9;
+  context.stroke();
+  context.strokeStyle = color;
+  context.lineWidth = 5;
+  context.stroke();
+}
+
+export function hand(context: CanvasRenderingContext2D, at: Point, color: string): void {
+  circle(context, at[0], at[1], 3.6);
+  fillAndOutline(context, color, 2);
+}
+
+/** Sorriso em arco, com o centro da boca em (x, y). */
+export function smile(context: CanvasRenderingContext2D, x: number, y: number): void {
+  context.strokeStyle = OUTLINE;
+  context.lineWidth = 2;
+  context.beginPath();
+  context.arc(x, y - 3, 4, Math.PI * 0.2, Math.PI * 0.8);
+  context.stroke();
 }
 
 /** Mistura duas cores hexadecimais; `amount` 0 devolve a primeira. */

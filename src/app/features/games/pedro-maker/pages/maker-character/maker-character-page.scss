@@ -11,6 +11,12 @@
   }
 }
 
+.heroes {
+  @include from($breakpoint-lg) {
+    grid-column: 1 / -1;
+  }
+}
+
 .categories {
   @include snap-row(0.4rem);
 
@@ -142,4 +148,15 @@
   font-size: var(--text-sm);
   font-weight: 700;
   color: #4b4470;
+}
+
+.outfit-note {
+  @include maker.panel;
+
+  margin: 0;
+  padding: 1rem 1.25rem;
+  color: maker.$ink;
+  font-family: var(--font-display);
+  font-weight: 700;
+  line-height: 1.4;
 }

@@ -130,6 +130,61 @@ export const GAME_CATALOG: readonly GameDefinition[] = [
     challengesPerLevel: 3,
     tracksAccuracy: false,
   },
+  {
+    id: 'pedro-kart',
+    label: 'Pedro Kart',
+    emoji: '🏎️',
+    color: 'orange',
+    /** Cada corrida terminada conta como um desafio; chegar no pódio conta como acerto. */
+    tagline: 'Corridas de kart com o Pedro Maker e pistas que você mesmo cria.',
+    unit: 'corrida',
+    challengesPerLevel: 3,
+    tracksAccuracy: false,
+  },
+  {
+    id: 'pedro-flash',
+    label: 'Pedro Flash',
+    emoji: '⚡',
+    color: 'purple',
+    /** Cada partida terminada conta como um desafio; duas estrelas ou mais contam como acerto. */
+    tagline: 'Velocidade do raio em 3D: fases, corridas, chefões e fases que você cria.',
+    unit: 'corrida',
+    challengesPerLevel: 3,
+    tracksAccuracy: false,
+  },
+  {
+    id: 'pedro-craft',
+    label: 'PedroCraft',
+    emoji: '⛏️',
+    color: 'mint',
+    /** Cada missão cumprida no mundo de blocos conta como um desafio da jornada. */
+    tagline: 'Colha, construa, fabrique ferramentas e cuide da fazenda.',
+    unit: 'desafio',
+    challengesPerLevel: 3,
+    tracksAccuracy: false,
+  },
+  {
+    id: 'pedro-sprunks',
+    label: 'Pedro Sprunks',
+    emoji: '🎵',
+    color: 'pink',
+    /** Cada banda completa e diferente conta como um desafio da jornada. */
+    tagline: 'Monte a banda tocando nos bonecos e crie os seus personagens.',
+    unit: 'desafio',
+    challengesPerLevel: 3,
+    tracksAccuracy: false,
+  },
+  {
+    id: 'pedro-pedrere',
+    label: 'Pedro Pedrerê',
+    emoji: '🤸',
+    color: 'yellow',
+    /** Fase vencida, corrida no pódio ou pula-pula acima da meta contam como desafio vencido. */
+    tagline: 'Aventuras, pula-pula, corrida, personagem e modo maker.',
+    unit: 'desafio',
+    challengesPerLevel: 3,
+    tracksAccuracy: false,
+  },
 ];
 
 const CATALOG_BY_ID = new Map(GAME_CATALOG.map((game) => [game.id, game]));

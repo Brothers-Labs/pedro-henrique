@@ -1,54 +1,62 @@
-import type { PowerUpKind } from '../models/level.model';
-import { circle, darken, ellipse, fillAndOutline, lighten, OUTLINE, paint, paintStrip, roundedRect, shine, star } from './canvas';
+import { coinMultiplierLabel, isCoinMultiplier, type PowerUpKind } from '../models/level.model';
+import { circle, darken, ellipse, fillAndOutline, lighten, OUTLINE, roundedRect, shine, star } from './canvas';
 
 export const COIN_SIZE = 32;
-export const COIN_FRAMES = 4;
+export const BIG_COIN_SIZE = 40;
+export const HUGE_COIN_SIZE = 48;
 export const CRYSTAL_WIDTH = 32;
 export const CRYSTAL_HEIGHT = 40;
 export const HEART_SIZE = 32;
 export const POWER_UP_SIZE = 40;
-export const CHEST_WIDTH = 72;
-export const CHEST_HEIGHT = 60;
 
 const GOLD = '#ffc629';
 
-/** Moeda girando: de frente, em três quartos, de lado e em três quartos. */
-export function paintCoinStrip(): HTMLCanvasElement {
-  const widths = [1, 0.6, 0.18, 0.6];
-
-  return paintStrip(COIN_SIZE, COIN_SIZE, COIN_FRAMES, (context, frame) => {
-    const scale = widths[frame] ?? 1;
-
-    context.save();
-    context.translate(16, 16);
-    context.scale(scale, 1);
-    paintCoinFace(context, scale > 0.5);
-    context.restore();
-  });
-}
-
+/** Moeda de frente, com a estrela no centro. */
 export function paintCoinIcon(context: CanvasRenderingContext2D): void {
   context.save();
   context.translate(16, 16);
-  paintCoinFace(context, true);
-  context.restore();
-}
-
-function paintCoinFace(context: CanvasRenderingContext2D, showsStar: boolean): void {
   circle(context, 0, 0, 13);
   fillAndOutline(context, GOLD, 3);
   circle(context, 0, 0, 8.5);
   context.strokeStyle = darken(GOLD, 0.25);
   context.lineWidth = 2;
   context.stroke();
-
-  if (showsStar) {
-    context.fillStyle = lighten(GOLD, 0.55);
-    star(context, 0, 0.5, 6, 2.6);
-    context.fill();
-  }
-
+  context.fillStyle = lighten(GOLD, 0.55);
+  star(context, 0, 0.5, 6, 2.6);
+  context.fill();
   shine(context, -5, -6, 3, 2);
+  context.restore();
+}
+
+/** Moeda gigante: maior, com o "10" no meio no lugar da estrela. */
+export function paintBigCoin(context: CanvasRenderingContext2D): void {
+  paintNumberedCoin(context, BIG_COIN_SIZE, '10');
+}
+
+/** A maior de todas, com o "50". */
+export function paintHugeCoin(context: CanvasRenderingContext2D): void {
+  paintNumberedCoin(context, HUGE_COIN_SIZE, '50');
+}
+
+/**
+ * Moeda de frente com o valor escrito no meio, desenhada num quadrado de lado
+ * `size`. As moedas de multiplicação usam outra cor no lugar do ouro.
+ */
+export function paintNumberedCoin(context: CanvasRenderingContext2D, size: number, value: string, color = GOLD): void {
+  const center = size / 2;
+
+  circle(context, center, center, size * 0.45);
+  fillAndOutline(context, color, size * 0.075);
+  circle(context, center, center, size * 0.325);
+  context.strokeStyle = darken(color, 0.25);
+  context.lineWidth = size * 0.05;
+  context.stroke();
+  context.fillStyle = darken(color, 0.55);
+  context.font = `bold ${Math.round(size * Math.min(0.35, 0.95 / value.length))}px sans-serif`;
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.fillText(value, center, center + size * 0.025);
+  shine(context, size * 0.3, size * 0.275, size * 0.1, size * 0.0625);
 }
 
 export function paintCrystal(context: CanvasRenderingContext2D): void {
@@ -92,17 +100,62 @@ export function paintHeart(context: CanvasRenderingContext2D): void {
   shine(context, 10, 11, 3, 2.5);
 }
 
+/**
+ * Cada moeda de multiplicação tem a sua cor, da mais fraca à mais forte:
+ * verde, azul, roxa e rosa-choque. Também é a cor do brilho e do item 3D.
+ */
+export const COIN_MULTIPLIER_COLORS = {
+  'coin-x2': '#7ed957',
+  'coin-x4': '#4cc9f0',
+  'coin-x1000': '#b388ff',
+  'coin-x9999': '#ff5fa2',
+} as const;
+
+/** Vermelho do boné do Pedro no Pedro Pedrerê. */
+const PEDRERE_CAP = '#e8433f';
+
 const POWER_UP_COLORS: Readonly<Record<PowerUpKind, string>> = {
   'super-jump': '#5fdc6a',
   shield: '#5cb8ff',
   turbo: '#ffd23f',
   magnet: '#ff6a6a',
   wings: '#f4f1ff',
+  mushroom: '#e8343a',
+  'fire-flower': '#ff7a1f',
+  'ice-flower': '#5cc8ff',
+  star: '#ffd23f',
+  'one-up': '#2fb84a',
+  'cat-mushroom': '#ff9f1a',
+  'leaf-mushroom': '#7cc242',
+  'raccoon-leaf': '#e8892b',
+  'giga-mushroom': '#d6336c',
+  'turbo-mushroom': '#1fa2ff',
+  'swap-mushroom': '#9b5de5',
+  'magnet-mushroom': '#e63946',
+  'tall-mushroom': '#9d4edd',
+  'reverse-mushroom': '#20c997',
+  'mini-mushroom': '#4361ee',
+  'pedrere-mushroom': '#ffb92e',
+  'extra-life-mushroom': '#3ddc6b',
+  'bubble-flower': '#3fc5f0',
+  'propeller-mushroom': '#339af0',
+  boot: '#40c057',
+  'wing-cap': '#e8343a',
+  hammer: '#adb5bd',
+  'penguin-suit': '#364fc7',
+  'double-cherry': '#e03131',
+  ...COIN_MULTIPLIER_COLORS,
 };
 
 /** Ícone de power-up dentro de uma bolha, para ser lido de longe. */
 export function paintPowerUp(context: CanvasRenderingContext2D, kind: PowerUpKind): void {
   const color = POWER_UP_COLORS[kind];
+
+  // A moeda de multiplicação é uma moeda, e não uma bolha: a criança procura por ela junto das moedas.
+  if (isCoinMultiplier(kind)) {
+    paintNumberedCoin(context, POWER_UP_SIZE, coinMultiplierLabel(kind), color);
+    return;
+  }
 
   circle(context, 20, 20, 17);
   fillAndOutline(context, lighten(color, 0.55), 3);
@@ -122,6 +175,81 @@ export function paintPowerUp(context: CanvasRenderingContext2D, kind: PowerUpKin
       break;
     case 'wings':
       paintWing(context, color);
+      break;
+    case 'mushroom':
+    case 'one-up':
+      paintMushroom(context, color);
+      break;
+    case 'fire-flower':
+      paintFlower(context, color, '#ffd23f');
+      break;
+    case 'ice-flower':
+      paintFlower(context, color, '#e6f6ff');
+      break;
+    case 'star':
+      paintPowerStar(context, color);
+      break;
+    case 'cat-mushroom':
+      paintCatEars(context, color);
+      paintMushroom(context, color);
+      break;
+    case 'leaf-mushroom':
+      paintMushroom(context, color);
+      paintLeaf(context);
+      break;
+    case 'raccoon-leaf':
+      paintRaccoonLeaf(context, color);
+      break;
+    case 'giga-mushroom':
+      paintGigaMushroom(context, color);
+      break;
+    case 'turbo-mushroom':
+      paintTurboMushroom(context, color);
+      break;
+    case 'swap-mushroom':
+      paintSwapMushroom(context, color);
+      break;
+    case 'magnet-mushroom':
+      paintMagnetMushroom(context, color);
+      break;
+    case 'tall-mushroom':
+      paintTallMushroom(context, color);
+      break;
+    case 'reverse-mushroom':
+      paintReverseMushroom(context, color);
+      break;
+    case 'mini-mushroom':
+      paintMiniMushroom(context, color);
+      break;
+    case 'pedrere-mushroom':
+      paintPedrereMushroom(context, color);
+      break;
+    case 'extra-life-mushroom':
+      paintExtraLifeMushroom(context, color);
+      break;
+    case 'bubble-flower':
+      paintFlower(context, color, '#e0fbff');
+      paintBubbles(context);
+      break;
+    case 'propeller-mushroom':
+      paintMushroom(context, color);
+      paintPropeller(context);
+      break;
+    case 'boot':
+      paintBoot(context, color);
+      break;
+    case 'wing-cap':
+      paintWingCap(context, color);
+      break;
+    case 'hammer':
+      paintHammer(context, color);
+      break;
+    case 'penguin-suit':
+      paintPenguinHood(context, color);
+      break;
+    case 'double-cherry':
+      paintMushroom(context, color);
+      paintCherries(context);
       break;
   }
 
@@ -188,6 +316,467 @@ function paintMagnet(context: CanvasRenderingContext2D, color: string): void {
   context.fillRect(26.5, 26, 5, 5);
 }
 
+/** O que vai no pé do cogumelo: os olhinhos, ou um "?" no lugar deles. */
+type MushroomFace = 'eyes' | 'question';
+
+/** Cogumelo de chapéu pintado e carinha no pé: vermelho cresce, verde dá vida. */
+function paintMushroom(context: CanvasRenderingContext2D, color: string, face: MushroomFace = 'eyes'): void {
+  roundedRect(context, 14, 19, 12, 13, 4);
+  fillAndOutline(context, '#fff1d6', 2.5);
+  context.fillStyle = OUTLINE;
+
+  if (face === 'eyes') {
+    context.fillRect(17, 23, 2, 4);
+    context.fillRect(21, 23, 2, 4);
+  } else {
+    context.font = 'bold 12px "Baloo 2", "Trebuchet MS", sans-serif';
+    context.textAlign = 'center';
+    context.textBaseline = 'middle';
+    context.fillText('?', 20, 26.5);
+  }
+
+  context.beginPath();
+  context.moveTo(7, 21);
+  context.quadraticCurveTo(7, 6, 20, 6);
+  context.quadraticCurveTo(33, 6, 33, 21);
+  context.closePath();
+  fillAndOutline(context, color, 2.5);
+
+  context.fillStyle = '#ffffff';
+
+  for (const [x, y, radius] of [[20, 11, 3.5], [12, 16, 2.5], [28, 16, 2.5]] as const) {
+    circle(context, x, y, radius);
+    context.fill();
+  }
+}
+
+/** Orelhas pontudas de gato, desenhadas antes do chapéu para saírem de trás dele. */
+function paintCatEars(context: CanvasRenderingContext2D, color: string): void {
+  for (const side of [-1, 1] as const) {
+    context.beginPath();
+    context.moveTo(20 + side * 13, 15);
+    context.lineTo(20 + side * 12, 2);
+    context.lineTo(20 + side * 4, 8);
+    context.closePath();
+    fillAndOutline(context, color, 2.5);
+
+    context.fillStyle = '#ffb3cf';
+    context.beginPath();
+    context.moveTo(20 + side * 11, 11);
+    context.lineTo(20 + side * 11, 5);
+    context.lineTo(20 + side * 7, 8);
+    context.closePath();
+    context.fill();
+  }
+}
+
+/** Folha verde com nervura, pousada de lado no chapéu do cogumelo. */
+function paintLeaf(context: CanvasRenderingContext2D): void {
+  context.beginPath();
+  context.moveTo(18, 7);
+  context.quadraticCurveTo(24, -2, 33, 2);
+  context.quadraticCurveTo(29, 11, 18, 7);
+  context.closePath();
+  fillAndOutline(context, '#2f9e44', 2);
+
+  context.strokeStyle = '#b2f2bb';
+  context.lineWidth = 1.5;
+  context.beginPath();
+  context.moveTo(19, 7);
+  context.lineTo(31, 3);
+  context.stroke();
+}
+
+/** Folha de outono grande, com nervuras e a ponta do rabo listrado de guaxinim saindo de trás. */
+function paintRaccoonLeaf(context: CanvasRenderingContext2D, color: string): void {
+  for (const [x, stripe] of [[25, '#8a7f72'], [29, '#3d3530'], [33, '#8a7f72']] as const) {
+    circle(context, x, 29, 3.5);
+    fillAndOutline(context, stripe, 2);
+  }
+
+  context.beginPath();
+  context.moveTo(20, 33);
+  context.quadraticCurveTo(5, 24, 11, 9);
+  context.quadraticCurveTo(20, 4, 29, 9);
+  context.quadraticCurveTo(35, 24, 20, 33);
+  context.closePath();
+  fillAndOutline(context, color, 2.5);
+
+  context.strokeStyle = darken(color, 0.35);
+  context.lineWidth = 1.8;
+  context.beginPath();
+  context.moveTo(20, 31);
+  context.lineTo(20, 9);
+
+  for (const side of [-1, 1] as const) {
+    context.moveTo(20, 24);
+    context.lineTo(20 + side * 7, 17);
+    context.moveTo(20, 17);
+    context.lineTo(20 + side * 5, 12);
+  }
+
+  context.stroke();
+}
+
+/** Cogumelo tão grande que não cabe na bolha, com setas para cima: é ele que deixa gigante. */
+function paintGigaMushroom(context: CanvasRenderingContext2D, color: string): void {
+  context.save();
+  context.translate(20, 22);
+  context.scale(1.2, 1.2);
+  context.translate(-20, -20);
+  paintMushroom(context, color);
+  context.restore();
+
+  for (const x of [5, 35] as const) {
+    context.beginPath();
+    context.moveTo(x, 4);
+    context.lineTo(x + 4, 10);
+    context.lineTo(x - 4, 10);
+    context.closePath();
+    fillAndOutline(context, '#ffffff', 1.5);
+  }
+}
+
+/** Cogumelo vermelho com um ímã de ferradura no chapéu e moedinhas voando para ele. */
+function paintMagnetMushroom(context: CanvasRenderingContext2D, color: string): void {
+  paintMushroom(context, color);
+
+  context.lineCap = 'butt';
+  context.beginPath();
+  context.arc(20, 12, 5, Math.PI, 0);
+  context.lineTo(25, 17);
+  context.moveTo(15, 12);
+  context.lineTo(15, 17);
+  context.strokeStyle = OUTLINE;
+  context.lineWidth = 5.5;
+  context.stroke();
+  context.strokeStyle = '#3f8cff';
+  context.lineWidth = 3;
+  context.stroke();
+
+  for (const [x, y] of [[5, 9], [35, 9]] as const) {
+    circle(context, x, y, 3);
+    fillAndOutline(context, '#ffd23f', 1.5);
+  }
+}
+
+/** Cogumelo de ponta-cabeça, com o chapéu embaixo e uma seta de ida e volta em cima: troca os lados. */
+function paintReverseMushroom(context: CanvasRenderingContext2D, color: string): void {
+  context.save();
+  context.translate(20, 22);
+  context.scale(1, -1);
+  context.translate(-20, -20);
+  paintMushroom(context, color);
+  context.restore();
+
+  context.strokeStyle = OUTLINE;
+  context.lineWidth = 2.5;
+  context.lineCap = 'round';
+  context.lineJoin = 'round';
+  context.beginPath();
+  context.moveTo(9, 7);
+  context.lineTo(31, 7);
+  context.moveTo(13, 3.5);
+  context.lineTo(9, 7);
+  context.lineTo(13, 10.5);
+  context.moveTo(27, 3.5);
+  context.lineTo(31, 7);
+  context.lineTo(27, 10.5);
+  context.stroke();
+}
+
+/** Cogumelo pequenininho no pé da bolha, com duas setas apontando para ele: é o que encolhe. */
+function paintMiniMushroom(context: CanvasRenderingContext2D, color: string): void {
+  context.save();
+  context.translate(20, 33);
+  context.scale(0.6, 0.6);
+  context.translate(-20, -32);
+  paintMushroom(context, color);
+  context.restore();
+
+  context.strokeStyle = OUTLINE;
+  context.lineWidth = 2.5;
+  context.lineCap = 'round';
+  context.lineJoin = 'round';
+  context.beginPath();
+
+  for (const side of [-1, 1] as const) {
+    const tipX = 20 + side * 6;
+
+    context.moveTo(20 + side * 11, 8);
+    context.lineTo(tipX, 14);
+    context.moveTo(tipX + side * 4, 14);
+    context.lineTo(tipX, 14);
+    context.lineTo(tipX, 10);
+  }
+
+  context.stroke();
+}
+
+/** Cogumelo de pé comprido e chapéu pequeno, com uma régua ao lado: é o que deixa alto. */
+function paintTallMushroom(context: CanvasRenderingContext2D, color: string): void {
+  roundedRect(context, 16, 14, 8, 21, 3);
+  fillAndOutline(context, '#fff1d6', 2.5);
+  context.fillStyle = OUTLINE;
+  context.fillRect(18, 20, 1.5, 3.5);
+  context.fillRect(20.5, 20, 1.5, 3.5);
+
+  context.beginPath();
+  context.moveTo(10, 15);
+  context.quadraticCurveTo(10, 4, 20, 4);
+  context.quadraticCurveTo(30, 4, 30, 15);
+  context.closePath();
+  fillAndOutline(context, color, 2.5);
+  context.fillStyle = '#ffffff';
+  circle(context, 20, 9, 2.5);
+  context.fill();
+
+  context.strokeStyle = OUTLINE;
+  context.lineWidth = 2;
+  context.lineCap = 'round';
+  context.beginPath();
+  context.moveTo(33, 6);
+  context.lineTo(33, 34);
+
+  for (const y of [10, 16, 22, 28] as const) {
+    context.moveTo(33, y);
+    context.lineTo(36, y);
+  }
+
+  context.stroke();
+}
+
+/** Cogumelo azul com riscos de velocidade atrás e um raio no chapéu: é o que deixa ligeiro. */
+function paintTurboMushroom(context: CanvasRenderingContext2D, color: string): void {
+  context.strokeStyle = OUTLINE;
+  context.lineWidth = 2.5;
+  context.lineCap = 'round';
+  context.beginPath();
+
+  for (const [y, length] of [[12, 6], [19, 8], [26, 6]] as const) {
+    context.moveTo(2, y);
+    context.lineTo(2 + length, y);
+  }
+
+  context.stroke();
+  paintMushroom(context, color);
+
+  context.beginPath();
+  context.moveTo(22, 7);
+  context.lineTo(16, 15);
+  context.lineTo(20, 15);
+  context.lineTo(18, 21);
+  context.lineTo(25, 12);
+  context.lineTo(21, 12);
+  context.closePath();
+  fillAndOutline(context, '#ffd23f', 1.5);
+}
+
+/**
+ * Cogumelo roxo com duas setas girando em volta: o herói vira outro da turma.
+ * No pé, um "?" no lugar dos olhos, porque a criança não sabe quem vem.
+ */
+function paintSwapMushroom(context: CanvasRenderingContext2D, color: string): void {
+  paintMushroom(context, color, 'question');
+
+  context.strokeStyle = '#ffd23f';
+  context.lineWidth = 2.5;
+  context.lineCap = 'round';
+
+  for (const [startAngle, tipX, tipY, direction] of [
+    [Math.PI * 1.1, 32, 8, 1],
+    [Math.PI * 0.1, 8, 32, -1],
+  ] as const) {
+    context.beginPath();
+    context.arc(20, 20, 15, startAngle, startAngle + Math.PI * 0.6);
+    context.stroke();
+
+    context.beginPath();
+    context.moveTo(tipX - 4 * direction, tipY);
+    context.lineTo(tipX, tipY);
+    context.lineTo(tipX, tipY + 4 * direction);
+    context.stroke();
+  }
+}
+
+/** Cogumelo amarelo com o boné vermelho do Pedro Pedrerê no chapéu: o herói vira o Pedro do jogo novo. */
+function paintPedrereMushroom(context: CanvasRenderingContext2D, color: string): void {
+  paintMushroom(context, color);
+
+  // Copa do boné, sentada no alto do chapéu, e a aba virada para a frente.
+  context.beginPath();
+  context.moveTo(14, 8);
+  context.quadraticCurveTo(14, 1, 20, 1);
+  context.quadraticCurveTo(26, 1, 26, 8);
+  context.closePath();
+  fillAndOutline(context, PEDRERE_CAP, 2);
+  roundedRect(context, 23, 6, 9, 3, 1.5);
+  fillAndOutline(context, PEDRERE_CAP, 2);
+}
+
+/** Cogumelo verde com a faixa "1UP" embaixo: a vida a mais se lê de longe. */
+function paintExtraLifeMushroom(context: CanvasRenderingContext2D, color: string): void {
+  paintMushroom(context, color);
+  roundedRect(context, 8, 27, 24, 10, 3);
+  fillAndOutline(context, '#ffffff', 2);
+  context.fillStyle = darken(color, 0.45);
+  context.font = 'bold 9px "Baloo 2", "Trebuchet MS", sans-serif';
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+  context.fillText('1UP', 20, 32.5);
+}
+
+/** Bolhinhas saindo da Flor de Bolha. */
+function paintBubbles(context: CanvasRenderingContext2D): void {
+  for (const [x, y, radius] of [[31, 9, 3.5], [34, 17, 2.2], [27, 4, 1.8]] as const) {
+    circle(context, x, y, radius);
+    context.fillStyle = 'rgba(224, 251, 255, 0.85)';
+    context.fill();
+    context.strokeStyle = '#1b8fb8';
+    context.lineWidth = 1.5;
+    context.stroke();
+  }
+}
+
+/** Flor de fogo, de gelo ou de bolha: pétalas em anéis sobre um caule com folhas. */
+function paintFlower(context: CanvasRenderingContext2D, color: string, ring: string): void {
+  context.strokeStyle = OUTLINE;
+  context.lineWidth = 5;
+  context.beginPath();
+  context.moveTo(20, 20);
+  context.lineTo(20, 33);
+  context.stroke();
+  context.strokeStyle = '#2fb84a';
+  context.lineWidth = 2.5;
+  context.stroke();
+
+  for (const side of [-1, 1] as const) {
+    context.beginPath();
+    context.ellipse(20 + side * 5, 29, 5, 2.5, side * -0.4, 0, Math.PI * 2);
+    fillAndOutline(context, '#2fb84a', 2);
+  }
+
+  circle(context, 20, 15, 10);
+  fillAndOutline(context, color, 2.5);
+  circle(context, 20, 15, 6.5);
+  context.fillStyle = ring;
+  context.fill();
+  circle(context, 20, 15, 3.5);
+  context.fillStyle = '#ffffff';
+  context.fill();
+}
+
+/** Estrela de cinco pontas com olhinhos: a invencibilidade. */
+/** Hélice de duas pás amarelas no alto do chapéu, presa num eixo curto. */
+function paintPropeller(context: CanvasRenderingContext2D): void {
+  context.fillStyle = OUTLINE;
+  context.fillRect(18.5, 3, 3, 5);
+
+  for (const side of [-1, 1] as const) {
+    ellipse(context, 20 + side * 7, 3.5, 7, 2.5);
+    fillAndOutline(context, '#ffd43b', 1.5);
+  }
+}
+
+/** Bota de cano alto, com a sola escura embaixo e a borda clara em cima. */
+function paintBoot(context: CanvasRenderingContext2D, color: string): void {
+  context.beginPath();
+  context.moveTo(13, 8);
+  context.lineTo(24, 8);
+  context.lineTo(24, 20);
+  context.quadraticCurveTo(33, 21, 33, 27);
+  context.lineTo(33, 30);
+  context.lineTo(10, 30);
+  context.lineTo(10, 24);
+  context.quadraticCurveTo(13, 22, 13, 16);
+  context.closePath();
+  fillAndOutline(context, color, 2.5);
+  roundedRect(context, 9, 28, 25, 5, 1.5);
+  fillAndOutline(context, darken(color, 0.4), 2);
+  roundedRect(context, 12, 7, 13, 4, 1.5);
+  fillAndOutline(context, lighten(color, 0.4), 2);
+}
+
+/** Boné com uma asinha branca de cada lado: o chapéu que voa. */
+function paintWingCap(context: CanvasRenderingContext2D, color: string): void {
+  for (const side of [-1, 1] as const) {
+    context.beginPath();
+    context.moveTo(20 + side * 8, 15);
+    context.quadraticCurveTo(20 + side * 19, 6, 20 + side * 17, 17);
+    context.quadraticCurveTo(20 + side * 15, 22, 20 + side * 8, 21);
+    context.closePath();
+    fillAndOutline(context, '#ffffff', 2);
+  }
+
+  context.beginPath();
+  context.moveTo(10, 24);
+  context.quadraticCurveTo(10, 9, 20, 9);
+  context.quadraticCurveTo(30, 9, 30, 24);
+  context.closePath();
+  fillAndOutline(context, color, 2.5);
+  roundedRect(context, 8, 22, 26, 5, 2);
+  fillAndOutline(context, darken(color, 0.2), 2.5);
+  circle(context, 20, 16, 3.5);
+  context.fillStyle = '#ffffff';
+  context.fill();
+}
+
+/** Martelo deitado em diagonal: cabo de madeira e uma cabeça de ferro bem grande. */
+function paintHammer(context: CanvasRenderingContext2D, color: string): void {
+  context.save();
+  context.translate(20, 21);
+  context.rotate(-Math.PI / 5);
+  roundedRect(context, -2.5, -4, 5, 17, 2);
+  fillAndOutline(context, '#a0642d', 2.5);
+  roundedRect(context, -11, -13, 22, 10, 2.5);
+  fillAndOutline(context, color, 2.5);
+  context.fillStyle = darken(color, 0.3);
+  context.fillRect(-2, -12, 4, 8);
+  context.restore();
+}
+
+/** Capuz de pinguim: a cabeça escura, o rosto branco, os olhinhos e o bico laranja. */
+function paintPenguinHood(context: CanvasRenderingContext2D, color: string): void {
+  circle(context, 20, 19, 12);
+  fillAndOutline(context, color, 2.5);
+  ellipse(context, 20, 22, 8, 7);
+  fillAndOutline(context, '#ffffff', 2);
+  context.fillStyle = OUTLINE;
+  context.fillRect(16, 18, 2, 3);
+  context.fillRect(22, 18, 2, 3);
+  context.beginPath();
+  context.moveTo(17.5, 23);
+  context.lineTo(22.5, 23);
+  context.lineTo(20, 26.5);
+  context.closePath();
+  fillAndOutline(context, '#ff922b', 1.5);
+}
+
+/** Duas cerejas penduradas num cabinho só, em cima do chapéu do cogumelo. */
+function paintCherries(context: CanvasRenderingContext2D): void {
+  context.strokeStyle = '#2b8a3e';
+  context.lineWidth = 2;
+  context.beginPath();
+  context.moveTo(25, 1.5);
+  context.quadraticCurveTo(28, 5, 26.5, 9);
+  context.moveTo(25, 1.5);
+  context.quadraticCurveTo(32, 3, 33, 9);
+  context.stroke();
+
+  for (const x of [26.5, 33] as const) {
+    circle(context, x, 11, 3.5);
+    fillAndOutline(context, '#c92a2a', 1.5);
+  }
+}
+
+function paintPowerStar(context: CanvasRenderingContext2D, color: string): void {
+  star(context, 20, 21, 15, 7);
+  fillAndOutline(context, color, 2.5);
+  context.fillStyle = OUTLINE;
+  context.fillRect(16, 17, 2.5, 5);
+  context.fillRect(21.5, 17, 2.5, 5);
+}
+
 function paintWing(context: CanvasRenderingContext2D, color: string): void {
   context.beginPath();
   context.moveTo(10, 28);
@@ -203,71 +792,4 @@ function paintWing(context: CanvasRenderingContext2D, color: string): void {
   context.moveTo(13, 24);
   context.quadraticCurveTo(15, 14, 26, 11);
   context.stroke();
-}
-
-/** Baú de recompensa do chefão: fechado e aberto, com brilho saindo. */
-export function paintChestStrip(): HTMLCanvasElement {
-  return paintStrip(CHEST_WIDTH, CHEST_HEIGHT, 2, (context, frame) => {
-    const wood = '#b86b35';
-    const isOpen = frame === 1;
-
-    if (isOpen) {
-      context.fillStyle = 'rgba(255, 230, 120, 0.8)';
-      ellipse(context, 36, 26, 26, 14);
-      context.fill();
-    }
-
-    roundedRect(context, 8, 28, 56, 28, 5);
-    fillAndOutline(context, wood, 3);
-
-    if (isOpen) {
-      roundedRect(context, 10, 6, 52, 16, 6);
-    } else {
-      roundedRect(context, 8, 14, 56, 18, 8);
-    }
-
-    fillAndOutline(context, lighten(wood, 0.15), 3);
-
-    context.fillStyle = GOLD;
-    context.strokeStyle = OUTLINE;
-    context.lineWidth = 2;
-    roundedRect(context, 30, isOpen ? 28 : 26, 12, 12, 3);
-    context.fill();
-    context.stroke();
-
-    for (const bandX of [16, 52]) {
-      context.fillStyle = darken(GOLD, 0.1);
-      context.fillRect(bandX, 28, 4, 28);
-    }
-  });
-}
-
-/** Faísca redonda, estrela e losango: as três formas de partícula do jogo. */
-export function paintParticleDot(): HTMLCanvasElement {
-  return paint(12, 12, (context) => {
-    context.fillStyle = '#ffffff';
-    circle(context, 6, 6, 5);
-    context.fill();
-  });
-}
-
-export function paintParticleStar(): HTMLCanvasElement {
-  return paint(18, 18, (context) => {
-    context.fillStyle = '#ffffff';
-    star(context, 9, 9.5, 8.5, 3.6);
-    context.fill();
-  });
-}
-
-export function paintParticleSpark(): HTMLCanvasElement {
-  return paint(12, 16, (context) => {
-    context.fillStyle = '#ffffff';
-    context.beginPath();
-    context.moveTo(6, 0);
-    context.lineTo(12, 8);
-    context.lineTo(6, 16);
-    context.lineTo(0, 8);
-    context.closePath();
-    context.fill();
-  });
 }

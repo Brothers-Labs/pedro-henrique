@@ -62,6 +62,31 @@ export interface MakerStats {
   readonly customLevelsSaved: number;
 }
 
+/** Herói que a criança controla nas fases e no kart. */
+export type HeroId =
+  | 'pedro'
+  | 'gui'
+  | 'mario'
+  | 'luigi'
+  | 'wario'
+  | 'giuseppe'
+  | 'zeca'
+  | 'tina'
+  | 'bruno'
+  | 'ana'
+  | 'caio'
+  | 'nina'
+  | 'otto'
+  | 'vava'
+  | 'rafa'
+  | 'duda'
+  | 'estrela'
+  | 'jade'
+  | 'coral'
+  | 'peach'
+  | 'daisy'
+  | 'pedrere';
+
 /** Visual do Pedro no jogo. Cada campo é o id de uma opção do catálogo. */
 export interface CharacterLook {
   readonly cap: string;
@@ -85,6 +110,7 @@ export interface MakerProgress {
   readonly totalXp: number;
   readonly achievements: readonly MakerAchievementId[];
   readonly stats: MakerStats;
+  readonly hero: HeroId;
   readonly look: CharacterLook;
   /** Opções de visual já compradas com moedas. */
   readonly ownedLookOptions: readonly string[];

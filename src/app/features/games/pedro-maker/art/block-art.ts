@@ -1,96 +1,31 @@
 import { TILE_SIZE } from '../config/physics.config';
-import type { TerrainType } from '../models/level.model';
+import type { PowerUpKind, SurpriseContent, TerrainType } from '../models/level.model';
 import {
   circle,
-  createCanvas,
-  context2d,
   darken,
   ellipse,
   fillAndOutline,
   lighten,
   OUTLINE,
-  paint,
-  paintStrip,
   roundedRect,
   shine,
   star,
   textureNoise,
 } from './canvas';
+import { paintPowerUp, POWER_UP_SIZE } from './item-art';
 import type { ThemePalette } from './palettes';
+import { paintSignText } from './sign-text-art';
 
-/**
- * Variações de borda de um bloco de terreno.
- *
- * As quatro primeiras têm o topo exposto (grama, neve, areia); as quatro
- * últimas são o miolo. Em cada grupo: borda à esquerda, nenhuma, à direita e
- * as duas. É o que deixa o chão com cantos arredondados sem desenhar à mão.
- */
-export function terrainVariant(isTopExposed: boolean, isLeftExposed: boolean, isRightExposed: boolean): number {
-  const side = isLeftExposed && isRightExposed ? 3 : isLeftExposed ? 0 : isRightExposed ? 2 : 1;
+/** Semente das manchas da terra: o ícone sai sempre igual. */
+const SOIL_NOISE_SEED = 304;
+/** O poder em miniatura cobre o selo inteiro, um pouco além do círculo branco, para ficar legível. */
+const POWER_UP_BADGE_SIZE = 22;
 
-  return (isTopExposed ? 0 : 4) + side;
-}
-
-const VARIANTS_PER_MATERIAL = 8;
-const MATERIALS: readonly TerrainType[] = ['ground', 'stone', 'ice'];
-
-/** Primeiro índice de cada material no tileset. */
-export const TILESET_INDEX: Readonly<Record<TerrainType | 'platform', number>> = {
-  ground: 0,
-  stone: VARIANTS_PER_MATERIAL,
-  ice: VARIANTS_PER_MATERIAL * 2,
-  platform: VARIANTS_PER_MATERIAL * 3,
-};
-
-/** Borda repetida em volta de cada bloco, para a GPU nunca amostrar o vizinho. */
-export const TILESET_MARGIN = 1;
-export const TILESET_SPACING = 2;
-
-/** Tileset do tema: três materiais com oito variações e a plataforma de mão única. */
-export function paintTileset(palette: ThemePalette): HTMLCanvasElement {
-  const stride = TILE_SIZE + TILESET_SPACING;
-  const rows = MATERIALS.length + 1;
-  const canvas = createCanvas(VARIANTS_PER_MATERIAL * stride, rows * stride);
-  const context = context2d(canvas);
-
-  MATERIALS.forEach((material, row) => {
-    for (let variant = 0; variant < VARIANTS_PER_MATERIAL; variant += 1) {
-      const tile = paint(TILE_SIZE, TILE_SIZE, (tileContext) => paintTerrainTile(tileContext, material, variant, palette));
-      placeExtruded(context, tile, variant * stride + TILESET_MARGIN, row * stride + TILESET_MARGIN);
-    }
-  });
-
-  const platform = paint(TILE_SIZE, TILE_SIZE, (tileContext) => paintPlatformTile(tileContext, palette));
-  placeExtruded(context, platform, TILESET_MARGIN, MATERIALS.length * stride + TILESET_MARGIN);
-
-  return canvas;
-}
-
-/** Copia o bloco e repete a última linha de pixels de cada lado para fora. */
-function placeExtruded(context: CanvasRenderingContext2D, tile: HTMLCanvasElement, x: number, y: number): void {
-  const size = TILE_SIZE;
-
-  context.drawImage(tile, x, y);
-  context.drawImage(tile, 0, 0, size, 1, x, y - 1, size, 1);
-  context.drawImage(tile, 0, size - 1, size, 1, x, y + size, size, 1);
-  context.drawImage(tile, 0, 0, 1, size, x - 1, y, 1, size);
-  context.drawImage(tile, size - 1, 0, 1, size, x + size, y, 1, size);
-}
-
-export function paintTerrainTile(
-  context: CanvasRenderingContext2D,
-  material: TerrainType,
-  variant: number,
-  palette: ThemePalette,
-): void {
-  const isTop = variant < 4;
-  const side = variant % 4;
-  const isLeft = side === 0 || side === 3;
-  const isRight = side === 2 || side === 3;
-
+/** Bloco de terreno solto, com o topo e os dois lados à mostra, como no editor. */
+export function paintTerrainTile(context: CanvasRenderingContext2D, material: TerrainType, palette: ThemePalette): void {
   switch (material) {
     case 'ground':
-      paintSoil(context, palette, variant);
+      paintSoil(context, palette);
       break;
     case 'stone':
       paintStone(context, palette);
@@ -100,18 +35,36 @@ export function paintTerrainTile(
       break;
   }
 
-  if (isTop) {
-    paintTopLayer(context, material, palette);
-  }
-
-  paintEdges(context, isTop, isLeft, isRight);
+  paintTopLayer(context, material, palette);
+  paintEdges(context);
 }
 
-function paintSoil(context: CanvasRenderingContext2D, palette: ThemePalette, seed: number): void {
+/** Opacidade da grama invisível no editor: o criador vê onde pôs, mas percebe que é diferente. */
+const INVISIBLE_GRASS_OPACITY = 0.35;
+
+/**
+ * Grama invisível no editor: a grama de sempre, apagadinha e com contorno
+ * tracejado. Na partida ela não aparece até o herói encostar.
+ */
+export function paintInvisibleGrass(context: CanvasRenderingContext2D, palette: ThemePalette): void {
+  context.save();
+  context.globalAlpha = INVISIBLE_GRASS_OPACITY;
+  paintTerrainTile(context, 'ground', palette);
+  context.restore();
+
+  context.save();
+  context.setLineDash([6, 4]);
+  context.lineWidth = 2.5;
+  context.strokeStyle = '#ffffff';
+  context.strokeRect(2, 2, TILE_SIZE - 4, TILE_SIZE - 4);
+  context.restore();
+}
+
+function paintSoil(context: CanvasRenderingContext2D, palette: ThemePalette): void {
   context.fillStyle = palette.soil;
   context.fillRect(0, 0, TILE_SIZE, TILE_SIZE);
 
-  const random = textureNoise(seed * 97 + 13);
+  const random = textureNoise(SOIL_NOISE_SEED);
   context.fillStyle = palette.soilDark;
 
   for (let speck = 0; speck < 7; speck += 1) {
@@ -191,26 +144,16 @@ function paintTopLayer(context: CanvasRenderingContext2D, material: TerrainType,
   context.fillRect(0, 3, TILE_SIZE, 3);
 }
 
-function paintEdges(context: CanvasRenderingContext2D, isTop: boolean, isLeft: boolean, isRight: boolean): void {
+function paintEdges(context: CanvasRenderingContext2D): void {
   context.strokeStyle = OUTLINE;
   context.lineWidth = 3;
   context.beginPath();
-
-  if (isTop) {
-    context.moveTo(0, 1.5);
-    context.lineTo(TILE_SIZE, 1.5);
-  }
-
-  if (isLeft) {
-    context.moveTo(1.5, 0);
-    context.lineTo(1.5, TILE_SIZE);
-  }
-
-  if (isRight) {
-    context.moveTo(TILE_SIZE - 1.5, 0);
-    context.lineTo(TILE_SIZE - 1.5, TILE_SIZE);
-  }
-
+  context.moveTo(0, 1.5);
+  context.lineTo(TILE_SIZE, 1.5);
+  context.moveTo(1.5, 0);
+  context.lineTo(1.5, TILE_SIZE);
+  context.moveTo(TILE_SIZE - 1.5, 0);
+  context.lineTo(TILE_SIZE - 1.5, TILE_SIZE);
   context.stroke();
 }
 
@@ -262,25 +205,17 @@ export function paintBrick(context: CanvasRenderingContext2D): void {
   context.stroke();
 }
 
-/** Bloco surpresa: dourado com "?" enquanto guarda algo, marrom depois. */
-export function paintSurpriseStrip(): HTMLCanvasElement {
-  return paintStrip(48, 48, 2, (context, frame) => paintSurprise(context, frame === 1));
-}
-
-export function paintSurprise(context: CanvasRenderingContext2D, isUsed = false): void {
-  const color = isUsed ? '#a8784f' : '#ffc629';
+/** Bloco surpresa: dourado, com o "?" de quem ainda guarda algo. */
+export function paintSurprise(context: CanvasRenderingContext2D): void {
+  const color = '#ffc629';
 
   roundedRect(context, 1.5, 1.5, 45, 45, 6);
   fillAndOutline(context, color, 3);
-  context.fillStyle = isUsed ? darken(color, 0.25) : darken(color, 0.3);
+  context.fillStyle = darken(color, 0.3);
 
   for (const [x, y] of [[8, 8], [40, 8], [8, 40], [40, 40]] as const) {
     circle(context, x, y, 2.2);
     context.fill();
-  }
-
-  if (isUsed) {
-    return;
   }
 
   context.font = 'bold 30px "Baloo 2", "Trebuchet MS", sans-serif';
@@ -293,13 +228,77 @@ export function paintSurprise(context: CanvasRenderingContext2D, isUsed = false)
   context.fillText('?', 24, 26);
 }
 
-/** Mola: esticada e encolhida. */
-export function paintSpringStrip(): HTMLCanvasElement {
-  return paintStrip(48, 48, 2, (context, frame) => paintSpring(context, frame === 1));
+/**
+ * Selo do canto da surpresa no editor: mostra o que sai dela sem precisar
+ * abrir a peça. Desenhado com formas, e não com emoji, para sair igual em
+ * qualquer aparelho. A vazia fica apagada, com o selo cinza. A de poder traz
+ * o próprio poder em miniatura: a Flor de Fogo não se confunde com a Estrela.
+ */
+export function paintSurpriseBadge(
+  context: CanvasRenderingContext2D,
+  contents: Exclude<SurpriseContent, 'lucky' | 'multi-coins'>,
+  powerUp: PowerUpKind,
+): void {
+  const x = 37;
+  const y = 37;
+
+  if (contents === 'empty') {
+    context.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    roundedRect(context, 1.5, 1.5, 45, 45, 6);
+    context.fill();
+  }
+
+  circle(context, x, y, 9.5);
+  fillAndOutline(context, contents === 'empty' ? '#c9d2dc' : '#ffffff', 2.5);
+
+  switch (contents) {
+    case 'coins':
+      circle(context, x, y, 5.5);
+      fillAndOutline(context, '#ffc629', 1.8);
+      context.fillStyle = darken('#ffc629', 0.3);
+      context.fillRect(x - 1, y - 3, 2, 6);
+      return;
+    case 'crystal':
+      context.beginPath();
+      context.moveTo(x, y - 6.5);
+      context.lineTo(x + 5, y - 1);
+      context.lineTo(x, y + 6.5);
+      context.lineTo(x - 5, y - 1);
+      context.closePath();
+      fillAndOutline(context, '#3fd0ff', 1.8);
+      return;
+    case 'heart':
+      context.beginPath();
+      context.moveTo(x, y + 5.5);
+      context.bezierCurveTo(x - 8, y, x - 4.5, y - 7, x, y - 2.5);
+      context.bezierCurveTo(x + 4.5, y - 7, x + 8, y, x, y + 5.5);
+      context.closePath();
+      fillAndOutline(context, '#ff4d6d', 1.8);
+      return;
+    case 'power-up': {
+      const scale = POWER_UP_BADGE_SIZE / POWER_UP_SIZE;
+
+      context.save();
+      context.translate(x - POWER_UP_BADGE_SIZE / 2, y - POWER_UP_BADGE_SIZE / 2);
+      context.scale(scale, scale);
+      paintPowerUp(context, powerUp);
+      context.restore();
+      return;
+    }
+    case 'empty':
+      context.strokeStyle = OUTLINE;
+      context.lineWidth = 2;
+      context.beginPath();
+      context.moveTo(x - 4, y + 4);
+      context.lineTo(x + 4, y - 4);
+      context.stroke();
+      return;
+  }
 }
 
-export function paintSpring(context: CanvasRenderingContext2D, isCompressed = false): void {
-  const top = isCompressed ? 26 : 10;
+/** Mola esticada, pronta para lançar. */
+export function paintSpring(context: CanvasRenderingContext2D): void {
+  const top = 10;
 
   context.strokeStyle = OUTLINE;
   context.lineWidth = 5;
@@ -321,6 +320,57 @@ export function paintSpring(context: CanvasRenderingContext2D, isCompressed = fa
   fillAndOutline(context, '#ff5a8a', 3);
   roundedRect(context, 8, 40, 32, 7, 3);
   fillAndOutline(context, '#4b4470', 3);
+}
+
+/** A mesma mola, virada: presa no teto, com o pino para baixo. */
+export function paintCeilingSpring(context: CanvasRenderingContext2D): void {
+  context.save();
+  context.translate(0, TILE_SIZE);
+  context.scale(1, -1);
+  paintSpring(context);
+  context.restore();
+}
+
+/** Escorregador de parquinho: escada à esquerda e a rampa vermelha descendo para a direita. */
+export function paintSlide(context: CanvasRenderingContext2D): void {
+  context.lineCap = 'round';
+
+  for (const [color, width] of [[OUTLINE, 6], ['#3fa3f5', 3]] as const) {
+    context.strokeStyle = color;
+    context.lineWidth = width;
+    context.beginPath();
+
+    for (const x of [6, 15]) {
+      context.moveTo(x, 13);
+      context.lineTo(x, 45);
+    }
+
+    for (let y = 20; y <= 40; y += 7) {
+      context.moveTo(6, y);
+      context.lineTo(15, y);
+    }
+
+    context.stroke();
+  }
+
+  context.beginPath();
+  context.moveTo(3, 9);
+  context.lineTo(17, 9);
+  context.lineTo(46, 38);
+  context.lineTo(46, 45);
+  context.lineTo(39, 45);
+  context.lineTo(14, 16);
+  context.lineTo(3, 16);
+  context.closePath();
+  fillAndOutline(context, '#ff5a5a', 3);
+
+  context.strokeStyle = '#ffd23f';
+  context.lineWidth = 2.5;
+  context.beginPath();
+  context.moveTo(5, 12);
+  context.lineTo(16, 12);
+  context.lineTo(44, 40);
+  context.stroke();
 }
 
 export function paintCrumble(context: CanvasRenderingContext2D): void {
@@ -365,13 +415,62 @@ export function paintMovingPlatform(context: CanvasRenderingContext2D): void {
   context.fill();
 }
 
-/** Lava em dois quadros, ondulando. */
-export function paintLavaStrip(): HTMLCanvasElement {
-  return paintStrip(48, 48, 2, (context, frame) => paintLava(context, frame));
+/** Plataforma de ossos: uma caveirinha na frente e as costelas atrás, do tamanho da plataforma móvel. */
+export function paintSkeletonPlatform(context: CanvasRenderingContext2D): void {
+  roundedRect(context, 1.5, 3, 93, 18, 8);
+  fillAndOutline(context, '#efe6d2', 3);
+  context.fillStyle = '#b9ab8e';
+
+  for (let rib = 0; rib < 6; rib += 1) {
+    context.fillRect(30 + rib * 10, 6, 4, 12);
+  }
+
+  circle(context, 14, 12, 10);
+  fillAndOutline(context, '#f8f3e6', 3);
+  context.fillStyle = OUTLINE;
+  circle(context, 10, 10, 2.5);
+  context.fill();
+  circle(context, 18, 10, 2.5);
+  context.fill();
+  context.fillRect(12, 16, 4, 2);
 }
 
-export function paintLava(context: CanvasRenderingContext2D, frame = 0): void {
-  const offset = frame * 12;
+/** Lava ondulando, com bolhas claras. */
+/** Tijolo com uma moedinha no canto: o bloco de moedas, sem entregar demais o segredo. */
+export function paintMultiCoinBlock(context: CanvasRenderingContext2D): void {
+  paintBrick(context);
+  circle(context, 38, 10, 7);
+  fillAndOutline(context, '#ffc629', 2);
+  context.fillStyle = '#fff3a8';
+  circle(context, 36, 8, 2);
+  context.fill();
+}
+
+/** Fileira de espinhos prateados sobre uma base escura. */
+export function paintSpikes(context: CanvasRenderingContext2D): void {
+  roundedRect(context, 2, 34, 44, 12, 3);
+  fillAndOutline(context, '#4b4470');
+
+  for (let spike = 0; spike < 3; spike += 1) {
+    const x = 8 + spike * 16;
+
+    context.beginPath();
+    context.moveTo(x - 7, 35);
+    context.lineTo(x, 6);
+    context.lineTo(x + 7, 35);
+    context.closePath();
+    fillAndOutline(context, '#d6dbe8', 2.5);
+    context.fillStyle = '#ffffff';
+    context.beginPath();
+    context.moveTo(x - 1, 14);
+    context.lineTo(x - 3.5, 31);
+    context.lineTo(x - 1, 31);
+    context.closePath();
+    context.fill();
+  }
+}
+
+export function paintLava(context: CanvasRenderingContext2D): void {
   const gradient = context.createLinearGradient(0, 0, 0, 48);
 
   gradient.addColorStop(0, '#ffd23f');
@@ -383,7 +482,7 @@ export function paintLava(context: CanvasRenderingContext2D, frame = 0): void {
   context.lineTo(0, 10);
 
   for (let wave = 0; wave < 5; wave += 1) {
-    const x = wave * 12 - offset;
+    const x = wave * 12;
     context.quadraticCurveTo(x + 6, 2, x + 12, 10);
   }
 
@@ -392,21 +491,17 @@ export function paintLava(context: CanvasRenderingContext2D, frame = 0): void {
   context.fill();
 
   context.fillStyle = 'rgba(255, 245, 200, 0.8)';
-  circle(context, 14 + offset, 26, 3);
+  circle(context, 14, 26, 3);
   context.fill();
-  circle(context, 36 - offset / 2, 36, 2);
+  circle(context, 36, 36, 2);
   context.fill();
 }
 
 export const TALL_SPRITE_WIDTH = 48;
 export const TALL_SPRITE_HEIGHT = 96;
 
-/** Bandeira do checkpoint: abaixada e cinza, depois erguida e colorida. */
-export function paintCheckpointStrip(): HTMLCanvasElement {
-  return paintStrip(TALL_SPRITE_WIDTH, TALL_SPRITE_HEIGHT, 2, (context, frame) => paintCheckpoint(context, frame === 1));
-}
-
-export function paintCheckpoint(context: CanvasRenderingContext2D, isActive = false): void {
+/** Bandeira do checkpoint erguida e colorida. */
+export function paintCheckpoint(context: CanvasRenderingContext2D): void {
   roundedRect(context, 10, 86, 20, 9, 3);
   fillAndOutline(context, '#8a8fa8', 3);
   roundedRect(context, 17, 8, 6, 80, 3);
@@ -414,21 +509,42 @@ export function paintCheckpoint(context: CanvasRenderingContext2D, isActive = fa
   circle(context, 20, 8, 5);
   fillAndOutline(context, '#ffd23f', 3);
 
-  const flagTop = isActive ? 14 : 58;
-  const flagColor = isActive ? '#ff4f9a' : '#b8bdd0';
+  const flagTop = 14;
 
   context.beginPath();
   context.moveTo(23, flagTop);
   context.lineTo(46, flagTop + 9);
   context.lineTo(23, flagTop + 20);
   context.closePath();
-  fillAndOutline(context, flagColor, 3);
+  fillAndOutline(context, '#ff4f9a', 3);
+  context.fillStyle = '#ffffff';
+  star(context, 31, flagTop + 10, 4, 1.8);
+  context.fill();
+}
 
-  if (isActive) {
-    context.fillStyle = '#ffffff';
-    star(context, 31, flagTop + 10, 4, 1.8);
-    context.fill();
+/** Bandeira final: base de pedra, mastro branco com a bola dourada e o pano xadrez preto e branco. */
+export function paintGoalFlag(context: CanvasRenderingContext2D): void {
+  roundedRect(context, 12, 84, 24, 11, 3);
+  fillAndOutline(context, '#6b6f80', 3);
+  roundedRect(context, 22, 9, 5, 77, 2.5);
+  fillAndOutline(context, '#e6e8f0', 2.5);
+  circle(context, 24.5, 8, 5.5);
+  fillAndOutline(context, '#ffd23f', 2.5);
+
+  const left = 2;
+  const top = 15;
+  const cell = 5;
+
+  for (let row = 0; row < 4; row += 1) {
+    for (let column = 0; column < 4; column += 1) {
+      context.fillStyle = (row + column) % 2 === 0 ? '#1a1a2e' : '#ffffff';
+      context.fillRect(left + column * cell, top + row * cell, cell, cell);
+    }
   }
+
+  context.strokeStyle = '#1a1a2e';
+  context.lineWidth = 2;
+  context.strokeRect(left, top, cell * 4, cell * 4);
 }
 
 export function paintDoor(context: CanvasRenderingContext2D): void {
@@ -457,6 +573,66 @@ export function paintDoor(context: CanvasRenderingContext2D): void {
   context.fill();
 }
 
+export const COIN_CHEST_SIZE = 48;
+
+/** Baú de moedas: madeira com friso dourado e a tampa aberta transbordando moedas. */
+export function paintCoinChest(context: CanvasRenderingContext2D): void {
+  const wood = '#a8662f';
+  const gold = '#ffc629';
+
+  for (const [x, y] of [[16, 14], [26, 10], [34, 15], [22, 19]] as const) {
+    circle(context, x, y, 6);
+    fillAndOutline(context, gold, 2);
+  }
+
+  roundedRect(context, 4, 18, 40, 10, 4);
+  fillAndOutline(context, darken(wood, 0.1), 3);
+  roundedRect(context, 4, 26, 40, 20, 3);
+  fillAndOutline(context, wood, 3);
+
+  context.fillStyle = gold;
+  context.fillRect(4, 30, 40, 4);
+  roundedRect(context, 20, 28, 8, 10, 2);
+  fillAndOutline(context, gold, 2);
+  shine(context, 12, 38, 3, 4);
+}
+
+/** Porta dourada: tábuas de ouro com um diamante no alto — leva a outra porta e dá moedas. */
+export function paintGoldenDoor(context: CanvasRenderingContext2D): void {
+  const gold = '#f2b705';
+
+  context.beginPath();
+  context.moveTo(4, 95);
+  context.lineTo(4, 28);
+  context.arc(24, 28, 20, Math.PI, 0);
+  context.lineTo(44, 95);
+  context.closePath();
+  fillAndOutline(context, gold, 3);
+
+  context.strokeStyle = darken(gold, 0.25);
+  context.lineWidth = 2;
+  context.beginPath();
+
+  for (const x of [17, 31]) {
+    context.moveTo(x, 30);
+    context.lineTo(x, 95);
+  }
+
+  context.stroke();
+
+  context.beginPath();
+  context.moveTo(24, 10);
+  context.lineTo(31, 19);
+  context.lineTo(24, 28);
+  context.lineTo(17, 19);
+  context.closePath();
+  fillAndOutline(context, '#6fe3ff', 2);
+  context.fillStyle = '#ffffff';
+  circle(context, 36, 60, 3);
+  context.fill();
+  shine(context, 12, 40, 3, 8);
+}
+
 /** Porta secreta: dourada, com brilho — difícil de achar, fácil de reconhecer. */
 export function paintSecretDoor(context: CanvasRenderingContext2D): void {
   const gold = '#ffcf3f';
@@ -482,7 +658,7 @@ export function paintSecretDoor(context: CanvasRenderingContext2D): void {
 export const PORTAL_WIDTH = 112;
 export const PORTAL_HEIGHT = 128;
 
-/** Moldura do portal. O redemoinho gira por cima dela, em outra textura. */
+/** Moldura do portal. O redemoinho é pintado à parte e vai por cima dela. */
 export function paintPortalFrame(context: CanvasRenderingContext2D): void {
   context.lineWidth = 12;
   context.strokeStyle = OUTLINE;
@@ -499,6 +675,50 @@ export function paintPortalFrame(context: CanvasRenderingContext2D): void {
     star(context, x, y, 7, 3);
     fillAndOutline(context, '#ffd23f', 2);
   }
+}
+
+/**
+ * Castelo final no editor: duas torres com ameias, a bandeira no alto e o
+ * portão em arco, onde o redemoinho é pintado por cima.
+ */
+export function paintCastleFrame(context: CanvasRenderingContext2D): void {
+  const wall = '#9aa3b5';
+  const roof = '#e8343a';
+
+  context.fillStyle = darken(wall, 0.15);
+
+  for (const x of [4, 80] as const) {
+    context.fillRect(x, 30, 28, 98);
+    context.strokeStyle = OUTLINE;
+    context.lineWidth = 3;
+    context.strokeRect(x, 30, 28, 98);
+
+    for (const offset of [0, 18] as const) {
+      context.fillRect(x + offset, 20, 10, 10);
+      context.strokeRect(x + offset, 20, 10, 10);
+    }
+  }
+
+  context.beginPath();
+  context.moveTo(32, 128);
+  context.lineTo(32, 40);
+  context.lineTo(80, 40);
+  context.lineTo(80, 128);
+  context.lineTo(74, 128);
+  context.lineTo(74, 72);
+  context.quadraticCurveTo(56, 40, 38, 72);
+  context.lineTo(38, 128);
+  context.closePath();
+  fillAndOutline(context, wall, 3);
+
+  context.fillStyle = OUTLINE;
+  context.fillRect(55, 0, 3, 40);
+  context.beginPath();
+  context.moveTo(58, 2);
+  context.lineTo(76, 9);
+  context.lineTo(58, 16);
+  context.closePath();
+  fillAndOutline(context, roof, 2);
 }
 
 export const PORTAL_SWIRL_SIZE = 96;
@@ -537,7 +757,14 @@ export function paintPortalSwirl(context: CanvasRenderingContext2D): void {
   }
 }
 
-export function paintSign(context: CanvasRenderingContext2D): void {
+/** Menor letra no ícone da placa: abaixo disto, o texto vira borrão na grade do editor. */
+const SIGN_ICON_MIN_FONT = 5;
+
+/**
+ * Placa de madeira com o texto escrito nela. Sem texto, duas riscas fazem as
+ * vezes das letras, para a peça continuar parecendo uma placa.
+ */
+export function paintSign(context: CanvasRenderingContext2D, text = ''): void {
   const wood = '#c98a4b';
 
   context.fillStyle = darken(wood, 0.3);
@@ -547,6 +774,12 @@ export function paintSign(context: CanvasRenderingContext2D): void {
   context.strokeRect(21, 26, 6, 22);
   roundedRect(context, 4, 6, 40, 24, 4);
   fillAndOutline(context, wood, 3);
+
+  if (text.trim()) {
+    paintSignText(context, text, { x: 7, y: 8, width: 34, height: 20 }, SIGN_ICON_MIN_FONT);
+    return;
+  }
+
   context.strokeStyle = darken(wood, 0.3);
   context.lineWidth = 2;
   context.beginPath();
@@ -555,4 +788,16 @@ export function paintSign(context: CanvasRenderingContext2D): void {
   context.moveTo(10, 21);
   context.lineTo(32, 21);
   context.stroke();
+}
+
+/** Ícone do canhão de ferro, com boca escura e base larga. */
+export function paintCannon(context: CanvasRenderingContext2D): void {
+  context.fillStyle = '#414956';
+  context.fillRect(2, 34, 44, 12);
+  context.fillStyle = '#626d7c';
+  context.fillRect(8, 5, 32, 31);
+  context.fillStyle = '#8b99ab';
+  context.fillRect(5, 3, 38, 7);
+  context.fillStyle = '#141b24';
+  context.fillRect(13, 14, 22, 16);
 }

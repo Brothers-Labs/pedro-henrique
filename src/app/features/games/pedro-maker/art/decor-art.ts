@@ -1,6 +1,7 @@
 import type { LevelTheme } from '../models/level.model';
 import { circle, darken, ellipse, fillAndOutline, lighten, OUTLINE, roundedRect, shine, star } from './canvas';
 import type { ThemePalette } from './palettes';
+import { paintPumpkinFace, paintPumpkinShape } from './pumpkin-art';
 
 export const TREE_WIDTH = 96;
 export const TREE_HEIGHT = 144;
@@ -9,11 +10,64 @@ export const BUSH_HEIGHT = 40;
 export const FLOWER_SIZE = 32;
 export const ROCK_WIDTH = 48;
 export const ROCK_HEIGHT = 32;
+export const FENCE_WIDTH = 48;
+export const FENCE_HEIGHT = 36;
+export const SNOWMAN_WIDTH = 48;
+export const SNOWMAN_HEIGHT = 80;
+export const TOADSTOOL_SIZE = 40;
+export const BARREL_WIDTH = 40;
+export const BARREL_HEIGHT = 48;
+export const LAMP_WIDTH = 32;
+export const LAMP_HEIGHT = 120;
+export const GRASS_WIDTH = 40;
+export const GRASS_HEIGHT = 28;
+export const ARROW_WIDTH = 48;
+export const ARROW_HEIGHT = 48;
+export const CRATE_SIZE = 40;
+export const PUMPKIN_WIDTH = 48;
+export const PUMPKIN_HEIGHT = 40;
+export const BALLOONS_WIDTH = 48;
+export const BALLOONS_HEIGHT = 72;
+
+/** Os três balões do cacho, da esquerda para a direita: vermelho, amarelo e azul, como no 3D. */
+export const BALLOON_COLORS = ['#e5484d', '#ffcf3f', '#3e7bfa'] as const;
+
+/** Cacho de três balões, cada um com o barbante descendo até o pesinho no chão. */
+export function paintBalloons(context: CanvasRenderingContext2D): void {
+  const knotX = 24;
+  const knotY = 66;
+  const balloons = [
+    { x: 12, y: 22, color: BALLOON_COLORS[0] },
+    { x: 36, y: 22, color: BALLOON_COLORS[2] },
+    { x: 24, y: 14, color: BALLOON_COLORS[1] },
+  ];
+
+  context.strokeStyle = OUTLINE;
+  context.lineWidth = 1.5;
+
+  for (const balloon of balloons) {
+    context.beginPath();
+    context.moveTo(balloon.x, balloon.y + 12);
+    context.quadraticCurveTo(balloon.x + 3, (balloon.y + knotY) / 2, knotX, knotY);
+    context.stroke();
+  }
+
+  for (const balloon of balloons) {
+    ellipse(context, balloon.x, balloon.y, 10, 12);
+    fillAndOutline(context, balloon.color, 2);
+    shine(context, balloon.x - 3, balloon.y - 4, 2.5, 3.5);
+  }
+
+  roundedRect(context, knotX - 5, knotY - 2, 10, 6, 2);
+  fillAndOutline(context, '#8d8aa6', 2);
+}
 
 /**
  * "Árvore" é o enfeite grande de cada tema: árvore no vale, pinheiro na
  * floresta e na neve, cacto no deserto, cristal na caverna, rocha em chamas
- * no vulcão, cogumelo mágico nas estrelas e tocha no castelo.
+ * no vulcão, cogumelo mágico nas estrelas, tocha nos castelos (cacto no do
+ * Rei Cacto), coqueiro na praia, árvore redonda no clássico e árvore seca no
+ * Dia das Bruxas.
  */
 export function paintTree(context: CanvasRenderingContext2D, theme: LevelTheme, palette: ThemePalette): void {
   switch (theme) {
@@ -22,6 +76,7 @@ export function paintTree(context: CanvasRenderingContext2D, theme: LevelTheme, 
       paintPine(context, palette, theme === 'gelo');
       return;
     case 'deserto':
+    case 'castelo-rei-cacto':
       paintCactus(context, palette);
       return;
     case 'caverna':
@@ -34,12 +89,55 @@ export function paintTree(context: CanvasRenderingContext2D, theme: LevelTheme, 
       paintStarMushroom(context, palette);
       return;
     case 'castelo':
+    case 'castelo-rei-slime':
       paintTorch(context);
       return;
     case 'vale':
+    case 'classico':
       paintRoundTree(context, palette);
       return;
+    case 'praia':
+      paintPalm(context, palette);
+      return;
+    case 'dia-das-bruxas':
+      paintSpookyTree(context, palette);
+      return;
   }
+}
+
+/** Tronco torto com galhos secos e duas folhinhas laranja que ainda não caíram. */
+function paintSpookyTree(context: CanvasRenderingContext2D, palette: ThemePalette): void {
+  context.lineCap = 'round';
+
+  for (const [fromX, fromY, toX, toY, width] of [
+    [48, 144, 46, 50, 18],
+    [46, 92, 18, 62, 9],
+    [18, 62, 12, 38, 6],
+    [47, 70, 78, 42, 8],
+    [78, 42, 86, 22, 5],
+    [46, 54, 54, 16, 7],
+  ] as const) {
+    context.beginPath();
+    context.moveTo(fromX, fromY);
+    context.lineTo(toX, toY);
+    context.lineWidth = width + 5;
+    context.strokeStyle = OUTLINE;
+    context.stroke();
+    context.lineWidth = width;
+    context.strokeStyle = palette.trunk;
+    context.stroke();
+  }
+
+  for (const [x, y] of [[12, 34], [86, 18]] as const) {
+    ellipse(context, x, y, 6, 4);
+    fillAndOutline(context, palette.foliage, 2);
+  }
+}
+
+/** A abóbora de enfeite já vem com a cara de lanterna acesa. */
+export function paintPumpkinDecor(context: CanvasRenderingContext2D): void {
+  paintPumpkinShape(context, 24, 24, 21, 14);
+  paintPumpkinFace(context, 24, 24, 12, '#ffe066');
 }
 
 function paintRoundTree(context: CanvasRenderingContext2D, palette: ThemePalette): void {
@@ -83,6 +181,33 @@ function paintPine(context: CanvasRenderingContext2D, palette: ThemePalette, has
       context.closePath();
       context.fill();
     }
+  }
+}
+
+function paintPalm(context: CanvasRenderingContext2D, palette: ThemePalette): void {
+  // Tronco levemente curvo, feito de gomos, até o topo das folhas.
+  for (const [x, y] of [[40, 120], [43, 100], [46, 80], [49, 60]] as const) {
+    roundedRect(context, x, y, 14, 22, 4);
+    fillAndOutline(context, palette.trunk);
+  }
+
+  context.lineCap = 'round';
+
+  for (const [endX, endY] of [[10, 58], [86, 58], [20, 34], [78, 34], [56, 22]] as const) {
+    context.beginPath();
+    context.moveTo(56, 50);
+    context.quadraticCurveTo((56 + endX) / 2, endY - 18, endX, endY);
+    context.lineWidth = 14;
+    context.strokeStyle = OUTLINE;
+    context.stroke();
+    context.lineWidth = 9;
+    context.strokeStyle = palette.foliage;
+    context.stroke();
+  }
+
+  for (const [x, y] of [[50, 56], [62, 58]] as const) {
+    circle(context, x, y, 6);
+    fillAndOutline(context, '#7a4b2a', 2);
   }
 }
 
@@ -259,4 +384,181 @@ export function paintRock(context: CanvasRenderingContext2D, palette: ThemePalet
   context.closePath();
   fillAndOutline(context, palette.stone);
   shine(context, 18, 15, 5, 3);
+}
+
+export function paintFence(context: CanvasRenderingContext2D): void {
+  const wood = '#d9a066';
+
+  for (const y of [12, 24]) {
+    roundedRect(context, 1, y, 46, 6, 2);
+    fillAndOutline(context, darken(wood, 0.1), 2);
+  }
+
+  for (const x of [6, 30]) {
+    context.beginPath();
+    context.moveTo(x, 36);
+    context.lineTo(x, 6);
+    context.lineTo(x + 6, 1);
+    context.lineTo(x + 12, 6);
+    context.lineTo(x + 12, 36);
+    context.closePath();
+    fillAndOutline(context, wood, 2.5);
+  }
+}
+
+export function paintSnowman(context: CanvasRenderingContext2D): void {
+  const snow = '#f7fbff';
+
+  circle(context, 24, 60, 19);
+  fillAndOutline(context, snow);
+  circle(context, 24, 30, 14);
+  fillAndOutline(context, snow);
+  shine(context, 17, 52, 5, 3);
+
+  context.fillStyle = OUTLINE;
+
+  for (const [x, y] of [[19, 26], [29, 26], [24, 52], [24, 62]] as const) {
+    circle(context, x, y, 2);
+    context.fill();
+  }
+
+  context.beginPath();
+  context.moveTo(24, 30);
+  context.lineTo(34, 32);
+  context.lineTo(24, 34);
+  context.closePath();
+  fillAndOutline(context, '#ff8a3d', 1.5);
+
+  roundedRect(context, 10, 40, 28, 6, 3);
+  fillAndOutline(context, '#e8505b', 2);
+
+  roundedRect(context, 14, 12, 20, 6, 2);
+  fillAndOutline(context, '#2a2350', 2);
+  roundedRect(context, 17, 0, 14, 13, 2);
+  fillAndOutline(context, '#2a2350', 2);
+}
+
+export function paintToadstool(context: CanvasRenderingContext2D): void {
+  roundedRect(context, 13, 20, 14, 20, 6);
+  fillAndOutline(context, '#fff3d6');
+
+  context.beginPath();
+  context.moveTo(2, 24);
+  context.quadraticCurveTo(20, -8, 38, 24);
+  context.closePath();
+  fillAndOutline(context, '#e8505b');
+  context.fillStyle = '#ffffff';
+
+  for (const [x, y, radius] of [[12, 15, 3.5], [24, 9, 4], [30, 18, 3]] as const) {
+    circle(context, x, y, radius);
+    context.fill();
+  }
+}
+
+export function paintBarrel(context: CanvasRenderingContext2D): void {
+  const wood = '#a8662f';
+
+  context.beginPath();
+  context.moveTo(6, 2);
+  context.quadraticCurveTo(0, 24, 6, 46);
+  context.lineTo(34, 46);
+  context.quadraticCurveTo(40, 24, 34, 2);
+  context.closePath();
+  fillAndOutline(context, wood);
+
+  context.strokeStyle = darken(wood, 0.25);
+  context.lineWidth = 2;
+
+  for (const x of [14, 20, 26]) {
+    context.beginPath();
+    context.moveTo(x, 4);
+    context.lineTo(x, 44);
+    context.stroke();
+  }
+
+  for (const y of [12, 36]) {
+    roundedRect(context, 2, y - 3, 36, 6, 2);
+    fillAndOutline(context, '#5a3d2a', 2);
+  }
+}
+
+export function paintLamp(context: CanvasRenderingContext2D): void {
+  const iron = '#3d4254';
+
+  context.save();
+  context.globalAlpha = 0.3;
+  context.fillStyle = '#ffe066';
+  circle(context, 16, 22, 16);
+  context.fill();
+  context.restore();
+
+  roundedRect(context, 13, 34, 6, 80, 2);
+  fillAndOutline(context, iron, 2);
+  roundedRect(context, 6, 110, 20, 10, 3);
+  fillAndOutline(context, iron, 2);
+  roundedRect(context, 6, 30, 20, 5, 2);
+  fillAndOutline(context, iron, 2);
+  roundedRect(context, 8, 14, 16, 16, 3);
+  fillAndOutline(context, '#ffe066', 2);
+  context.beginPath();
+  context.moveTo(4, 15);
+  context.lineTo(16, 4);
+  context.lineTo(28, 15);
+  context.closePath();
+  fillAndOutline(context, iron, 2);
+}
+
+export function paintGrass(context: CanvasRenderingContext2D, palette: ThemePalette): void {
+  context.lineCap = 'round';
+
+  for (const [baseX, tipX, tipY, color] of [
+    [8, 4, 10, palette.foliageDark],
+    [14, 12, 2, palette.foliage],
+    [20, 22, 6, lighten(palette.foliage, 0.15)],
+    [26, 28, 0, palette.foliage],
+    [32, 36, 10, palette.foliageDark],
+  ] as const) {
+    context.beginPath();
+    context.moveTo(baseX, 28);
+    context.quadraticCurveTo(baseX, 14, tipX, tipY);
+    context.lineWidth = 7;
+    context.strokeStyle = OUTLINE;
+    context.stroke();
+    context.lineWidth = 4;
+    context.strokeStyle = color;
+    context.stroke();
+  }
+}
+
+/** Placa de madeira com a seta vermelha apontando para a direita. */
+export function paintArrowSign(context: CanvasRenderingContext2D): void {
+  roundedRect(context, 21, 26, 6, 22, 2);
+  fillAndOutline(context, '#8a5a33', 2);
+  roundedRect(context, 2, 6, 44, 24, 4);
+  fillAndOutline(context, '#d9a066');
+
+  context.beginPath();
+  context.moveTo(9, 15);
+  context.lineTo(26, 15);
+  context.lineTo(26, 10);
+  context.lineTo(39, 18);
+  context.lineTo(26, 26);
+  context.lineTo(26, 21);
+  context.lineTo(9, 21);
+  context.closePath();
+  fillAndOutline(context, '#e8505b', 2);
+}
+
+export function paintCrate(context: CanvasRenderingContext2D): void {
+  const wood = '#c98a4b';
+
+  roundedRect(context, 2, 2, 36, 36, 3);
+  fillAndOutline(context, wood);
+  context.strokeStyle = darken(wood, 0.3);
+  context.lineWidth = 3;
+  context.strokeRect(7, 7, 26, 26);
+  context.beginPath();
+  context.moveTo(7, 7);
+  context.lineTo(33, 33);
+  context.stroke();
 }

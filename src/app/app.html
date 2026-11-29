@@ -1,11 +1,29 @@
 <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
 
-<app-site-header />
+@if (!isImmersive()) {
+  <app-site-header />
+}
 
-<main id="conteudo" class="main" tabindex="-1">
-  <router-outlet />
-</main>
+<div class="shell">
+  @if (!isImmersive()) {
+    <app-side-nav />
+  }
 
-<app-site-footer />
+  <div class="shell__content">
+    @if (!isImmersive()) {
+      <app-status-banner />
+    }
 
-<app-bottom-nav />
+    <main id="conteudo" class="main" tabindex="-1">
+      <router-outlet />
+    </main>
+
+    @if (!isImmersive()) {
+      <app-site-footer />
+    }
+  </div>
+</div>
+
+@if (!isImmersive()) {
+  <app-bottom-nav />
+}

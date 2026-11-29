@@ -21,10 +21,16 @@ navegador.
 - [Seções do site](#seções-do-site)
 - [Prancha de falar](#prancha-de-falar)
 - [Mascote](#mascote)
+- [Menu lateral](#menu-lateral)
+- [Contas (front-end)](#contas-front-end)
+- [Planos e pagamento](#planos-e-pagamento)
 - [Modo calmo](#modo-calmo)
 - [Movimento (GSAP)](#movimento-gsap)
 - [Como funciona o upload de vídeos](#como-funciona-o-upload-de-vídeos)
 - [Pedro Maker](#pedro-maker)
+- [Pedro Kart](#pedro-kart)
+- [Pedro Flash](#pedro-flash)
+- [Pedro Aventura: Temporada do Pedro 3D](#pedro-aventura-temporada-do-pedro-3d)
 - [Design system](#design-system)
 - [Acessibilidade](#acessibilidade)
 - [Como editar o conteúdo](#como-editar-o-conteúdo)
@@ -70,7 +76,7 @@ navegador.
 | Persistência | IndexedDB (vídeos) e `localStorage` (recados, frases favoritas, idioma, modo calmo) |
 | Voz | Web Speech API (`speechSynthesis`), nativa do navegador |
 | Movimento | GSAP 3.15.0 (core, sem plugins), carregado só no chunk da home |
-| Jogo de plataforma | Phaser 3.90 (física Arcade), carregado só quando uma fase do Pedro Maker abre |
+| Jogos em 3D | Three.js 0.186, carregado só quando uma fase do Pedro Maker, uma corrida do Pedro Kart ou uma partida do Pedro Flash abre |
 | Testes | Karma + Jasmine |
 
 Requisitos: **Node.js 20.19+, 22.12+ ou 24+** e npm.
@@ -125,7 +131,7 @@ src/
    │  ├─ components/          section-heading, page-intro, empty-state, celebration-effects
    │  ├─ directives/          reveal.directive (entrada em CSS) e motion-scene.directive (GSAP)
    │  └─ pipes/               duration, fileSize
-   ├─ layout/                 site-header (menu responsivo), calm-mode-toggle e site-footer
+   ├─ layout/                 site-header, side-nav (menu lateral), side-nav-menu, bottom-nav, calm-mode-toggle e site-footer
    └─ features/
       ├─ home/                Página + 8 componentes de seção
       ├─ communication/       Prancha de falar + phrase-bar + language-switch
@@ -135,6 +141,8 @@ src/
       ├─ games/               Abas + os sete jogos, HUD, conquistas e comemorações
       ├─ pet/                 Mascote: escolha, casa, avatar em SVG, acessórios, conquistas, coleção
       ├─ videos/              Página + video-upload-form + video-card
+      ├─ auth/                Entrar, criar conta, recuperar e redefinir senha (só front-end)
+      ├─ plans/               Página de planos e modal de pagamento por Pix
       └─ not-found/           Página 404
 ```
 
@@ -280,6 +288,65 @@ o resto da aventura continua de pé. **Não existe migration de banco** — o si
 
 ---
 
+## Menu lateral
+
+Um único menu com o site inteiro, agrupado em **Começar**, **Criar**, **Brincar** e **Memórias**,
+mais a área de **Conta**. Os grupos vêm de `NAVIGATION_GROUPS` em `core/data/site-sections.data.ts`
+— um teste garante que nenhuma seção nova fique fora do menu.
+
+- **Celular e tablet (< 1280px):** gaveta que entra pela esquerda, aberta pelo botão de menu do
+  cabeçalho ou pelo "Mais" da barra inferior. É um `<dialog>` nativo (foco preso, `Esc`, página
+  travada atrás) e fecha com toque fora, deslize para a esquerda ou ao escolher um destino. A barra
+  inferior continua: os quatro destinos do dia a dia do Pedro seguem a um toque.
+- **Desktop (≥ 1280px):** trilho fixo ao lado do conteúdo, que recolhe até ficar só com os ícones.
+  A escolha fica guardada no aparelho. Recolhido, os nomes continuam lidos pelo leitor de tela.
+
+O estado vive em `SideNavService`, compartilhado pelo cabeçalho, pela barra inferior e pelo menu.
+
+---
+
+## Contas (front-end)
+
+Telas prontas para conversar com uma API que ainda não existe:
+
+| Rota | Tela |
+| --- | --- |
+| `/entrar` | Login com "lembrar de mim", mostrar senha e link de recuperação |
+| `/cadastro` | Nome, e-mail, senha com medidor de força e confirmação |
+| `/recuperar-senha` | Pede o link por e-mail (resposta neutra, sem revelar quem tem conta) |
+| `/redefinir-senha?token=…` | Senha nova a partir do link do e-mail |
+
+Para ligar, coloque o endereço em `apiUrl` nos arquivos de `src/environments/`. O contrato
+completo — endpoints, formatos, status e cuidados de segurança — está em
+[`docs/auth-api.md`](docs/auth-api.md). Sem `apiUrl`, as telas funcionam e avisam que o envio
+ainda não está disponível.
+
+Destaques de segurança: o destino de volta depois do login (`?voltar=`) só aceita caminhos
+internos, nada que vem da API entra no app sem validação, e as mensagens de erro são do site —
+nunca o texto cru do servidor.
+
+---
+
+## Planos e pagamento
+
+A página `/planos` (link **Planos** no menu lateral) mostra três assinaturas mensais:
+
+| Plano | Preço | O que inclui |
+| --- | --- | --- |
+| Essencial | R$ 9,99 | Todas as áreas do menu, sem conta e sem salvar nada: os jogos recomeçam do zero |
+| Completo | R$ 19,99 | Tudo, com login e perfil, progresso dos jogos e criações guardados |
+| Premium | R$ 29,99 | Tudo do Completo + jogos extras, lições extras, trilha completa de avanços e efeitos |
+
+Cada cartão lista as áreas do menu a partir de `SITE_SECTIONS`, então uma seção nova aparece nos
+planos sozinha. O botão **Assinar** abre o pagamento por Pix já com o plano escolhido: copiar a
+chave, pagar no banco, anexar o comprovante e confirmar.
+
+Para ligar, preencha `pix.key` nos arquivos de `src/environments/` e siga
+[`docs/payments-api.md`](docs/payments-api.md). Por enquanto a página só **apresenta** os planos:
+as regras de cada um (como não salvar nada no Essencial) ainda não mudam o comportamento do site.
+
+---
+
 ## Modo calmo
 
 Um interruptor sensorial para o site inteiro, no cabeçalho e fora do menu retrátil — quem precisa
@@ -401,6 +468,12 @@ Jogo de plataforma 2D em `/jogos/pedro-maker`: 5 mundos, 50 fases com chefões, 
 um editor para o Pedro criar as próprias fases. Todo o código fica em
 `src/app/features/games/pedro-maker/`.
 
+O editor oferece o **Canhão** em **Blocos**, com disparos de bala de canhão, e moedas gigantes
+de **25, 100, 250, 500, 1000, 2500, 5000, 10000 e 50000** em **Itens**. Cada moeda soma
+o valor indicado ao ser coletada e é preservada ao salvar e reabrir a fase.
+O **Wario** pode ser escolhido como personagem, com retrato e modelo 3D próprios: corpo largo,
+boné amarelo com W azul, macacão roxo, nariz rosa, bigode em zigue-zague, luvas brancas e sapatos verdes.
+
 | Pasta | O que tem |
 | --- | --- |
 | `models/`, `config/` | Tipos das fases e do progresso; física, regras de XP, moedas, estrelas e conquistas |
@@ -421,6 +494,156 @@ Decisões que valem saber antes de mexer:
   de comandos), cria o jogo fora da zona do Angular e o destrói ao sair da tela.
 - **Nada de dinheiro de verdade**: as moedas são do jogo e só compram visual para o Pedro. Cada fase
   vencida também conta como desafio na jornada de jogos do site, e é assim que o mascote ganha XP.
+
+### Pedro Kart
+
+Corrida de kart em 3D em `/jogos/pedro-kart`, com o Pedro do Pedro Maker ao volante (mesmo boné,
+camiseta e mochila escolhidos lá). Tem 5 pistas oficiais em cenários diferentes (parque, praia,
+montanha gelada, vale dos dinossauros e espaço), uma garagem com 4 modelos de kart e 8 cores, e o
+**Pedro Kart Maker** para desenhar pistas novas com o dedo. Todo o código fica em
+`src/app/features/games/pedro-kart/`.
+
+| Pasta | O que tem |
+| --- | --- |
+| `models/`, `config/` | Tipos de pista, kart e sessão; catálogo da garagem, adversários, dificuldades e cenários |
+| `tracks/` | As 5 pistas oficiais, as regras que validam um circuito e a lógica pura do editor |
+| `simulation/` | A corrida sem desenho: linha central da pista, física do kart, adversários, itens e voltas |
+| `engine/` | O único código que conhece o Three.js: palco, pista, karts, câmera, mapinha e vitrine da garagem |
+| `services/` | Garagem e recordes (`localStorage`) e pistas criadas (IndexedDB, coleção `kart-tracks`) |
+| `components/`, `pages/` | Telas Angular: menu, escolha de pista, garagem, corrida, resultado e editor |
+
+Decisões que valem saber antes de mexer:
+
+- **Uma pista é um caminho fechado de casas numa grade** (`TrackDefinition`): as oficiais e as criadas
+  no editor usam o mesmo formato, e a linha central suave é gerada a partir dele.
+- **A simulação não sabe nada de tela**: os testes correm uma corrida inteira em cada pista oficial
+  e garantem que ela termina com resultado.
+- **O kart acelera sozinho**: a criança só vira, freia e usa o item. Nada de segurar botão a corrida
+  inteira.
+- **Dificuldade é mais do que velocidade** (`RaceTuning`, em `config/kart.config.ts`): cada nível
+  ajusta o ritmo dos adversários e o quanto o jogo perdoa o erro do Pedro.
+
+  | | Fácil | Normal | Difícil |
+  | --- | --- | --- | --- |
+  | Ritmo dos adversários | 68% | 86% | 99% |
+  | Volante solto acompanha a curva | Forte | Leve | Não |
+  | Velocidade mantida na grama | 80% | 65% | 50% |
+  | Velocidade mantida na batida no muro | 85% | 70% | 55% |
+  | Adversários jogam casca | Não | Sim | Sim |
+
+  Os testes garantem que, no Fácil, o kart completa todas as pistas mesmo com o volante solto e que
+  quem pilota direito vence. Raspar no muro não freia: a perda vale só no momento da batida.
+- **Reaproveita o Pedro Maker**: o relógio de passo fixo, o controle de qualidade gráfica, as peças do
+  boneco do Pedro e os sons. Cada corrida terminada conta como desafio na jornada de jogos, e chegar
+  ao pódio conta como acerto.
+
+### Pedro Flash
+
+Jogo de velocidade em 3D em `/jogos/pedro-flash`: o Pedro do Pedro Maker corre na velocidade do raio
+por estradas suspensas com loopings, molas, rampas, buracos e robôs do Doutor Apagão. São três jeitos
+de jogar — **Aventura** (sozinho, atrás de raios e do tempo de ouro), **Corrida** (contra três
+corredores) e **Batalha** (contra um chefão numa arena fechada) —, 6 fases oficiais em cenários
+diferentes, 3 arenas, um vestiário com 4 tênis e 6 cores de rastro e o **Pedro Flash Maker** para criar
+fases. Todo o código fica em `src/app/features/games/pedro-flash/`.
+
+| Pasta | O que tem |
+| --- | --- |
+| `models/`, `config/` | Tipos de fase, corredor e sessão; tênis, rastros, adversários, dificuldades, cenários, peças e chefões |
+| `course/` | Geometria 3D da pista (com loopings), as fases e arenas oficiais, as regras de validação e a lógica pura do editor |
+| `simulation/` | A partida sem desenho: física do corredor, raios, caixas, perigos, robôs, chefão, adversários e piloto automático |
+| `engine/` | O único código que conhece o Three.js: palco com brilho e reflexos, pista, corredores, robôs, câmera, faíscas e vitrine |
+| `services/` | Vestiário, dificuldade e recordes (`localStorage`) e fases criadas (IndexedDB, coleção `flash-courses`, banco na versão 5) |
+| `components/`, `pages/` | Telas Angular: menu, fases, batalha, partida, resultado, vestiário e editor |
+
+Decisões que valem saber antes de mexer:
+
+- **Tudo é medido na própria pista** (distância, lado e altura), não no mundo. Cada ponto da linha
+  central tem um referencial (frente, cima, direita) que gira no looping: o Pedro corre de cabeça
+  para baixo sem física especial, e a câmera gira junto.
+- **Uma fase é um caminho aberto de casas** na mesma grade do Pedro Kart, com no máximo uma peça por
+  casa. As oficiais e as criadas usam o mesmo formato (`CourseDefinition`); as arenas são caminhos
+  fechados.
+- **O Pedro corre sozinho**: a criança só vai para os lados, pula (no ar, o segundo toque vira o ataque
+  teleguiado nos robôs e no chefão) e usa o modo relâmpago quando a energia enche.
+- **Nunca existe fim de jogo**: machucado tira raios (ou faz tropeçar), cair no buraco faz reaparecer
+  logo antes dele e o chefão sempre volta a cansar.
+- **Dificuldade** (`FlashTuning`, em `config/runner.config.ts`):
+
+  | | Fácil | Normal | Difícil |
+  | --- | --- | --- | --- |
+  | Velocidade do Pedro | 82% | 92% | 100% |
+  | Ritmo dos adversários | 74% | 88% | 99% |
+  | Pulo automático nos buracos | Sim | Não | Não |
+  | Raios perdidos no machucado | 20% | 50% | Todos |
+  | Golpes para vencer cada chefão | 2 a 4 | 3 a 5 | 4 a 7 |
+
+  Os testes correm cada fase oficial nas três dificuldades e nos modos aventura e corrida, e
+  derrotam os três chefões em todas as dificuldades com o piloto automático.
+- **Acabamento gráfico por aparelho**: na qualidade alta entram o brilho (bloom) do neon e dos raios
+  e o reflexo do ambiente no metal; o monitor de quadros do Pedro Maker baixa a qualidade sozinho se
+  o aparelho engasgar. Em telas 4K a imagem sai em resolução nativa (até 2× a densidade de pixels).
+- **Reaproveita o Pedro Maker e o Pedro Kart**: relógio de passo fixo, qualidade gráfica, boneco do
+  Pedro, sons e trilhas, grade e traçado do editor e alguns enfeites do cenário. Cada partida terminada
+  conta como desafio na jornada de jogos, e duas estrelas ou mais contam como acerto.
+
+---
+
+## Pedro Aventura: Temporada do Pedro 3D
+
+Jogo 3D separado do resto do site, em `/pedro-aventura`. A rota abre em tela cheia: o `App` lê
+`data.immersive` e esconde o cabeçalho, os menus e o rodapé. O jogo não lê nem altera o estado do
+Pedro Maker, do Kart, do Flash ou do mascote. Todo o código fica em `src/app/features/pedro-aventura/`.
+Análise, prompt original, plano, fila e relatório ficam em [`docs/pedro-aventura/`](docs/pedro-aventura/).
+
+As telas do jogo:
+
+| Tela | Rota | O que tem |
+| --- | --- | --- |
+| Lobby | `/pedro-aventura` | O Pedro e o Rex em 3D no pódio, contagem da temporada, Jogar agora, missões do dia, evento especial e passes |
+| Mapa | `/pedro-aventura/mapa` | Seis ilhas 3D (Ilha Inicial, Zona Urbana, Montanha Radical, Cidade do Luxo, Deserto Xtreme, Eventos Especiais), 28 fases, estrelas e desbloqueio |
+| Fase | `/pedro-aventura/fase/:id` | Corrida 3D em três faixas: pular, derrapar, atacar caixas, rampas, moedas, corações, coroas, vidas, checkpoints, cronômetro, objetivos, vitória e derrota |
+| Missões | `/pedro-aventura/missoes` | Diárias, semanais, de temporada e especiais, com resgate |
+| Passe | `/pedro-aventura/passe` | Trilha de 20 níveis (Gratuito, VIP e Luxo), resgate, compra de níveis e baús de conteúdo visível |
+| Loja | `/pedro-aventura/loja` | Roupas, visuais do Rex e veículos por moedas ou diamantes do jogo |
+| Personagem | `/pedro-aventura/personagem` | Prévia 3D e equipamento de roupa, cachorro e veículo |
+| Ranking | `/pedro-aventura/ranking` | Recordes pessoais; o ranking entre jogadores depende de servidor |
+| Configurações | `/pedro-aventura/configuracoes` | Qualidade 3D, volumes, botões de toque e apagar progresso |
+
+- **Sem dinheiro de verdade**: o VIP e o Luxo saem por 199 e 490 diamantes, que só se ganham
+  jogando. Os preços de referência do conceito (R$ 1,99 e R$ 4,90) ficam só na configuração, com
+  `IS_REAL_PAYMENT_ENABLED = false`.
+- **Economia pura e idempotente** (`rules/`): toda moeda ou diamante é um lançamento com id único. O
+  mesmo resultado de partida (`attemptId`) ou o mesmo prêmio nunca paga duas vezes. O resultado é
+  conferido contra a própria pista: uma fase não rende mais moedas do que tem.
+- **Pistas determinísticas** (`simulation/level-generator.ts`): cada fase é um registro de dados, e o
+  gerador garante uma passagem em cada fileira. Um teste percorre as 28 fases, e um piloto automático
+  vence as fases da Ilha e da Montanha.
+- **Simulação sem tela** (`simulation/run-simulation.ts`): física em passo fixo de 1/60 s, testada sem
+  three.js. A cena 3D (`engine/`) só lê o estado.
+- **Dificuldade Fácil, Médio e Difícil** (`config/difficulty.config.ts`): o Fácil é o jogo original.
+  O Médio corre 15% mais rápido, com mais obstáculos e +25% de XP. O Difícil corre 30% mais rápido,
+  com a pista mais cheia, só 2 corações e +50% de XP. A escolha fica no lobby, no mapa e nas
+  configurações, e cada dificuldade gera uma pista própria, determinística.
+- **Itens e perigos da pista**:
+
+  | Item | Efeito |
+  | --- | --- |
+  | 🪙 Moeda | vale 1 moeda |
+  | 🧈 Barra de ouro | vale 10 moedas |
+  | 💎 Diamante | vale 1 diamante; fica no alto, só pulando |
+  | ⚡ Turbo | 3 s de supervelocidade atravessando obstáculos |
+  | 🍌 Banana | escorrega para outra faixa, sem perder coração |
+  | 🐾 Pato, gato e porquinho | atravessam a pista; é preciso desviar ou pular |
+
+  Os valores ficam em `PICKUP_VALUES` (`config/economy.config.ts`).
+- **Controles**: setas ou A/D, Espaço ou W, S, E ou F e Esc. Há também deslizar o dedo, botões de
+  toque grandes e controle de videogame.
+- **Arte e som feitos em código**: modelos montados com blocos e texturas desenhadas em canvas, e
+  áudio sintetizado com Web Audio. Não há arquivo de terceiros nem licença envolvida.
+- **Conforto**: o modo calmo e o movimento reduzido do site desligam a câmera passeando, a tremida, o
+  piscar e as faíscas. No modo calmo a música não toca.
+- **Onde fica guardado**: no `localStorage`, na chave `pedro-henrique:pedro-aventura:v1`, saneada
+  campo a campo ao carregar. O contrato `AventuraRepository` é o ponto de troca para uma API.
 
 ---
 
@@ -484,7 +707,9 @@ Nenhuma alteração de texto exige mexer em componente:
 | Perguntas do quiz | `core/data/quiz.data.ts` |
 | Cartões, grupos e frases prontas da prancha de falar (pt-BR e en-US) | `core/data/communication.data.ts` |
 | Textos da tela da prancha nos dois idiomas | `core/data/communication-texts.data.ts` |
-| Itens do menu e cartões de exploração | `core/data/site-sections.data.ts` |
+| Itens e grupos do menu, barra inferior e cartões de exploração | `core/data/site-sections.data.ts` |
+| Endereço da API e chave Pix | `src/environments/environment*.ts` |
+| Preços e recursos dos planos | `core/data/plans.data.ts` |
 | Cores do site | `styles/_tokens.scss` + `core/theme/theme-colors.ts` |
 
 > A idade exibida no cabeçalho e no hero é **calculada** a partir de `birthDate`. Não existe número
@@ -544,8 +769,18 @@ restrito ou remover os campos mais identificáveis (nome completo dos pais e nom
   único `<h1>` e cada `aria-labelledby` aponta para um título que existe de fato.
 
 ```bash
-npx ng test --watch=false --browsers=ChromeHeadless
+npm run test:ci # Karma/Jasmine com cobertura
+npx playwright install chromium # uma vez por ambiente
+npm run vtest # fluxos reais de Maker e Craft no Chromium
+npm run verify # auditoria, tipos, testes, build de produção e E2E
 ```
+
+O workflow `.github/workflows/verify.yml` executa essa verificação em cada push e pull request.
+Os relatórios de cobertura e Playwright ficam nos artefatos do Actions.
+No Windows, `test:ci` também reconhece o Chromium instalado pelo Playwright;
+para outro navegador, defina `CHROME_BIN`. A cobertura é reportada sem excluir código para elevar os índices.
+O CI exige pelo menos 80% de linhas, instruções e funções; a cobertura de ramificações também é reportada.
+Para usar um Chromium específico nos E2E, defina `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH`.
 
 ---
 

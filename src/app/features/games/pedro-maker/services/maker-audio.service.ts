@@ -67,6 +67,16 @@ const CUES: Readonly<Record<MakerSoundCue, Cue>> = {
   secret: {
     tones: [tone(659, 0, 0.2, 'sine'), tone(831, 0.18, 0.2, 'sine'), tone(988, 0.36, 0.2, 'sine'), tone(1319, 0.54, 0.5, 'sine')],
   },
+  fireball: { tones: [tone(440, 0, 0.09, 'square', 0.05, 990)], noise: { duration: 0.05, gain: 0.04 } },
+  iceball: { tones: [tone(1320, 0, 0.08, 'sine', 0.08, 1760), tone(1760, 0.05, 0.08, 'sine', 0.06)] },
+  freeze: { tones: [tone(1568, 0, 0.12, 'triangle', 0.1, 784), tone(2093, 0.08, 0.18, 'sine', 0.06)], noise: { duration: 0.08, gain: 0.03 } },
+  slide: { tones: [tone(880, 0, 0.5, 'sine', 0.12, 330)] },
+  tailSpin: { tones: [tone(300, 0, 0.16, 'triangle', 0.1, 700)], noise: { duration: 0.1, gain: 0.05 } },
+  bubble: { tones: [tone(520, 0, 0.12, 'sine', 0.09, 1040), tone(780, 0.06, 0.1, 'sine', 0.06, 1300)] },
+  explosion: { tones: [tone(150, 0, 0.42, 'sawtooth', 0.12, 45)], noise: { duration: 0.38, gain: 0.14 } },
+  pow: { tones: [tone(98, 0, 0.3, 'square', 0.12, 196), tone(392, 0.04, 0.2, 'triangle', 0.1, 784)], noise: { duration: 0.3, gain: 0.16 } },
+  hammer: { tones: [tone(180, 0, 0.12, 'square', 0.1, 260)], noise: { duration: 0.12, gain: 0.12 } },
+  propeller: { tones: [tone(420, 0, 0.3, 'sawtooth', 0.05, 980), tone(620, 0.1, 0.24, 'triangle', 0.06, 1240)] },
 };
 
 /** Escala pentatônica maior: qualquer combinação dessas notas soa bem. */
@@ -81,7 +91,19 @@ const THEME_ROOTS: Readonly<Record<LevelTheme, number>> = {
   vulcao: 55,
   estrelas: 65,
   castelo: 53,
+  'castelo-rei-slime': 52,
+  // Meio tom acima do deserto: o mesmo clima, um pouco mais tenso no castelo.
+  'castelo-rei-cacto': 59,
+  praia: 61,
+  classico: 60,
+  // Mais grave que o vale, como a caverna: misterioso sem ficar triste.
+  'dia-das-bruxas': 57,
 };
+
+/** Dó central, até a primeira trilha dizer o tom. */
+const DEFAULT_NOTE_ROOT = 60;
+/** A nota mais aguda do bloco musical: duas oitavas acima da mais grave. */
+const MAX_NOTE_DEGREE = 9;
 
 const MUSIC_TEMPO_BPM = 112;
 const STEPS_PER_BAR = 16;
@@ -112,6 +134,8 @@ export class MakerAudioService {
   private musicPattern: readonly MusicStep[] = [];
   private nextStepTime = 0;
   private stepIndex = 0;
+  /** Tônica do tema em jogo: as notas do bloco musical ficam no tom da trilha. */
+  private noteRoot = DEFAULT_NOTE_ROOT;
 
   private readonly canPlaySounds = computed(() => this.settings.settings().sounds && !this.calmMode.isEnabled());
   private readonly canPlayMusic = computed(() => this.settings.settings().music && !this.calmMode.isEnabled());
@@ -142,9 +166,29 @@ export class MakerAudioService {
     }
   }
 
+  /** Uma nota do bloco musical: um sino curto, na escala da trilha do tema, uma oitava acima dela. */
+  playNote(degree: number): void {
+    if (!this.canPlaySounds() || !Number.isFinite(degree)) {
+      return;
+    }
+
+    const context = this.resolveContext();
+
+    if (!context) {
+      return;
+    }
+
+    const step = Math.min(MAX_NOTE_DEGREE, Math.max(0, Math.round(degree)));
+    const frequency = midiToHertz(this.noteRoot + 12 + scaleNote(step));
+
+    playTone(context, context.destination, tone(frequency, 0, 0.42, 'sine', 0.18));
+    playTone(context, context.destination, tone(frequency * 2, 0, 0.16, 'triangle', 0.05));
+  }
+
   /** Começa a trilha do tema. Chamar de novo troca de trilha sem sobrepor. */
   startMusic(theme: LevelTheme): void {
     this.stopMusic();
+    this.noteRoot = THEME_ROOTS[theme];
 
     if (!this.canPlayMusic()) {
       return;

@@ -5,12 +5,18 @@ import { PROFILE } from '../../core/data/profile.data';
 import type { GameId } from '../../core/models/game-progress.model';
 import { GameProgressService } from '../../core/services/game-progress.service';
 import { PageIntro } from '../../shared/components/page-intro/page-intro';
+import { AdventureCard } from '../adventure/components/adventure-card/adventure-card';
 import { BeansGame } from './beans-game/beans-game';
 import { EnglishGame } from './english-game/english-game';
 import { IqGame } from './iq-game/iq-game';
 import { MathGame } from './math-game/math-game';
 import { MemoryGame } from './memory-game/memory-game';
+import { CraftLauncherCard } from './pedro-craft/components/craft-launcher-card/craft-launcher-card';
+import { FlashLauncherCard } from './pedro-flash/components/flash-launcher-card/flash-launcher-card';
+import { KartLauncherCard } from './pedro-kart/components/kart-launcher-card/kart-launcher-card';
 import { MakerLauncherCard } from './pedro-maker/components/maker-launcher-card/maker-launcher-card';
+import { PedrereLauncherCard } from './pedro-pedrere/components/pedrere-launcher-card/pedrere-launcher-card';
+import { SprunksLauncherCard } from './pedro-sprunks/components/sprunks-launcher-card/sprunks-launcher-card';
 import { PetCelebrations } from '../pet/pet-celebrations/pet-celebrations';
 import { PetCompanion } from '../pet/pet-companion/pet-companion';
 import { PetSummaryCard } from '../pet/pet-summary-card/pet-summary-card';
@@ -39,6 +45,7 @@ const SCORE_FORMAT = new Intl.NumberFormat('pt-BR');
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     PageIntro,
+    AdventureCard,
     AchievementToast,
     PetSummaryCard,
     PetCompanion,
@@ -51,6 +58,11 @@ const SCORE_FORMAT = new Intl.NumberFormat('pt-BR');
     MathGame,
     IqGame,
     MakerLauncherCard,
+    KartLauncherCard,
+    FlashLauncherCard,
+    CraftLauncherCard,
+    SprunksLauncherCard,
+    PedrereLauncherCard,
   ],
   templateUrl: './games-page.html',
   styleUrl: './games-page.scss',

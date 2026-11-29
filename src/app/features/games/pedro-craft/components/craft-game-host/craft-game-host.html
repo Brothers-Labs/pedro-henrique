@@ -1,0 +1,178 @@
+<div
+  #stage
+  class="stage"
+  aria-label="Mundo do PedroCraft"
+  (pointerdown)="startLook($event)"
+  (pointermove)="moveLook($event)"
+  (pointerup)="endLook($event)"
+  (pointercancel)="endLook($event)"
+></div>
+
+@switch (phase()) {
+  @case ('loading') {
+    <div class="loading" role="status" aria-live="polite">
+      <p class="loading__title">PEDROCRAFT</p>
+      <span class="loading__icon" aria-hidden="true">🧱</span>
+      <p class="loading__text">Montando o mundo bloco por bloco…</p>
+      <div
+        class="loading__bar"
+        role="progressbar"
+        aria-valuemin="0"
+        aria-valuemax="100"
+        [attr.aria-valuenow]="loadingProgress()"
+        aria-label="Carregando o mundo"
+      >
+        <span class="loading__fill" [style.width.%]="loadingProgress()"></span>
+      </div>
+      <p class="loading__percent">{{ loadingProgress() }}%</p>
+    </div>
+  }
+
+  @case ('error') {
+    <div class="card" role="alert">
+      <p class="card__emoji" aria-hidden="true">🧰</p>
+      <h2 class="card__title">Ops!</h2>
+      <p class="card__text">{{ errorMessage() }}</p>
+      <button type="button" class="card__button" data-tone="orange" (click)="exit()">Voltar</button>
+    </div>
+  }
+
+  @default {
+    <span class="hurt" [class.hurt--visible]="isHurt()" aria-hidden="true"></span>
+
+    <div
+      class="view"
+      [class.view--left]="isSplit()"
+      [class.view--top]="isTrio()"
+      [attr.aria-label]="isSplit() ? 'Jogador 1' : null"
+      [attr.role]="isSplit() ? 'group' : null"
+    >
+      <span class="crosshair" aria-hidden="true"></span>
+      @if (isSplit()) {
+        <span class="view__tag" aria-hidden="true">Jogador 1</span>
+      }
+
+      <app-craft-hud
+        [hud]="hud()"
+        [icons]="icons()"
+        [pickups]="pickups()"
+        [isTouch]="showsTouchControls()"
+        (slotSelected)="selectSlot($event)"
+        (goalPressed)="readGoal()"
+        (firstStepsSkipped)="skipFirstSteps()"
+      />
+    </div>
+
+    @if (isSplit()) {
+      <div class="view view--right" [class.view--top]="isTrio()" role="group" aria-label="Jogador 2">
+        <span class="crosshair" aria-hidden="true"></span>
+        <span class="view__tag" aria-hidden="true">Jogador 2</span>
+        <app-craft-hud [hud]="partnerHud()" [icons]="icons()" [showsGoal]="false" />
+      </div>
+    }
+
+    @if (isTrio()) {
+      <div class="view view--left view--bottom" role="group" aria-label="Jogador 3">
+        <span class="crosshair" aria-hidden="true"></span>
+        <span class="view__tag" aria-hidden="true">Jogador 3</span>
+        <app-craft-hud [hud]="thirdHud()" [icons]="icons()" [showsGoal]="false" />
+      </div>
+
+      <!-- O quarto que sobra na tela em quatro: o nome do mundo e como cada um joga, sempre à vista. -->
+      <div class="view view--right view--bottom">
+        <app-craft-trio-panel [worldName]="world().name" />
+      </div>
+    }
+
+    <div class="bar">
+      <p class="bar__title">{{ world().name }}</p>
+      <span class="bar__saved" [class.bar__saved--visible]="isSaved()" role="status">
+        @if (isSaved()) {
+          <span aria-hidden="true">💾</span> Salvo ✓
+        }
+      </span>
+      <button type="button" class="bar__button" aria-label="Abrir a mochila" (click)="openInventory()">
+        <span aria-hidden="true">🎒</span>
+      </button>
+      <button type="button" class="bar__button" aria-label="Ajuda: como jogar" (click)="openHelp()">
+        <span aria-hidden="true">❓</span>
+      </button>
+      @if (canFullscreen) {
+        <button type="button" class="bar__button" [attr.aria-label]="isFullscreen() ? 'Sair da tela cheia' : 'Tela cheia'" (click)="toggleFullscreen()">
+          <span aria-hidden="true">{{ isFullscreen() ? '🗗' : '⛶' }}</span>
+        </button>
+      }
+      <button type="button" class="bar__button" aria-label="Pausar" (click)="pause()">
+        <span aria-hidden="true">⏸</span>
+      </button>
+    </div>
+
+    @if (showsTouchControls() && phase() === 'playing') {
+      <app-craft-touch-controls [state]="virtualInput" [size]="buttonSize()" />
+    }
+
+    <!-- Com três, as teclas de cada um já ficam sempre à vista no quarto de baixo à direita. -->
+    @if (showsMouseHint() && isSplit() && !isTrio()) {
+      <p class="hint hint--split" role="status">
+        <strong>Jogador 1:</strong> clique no mundo, <strong>WASD</strong> anda, <strong>espaço</strong> pula, mouse quebra e coloca,
+        <strong>E</strong> mochila. <strong>Jogador 2:</strong> controle, ou <strong>setas</strong> andam, <strong>I J K L</strong> olham,
+        <strong>Enter</strong> pula, <strong>U</strong> quebra, <strong>O</strong> coloca, <strong>N M</strong> trocam o item e
+        <strong>H</strong> abre a mochila.
+      </p>
+    } @else if (showsMouseHint() && !isSplit()) {
+      <p class="hint" role="status">
+        Clique no mundo para olhar com o mouse. <strong>WASD</strong> anda, <strong>espaço</strong> pula,
+        <strong>clique</strong> quebra e golpeia, <strong>botão direito</strong> coloca e usa, <strong>E</strong> abre a mochila,
+        <strong>H</strong> abre a ajuda e <strong>Esc</strong> pausa.
+      </p>
+    }
+
+    @if (toast(); as message) {
+      <p class="toast" role="status">{{ message }}</p>
+    }
+  }
+}
+
+@if (phase() === 'screen') {
+  @if (screen(); as view) {
+    <app-craft-screen-panel
+      [view]="view"
+      [icons]="icons()"
+      (slotPressed)="clickSlot($event)"
+      (resultTaken)="takeGridResult()"
+      (recipeCrafted)="craftRecipe($event)"
+      (creativeTaken)="takeCreativeItem($event)"
+      (closed)="closeScreen()"
+    />
+  }
+}
+
+@if (phase() === 'help') {
+  <app-craft-help [catalog]="catalog()" [icons]="icons()" (closed)="closeHelp()" />
+}
+
+@if (phase() === 'paused') {
+  <div class="overlay">
+    <div class="card" role="dialog" aria-modal="true" aria-labelledby="pausa-titulo">
+      <p class="card__emoji" aria-hidden="true">⏸</p>
+      <h2 id="pausa-titulo" class="card__title">Pausa</h2>
+      <button type="button" class="card__button" data-tone="green" (click)="resume()">
+        <span aria-hidden="true">▶</span> Continuar
+      </button>
+      <button type="button" class="card__button" data-tone="blue" (click)="openHelp()">
+        <span aria-hidden="true">❓</span> Como jogar
+      </button>
+      <button type="button" class="card__button" data-tone="green" [attr.aria-pressed]="isPeaceful()" (click)="togglePeaceful()">
+        <span aria-hidden="true">🕊️</span> Modo Paz: {{ isPeaceful() ? 'ligado' : 'desligado' }}
+      </button>
+      @if (canFullscreen) {
+        <button type="button" class="card__button" data-tone="blue" (click)="toggleFullscreen()">
+          <span aria-hidden="true">⛶</span> {{ isFullscreen() ? 'Sair da tela cheia' : 'Tela cheia' }}
+        </button>
+      }
+      <button type="button" class="card__button" data-tone="orange" (click)="exit()">
+        <span aria-hidden="true">🏠</span> Sair do mundo
+      </button>
+    </div>
+  </div>
+}

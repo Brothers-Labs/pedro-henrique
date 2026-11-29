@@ -19,6 +19,10 @@ export interface ThemePalette {
   /** Temas escuros ganham estrelas no céu e luz ao redor do Pedro. */
   readonly isDark: boolean;
   readonly hasClouds: boolean;
+  /** Cor do mar no fundo do cenário; `null` nos temas sem mar. */
+  readonly sea: string | null;
+  /** Morros redondos com pintinhas e moitas, como nos jogos de plataforma clássicos. */
+  readonly hasRoundHills: boolean;
 }
 
 export const THEME_PALETTES: Readonly<Record<LevelTheme, ThemePalette>> = {
@@ -39,6 +43,8 @@ export const THEME_PALETTES: Readonly<Record<LevelTheme, ThemePalette>> = {
     flower: '#ff6fae',
     isDark: false,
     hasClouds: true,
+    sea: null,
+    hasRoundHills: false,
   },
   floresta: {
     skyTop: '#86d5c6',
@@ -57,6 +63,8 @@ export const THEME_PALETTES: Readonly<Record<LevelTheme, ThemePalette>> = {
     flower: '#ffd23f',
     isDark: false,
     hasClouds: true,
+    sea: null,
+    hasRoundHills: false,
   },
   caverna: {
     skyTop: '#140f2b',
@@ -75,6 +83,8 @@ export const THEME_PALETTES: Readonly<Record<LevelTheme, ThemePalette>> = {
     flower: '#7ff3ff',
     isDark: true,
     hasClouds: false,
+    sea: null,
+    hasRoundHills: false,
   },
   deserto: {
     skyTop: '#ffc27a',
@@ -93,6 +103,8 @@ export const THEME_PALETTES: Readonly<Record<LevelTheme, ThemePalette>> = {
     flower: '#ff7a5c',
     isDark: false,
     hasClouds: true,
+    sea: null,
+    hasRoundHills: false,
   },
   gelo: {
     skyTop: '#94d3ff',
@@ -111,6 +123,8 @@ export const THEME_PALETTES: Readonly<Record<LevelTheme, ThemePalette>> = {
     flower: '#7fd4ff',
     isDark: false,
     hasClouds: true,
+    sea: null,
+    hasRoundHills: false,
   },
   vulcao: {
     skyTop: '#2e1428',
@@ -129,6 +143,8 @@ export const THEME_PALETTES: Readonly<Record<LevelTheme, ThemePalette>> = {
     flower: '#ffc23f',
     isDark: false,
     hasClouds: false,
+    sea: null,
+    hasRoundHills: false,
   },
   estrelas: {
     skyTop: '#120c33',
@@ -147,6 +163,8 @@ export const THEME_PALETTES: Readonly<Record<LevelTheme, ThemePalette>> = {
     flower: '#ffe066',
     isDark: false,
     hasClouds: false,
+    sea: null,
+    hasRoundHills: false,
   },
   castelo: {
     skyTop: '#241c46',
@@ -165,5 +183,112 @@ export const THEME_PALETTES: Readonly<Record<LevelTheme, ThemePalette>> = {
     flower: '#ff6f6f',
     isDark: false,
     hasClouds: false,
+    sea: null,
+    hasRoundHills: false,
+  },
+  // O castelo do Rei Slime: pedra esverdeada, gosma verde no chão e a coroa dourada nos enfeites.
+  'castelo-rei-slime': {
+    skyTop: '#1d2b3a',
+    skyBottom: '#4f7a5a',
+    far: '#2c4038',
+    mid: '#3b5a47',
+    near: '#4a6f55',
+    surface: '#7cbf3a',
+    surfaceLight: '#a8e063',
+    soil: '#5f6f66',
+    soilDark: '#4a5850',
+    stone: '#7d8f86',
+    foliage: '#f5c542',
+    foliageDark: '#d9a21f',
+    trunk: '#4a3a2a',
+    flower: '#7cbf3a',
+    isDark: false,
+    hasClouds: false,
+    sea: null,
+    hasRoundHills: false,
+  },
+  // O castelo do Rei Cacto: arenito no pôr do sol, chão de areia e a flor rosa do cacto nos enfeites.
+  'castelo-rei-cacto': {
+    skyTop: '#3a1f4a',
+    skyBottom: '#f08a4b',
+    far: '#8a4a3a',
+    mid: '#a65a3c',
+    near: '#c06a40',
+    surface: '#e8b56a',
+    surfaceLight: '#f7d79c',
+    soil: '#b9693a',
+    soilDark: '#8f4c2a',
+    stone: '#d08a52',
+    foliage: '#5fbf5a',
+    foliageDark: '#3f8f3a',
+    trunk: '#7a4a2a',
+    flower: '#ff7aa8',
+    isDark: false,
+    hasClouds: false,
+    sea: null,
+    hasRoundHills: false,
+  },
+  praia: {
+    skyTop: '#4fb3ff',
+    skyBottom: '#e3f6ff',
+    // Na praia, a camada de longe são as ilhas no meio do mar.
+    far: '#4f9e6a',
+    mid: '#f0d58c',
+    near: '#e6c46f',
+    surface: '#f7dc8f',
+    surfaceLight: '#fff0bf',
+    soil: '#e3bb6a',
+    soilDark: '#c99a4c',
+    stone: '#d9c4a0',
+    foliage: '#36a852',
+    foliageDark: '#24803c',
+    trunk: '#9a6b3f',
+    flower: '#ff6b6b',
+    isDark: false,
+    hasClouds: true,
+    sea: '#2b9fe0',
+    hasRoundHills: false,
+  },
+  classico: {
+    // O céu azul chapado e o chão de tijolinho dos jogos de plataforma de antigamente.
+    skyTop: '#5c94fc',
+    skyBottom: '#7fb0ff',
+    far: '#3fbf3f',
+    mid: '#00a800',
+    near: '#2fc22f',
+    surface: '#e4743a',
+    surfaceLight: '#ffb48a',
+    soil: '#c84c0c',
+    soilDark: '#8a2e00',
+    stone: '#b0b4c8',
+    foliage: '#3fd13f',
+    foliageDark: '#00862a',
+    trunk: '#9a5a2a',
+    flower: '#ff4f4f',
+    isDark: false,
+    hasClouds: true,
+    sea: null,
+    hasRoundHills: true,
+  },
+  // Noite de Dia das Bruxas: céu roxo com lua, morros escuros, árvores secas e abóboras laranja.
+  'dia-das-bruxas': {
+    skyTop: '#1e1442',
+    skyBottom: '#6a3fa0',
+    far: '#3a2a66',
+    mid: '#2e2350',
+    near: '#251c40',
+    surface: '#6b4fa8',
+    surfaceLight: '#9a7bd6',
+    soil: '#4a3a5c',
+    soilDark: '#352a44',
+    stone: '#7a7290',
+    foliage: '#ff8a1f',
+    foliageDark: '#d96a0a',
+    trunk: '#3d2a3a',
+    flower: '#ffe066',
+    isDark: true,
+    hasClouds: false,
+    sea: null,
+    hasRoundHills: false,
   },
 };

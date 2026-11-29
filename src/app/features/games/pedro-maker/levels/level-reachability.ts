@@ -1,6 +1,7 @@
-import { OBJECT_BEHAVIOR } from '../config/object-catalog';
+import { CRUSHER_WIDTH_CELLS, isCrusherType, OBJECT_BEHAVIOR } from '../config/object-catalog';
 import { GRAVITY, PLAYER_PHYSICS, TILE_SIZE, VALIDATION_PHYSICS } from '../config/physics.config';
-import type { LevelBlueprint, LevelObject } from '../models/level.model';
+import { isGiantCoinType, type LevelBlueprint, type LevelObject } from '../models/level.model';
+import { skeletonWallColumn } from './skeleton-platform';
 
 /**
  * Validador de alcance: a fase pode ser vencida?
@@ -8,7 +9,11 @@ import type { LevelBlueprint, LevelObject } from '../models/level.model';
  * Em vez de regras do tipo "buraco de no máximo quatro células", ele simula os
  * pulos de verdade — com a mesma gravidade do jogo e um impulso um pouco menor
  * que o real — a partir de cada chão alcançado. Paredes, tetos, molas,
- * plataformas de mão única e lava entram na conta como no jogo.
+ * plataformas de mão única, lava e água entram na conta como no jogo. Na água
+ * o Pedro nada para qualquer lado e salta para fora pela superfície; a
+ * Corrente de Subir conta do mesmo jeito: sobe, desce e, no alto, pula para
+ * fora. A Prensa Esmagadora parada lá em cima é um bloco firme, a não ser que
+ * a fase tenha uma alavanca, que a levanta de vez.
  *
  * É conservador de propósito: aprova só o que uma criança consegue fazer sem
  * precisar de um pulo perfeito. Inimigos e power-ups ficam fora da conta.
@@ -20,6 +25,7 @@ const Surface = {
   OneWay: 2,
   Hazard: 3,
   Spring: 4,
+  Water: 5,
 } as const;
 
 type Surface = (typeof Surface)[keyof typeof Surface];
@@ -70,6 +76,11 @@ export function analyzeReachability(blueprint: LevelBlueprint): ReachabilityRepo
 function isCollectible(object: LevelObject): boolean {
   return (
     object.type === 'coin' ||
+    object.type === 'big-coin' ||
+    object.type === 'huge-coin' ||
+    object.type === 'mega-coin' ||
+    isGiantCoinType(object.type) ||
+    object.type === 'key' ||
     object.type === 'crystal' ||
     object.type === 'heart' ||
     object.type === 'power-up'
@@ -86,7 +97,20 @@ function buildGrid(blueprint: LevelBlueprint): Grid {
     }
   };
 
+  const hasLever = blueprint.objects.some((object) => object.type === 'lever');
+
   for (const object of blueprint.objects) {
+    // A prensa parada lá em cima é parede, a não ser que uma alavanca a levante; a larga ocupa três blocos.
+    if (isCrusherType(object.type)) {
+      const halfWidth = Math.floor(CRUSHER_WIDTH_CELLS[object.type] / 2);
+
+      for (let column = object.x - halfWidth; column <= object.x + halfWidth && !hasLever; column += 1) {
+        mark(column, object.y, Surface.Solid);
+      }
+
+      continue;
+    }
+
     if (object.type === 'spring') {
       mark(object.x, object.y, Surface.Spring);
       continue;
@@ -94,6 +118,11 @@ function buildGrid(blueprint: LevelBlueprint): Grid {
 
     if (object.type === 'moving-platform') {
       markMovingPath(object, mark);
+      continue;
+    }
+
+    // O caminho da plataforma de esqueleto depende das paredes: só dá para marcar depois de todas elas.
+    if (object.type === 'skeleton-platform') {
       continue;
     }
 
@@ -107,12 +136,38 @@ function buildGrid(blueprint: LevelBlueprint): Grid {
       case 'hazard':
         mark(object.x, object.y, Surface.Hazard);
         break;
+      case 'water':
+        mark(object.x, object.y, Surface.Water);
+        break;
       case 'none':
         break;
     }
   }
 
+  // A corrente só vale onde nada mais ocupa a célula: dentro de um bloco, o bloco manda.
+  blueprint.objects
+    .filter((object) => object.type === 'climb-chain' && surfaces[object.y * width + object.x] === Surface.Empty)
+    .forEach((object) => mark(object.x, object.y, Surface.Water));
+
+  blueprint.objects
+    .filter((object) => object.type === 'skeleton-platform')
+    .forEach((object) => markSkeletonPath(object, width, (x, y) => surfaces[y * width + x] === Surface.Solid, mark));
+
   return { width, height, surfaces };
+}
+
+/** Da posição dela até a primeira parede sólida à direita: é tudo chão por onde a criança pode passar. */
+function markSkeletonPath(
+  object: LevelObject,
+  width: number,
+  isWall: (x: number, y: number) => boolean,
+  mark: (x: number, y: number, surface: Surface) => void,
+): void {
+  const wall = skeletonWallColumn(object, width, isWall);
+
+  for (let x = object.x; x < wall; x += 1) {
+    mark(x, object.y, Surface.OneWay);
+  }
 }
 
 /**
@@ -150,8 +205,9 @@ function surfaceAt(grid: Grid, x: number, y: number): Surface {
   return grid.surfaces[y * grid.width + x] as Surface;
 }
 
+/** A água conta como apoio: quem cai nela boia e pode nadar de volta para cima. */
 function isSupport(surface: Surface): boolean {
-  return surface === Surface.Solid || surface === Surface.OneWay || surface === Surface.Spring;
+  return surface === Surface.Solid || surface === Surface.OneWay || surface === Surface.Spring || surface === Surface.Water;
 }
 
 function isStandable(grid: Grid, x: number, y: number): boolean {
@@ -162,7 +218,7 @@ function isStandable(grid: Grid, x: number, y: number): boolean {
     body !== Surface.Solid &&
     body !== Surface.Hazard &&
     head !== Surface.Solid &&
-    isSupport(surfaceAt(grid, x, y + 1))
+    (body === Surface.Water || isSupport(surfaceAt(grid, x, y + 1)))
   );
 }
 
@@ -197,7 +253,7 @@ function explore(grid: Grid, blueprint: LevelBlueprint): Uint8Array {
     }
   }
 
-  const doors = blueprint.objects.filter((object) => object.type === 'door');
+  const doors = blueprint.objects.filter((object) => object.type === 'door' || object.type === 'golden-door' || object.type === 'warp-pipe');
 
   while (queue.length > 0) {
     const index = queue.shift() as number;
@@ -231,6 +287,18 @@ function movesFrom(grid: Grid, touched: Uint8Array, x: number, y: number): Cell[
   const speed = VALIDATION_PHYSICS.horizontalSpeed;
   const isOnSpring = surfaceAt(grid, x, y + 1) === Surface.Spring;
   const launch = isOnSpring ? VALIDATION_PHYSICS.springVelocity : VALIDATION_PHYSICS.jumpVelocity;
+  const isSwimming = surfaceAt(grid, x, y) === Surface.Water || surfaceAt(grid, x, y + 1) === Surface.Water;
+  // Com a cabeça debaixo d'água não há salto: só braçadas, uma célula por vez.
+  const isUnderwater = surfaceAt(grid, x, y - 1) === Surface.Water;
+
+  if (isSwimming) {
+    for (const row of [y - 1, y + 1]) {
+      if (isStandable(grid, x, row)) {
+        touch(grid, touched, x, row);
+        landings.push({ x, y: row });
+      }
+    }
+  }
 
   for (const direction of [-1, 1]) {
     const neighbor = x + direction;
@@ -238,7 +306,7 @@ function movesFrom(grid: Grid, touched: Uint8Array, x: number, y: number): Cell[
     if (isStandable(grid, neighbor, y)) {
       touch(grid, touched, neighbor, y);
       landings.push({ x: neighbor, y });
-    } else if (isOpen(grid, neighbor, y)) {
+    } else if (!isUnderwater && isOpen(grid, neighbor, y)) {
       // Andar para fora da borda e cair, devagar ou correndo. A queda começa
       // com o corpo inteiro já na célula vizinha, fora do chão de origem.
       const edgeX = centerX + direction * (TILE_SIZE / 2 + VALIDATION_PHYSICS.halfBodyWidth + 1);
@@ -248,12 +316,18 @@ function movesFrom(grid: Grid, touched: Uint8Array, x: number, y: number): Cell[
       }
     }
 
+    if (isUnderwater) {
+      continue;
+    }
+
     for (const fraction of [0.3, 0.6, 1]) {
       landings.push(...simulate(grid, touched, centerX, feetY, direction * speed * fraction, -launch));
     }
   }
 
-  landings.push(...simulate(grid, touched, centerX, feetY, 0, -launch));
+  if (!isUnderwater) {
+    landings.push(...simulate(grid, touched, centerX, feetY, 0, -launch));
+  }
 
   return landings;
 }
@@ -273,8 +347,11 @@ function doorDestinations(doors: readonly LevelObject[], x: number, y: number): 
     return [];
   }
 
+  // Cano leva a cano e porta leva a porta, como no jogo.
+  const isPipe = door.type === 'warp-pipe';
+
   return doors
-    .filter((candidate) => candidate !== door && candidate.properties?.pair === pair)
+    .filter((candidate) => candidate !== door && candidate.properties?.pair === pair && (candidate.type === 'warp-pipe') === isPipe)
     .map((candidate) => ({ x: candidate.x, y: candidate.y }));
 }
 

@@ -1,0 +1,186 @@
+<app-craft-page-frame backLink="/jogos" backLabel="Jogos">
+  <section class="home" aria-labelledby="pedro-craft-titulo">
+    <h1 id="pedro-craft-titulo" class="logo">
+      <span class="logo__top">PEDRO</span>
+      <span class="logo__bottom">CRAFT</span>
+    </h1>
+    <p class="home__tagline">Colha, construa e cuide da sua fazenda!</p>
+
+    @if (latest(); as world) {
+      <a class="home__play" data-tone="green" [routerLink]="['jogar', world.id]">
+        <span aria-hidden="true">▶</span> Continuar: {{ world.name }}
+      </a>
+    } @else if (status() === 'ready') {
+      <a class="home__play" data-tone="green" [routerLink]="['jogar', explorationWorld.id]">
+        <span aria-hidden="true">▶</span> Começar na {{ explorationWorld.name }}
+      </a>
+    }
+
+    <a class="home__settings" data-tone="blue" routerLink="configuracoes">
+      <span aria-hidden="true">⚙️</span> Configurações
+    </a>
+  </section>
+
+  <section class="group" aria-labelledby="quem-joga">
+    <h2 id="quem-joga" class="group__title">Quem vai jogar?</h2>
+
+    <div class="modes modes--players" role="radiogroup" aria-label="Quantos jogadores">
+      <button type="button" class="mode" role="radio" [attr.aria-checked]="players() === 1" [class.mode--active]="players() === 1" (click)="setPlayers(1)">
+        <span class="mode__emoji" aria-hidden="true">🧒</span>
+        <span class="mode__name">1 jogador</span>
+        <span class="mode__summary">A tela inteira para uma criança.</span>
+      </button>
+      <button type="button" class="mode" role="radio" [attr.aria-checked]="players() === 2" [class.mode--active]="players() === 2" (click)="setPlayers(2)">
+        <span class="mode__emoji" aria-hidden="true">🧒🧒</span>
+        <span class="mode__name">2 jogadores</span>
+        <span class="mode__summary">A tela divide ao meio. O Jogador 2 usa o controle ou as setas do teclado.</span>
+      </button>
+      <button type="button" class="mode" role="radio" [attr.aria-checked]="players() === 3" [class.mode--active]="players() === 3" (click)="setPlayers(3)">
+        <span class="mode__emoji" aria-hidden="true">🧒🧒🧒</span>
+        <span class="mode__name">3 jogadores</span>
+        <span class="mode__summary">A tela divide em quatro. O Jogador 3 usa um segundo controle de videogame.</span>
+      </button>
+    </div>
+
+    <div class="heroes">
+      <label class="hero-pick">
+        <app-pedro-figure class="hero-pick__figure" [character]="heroLook()" label="" />
+        <span class="hero-pick__label">Personagem do Jogador 1</span>
+        <select class="hero-pick__select" [value]="hero()" (change)="chooseHero('hero', $event)">
+          @for (option of heroes; track option.id) {
+            <option [value]="option.id" [selected]="option.id === hero()">{{ option.name }}</option>
+          }
+        </select>
+      </label>
+
+      @if (players() >= 2) {
+        <label class="hero-pick">
+          <app-pedro-figure class="hero-pick__figure" [character]="partnerLook()" label="" />
+          <span class="hero-pick__label">Personagem do Jogador 2</span>
+          <select class="hero-pick__select" [value]="partnerHero()" (change)="chooseHero('partnerHero', $event)">
+            @for (option of heroes; track option.id) {
+              <option [value]="option.id" [selected]="option.id === partnerHero()">{{ option.name }}</option>
+            }
+          </select>
+        </label>
+      }
+
+      @if (players() === 3) {
+        <label class="hero-pick">
+          <app-pedro-figure class="hero-pick__figure" [character]="thirdLook()" label="" />
+          <span class="hero-pick__label">Personagem do Jogador 3</span>
+          <select class="hero-pick__select" [value]="thirdHero()" (change)="chooseHero('thirdHero', $event)">
+            @for (option of heroes; track option.id) {
+              <option [value]="option.id" [selected]="option.id === thirdHero()">{{ option.name }}</option>
+            }
+          </select>
+        </label>
+      }
+    </div>
+  </section>
+
+  <section class="group" aria-labelledby="novo-mundo">
+    <h2 id="novo-mundo" class="group__title">Novo mundo</h2>
+
+    @if (canCreate()) {
+      <form class="create" (submit)="createWorld($event)">
+        <label class="create__label" for="nome-do-mundo">Nome do mundo</label>
+        <input
+          id="nome-do-mundo"
+          class="create__input"
+          type="text"
+          autocomplete="off"
+          [maxLength]="nameMaxLength"
+          [placeholder]="suggestedName()"
+          [value]="newName()"
+          (input)="updateName($event)"
+        />
+        <div class="modes" role="radiogroup" aria-label="Modo de jogo">
+          @for (mode of modes; track mode.id) {
+            <button
+              type="button"
+              class="mode"
+              role="radio"
+              [attr.aria-checked]="newMode() === mode.id"
+              [class.mode--active]="newMode() === mode.id"
+              (click)="newMode.set(mode.id)"
+            >
+              <span class="mode__emoji" aria-hidden="true">{{ mode.emoji }}</span>
+              <span class="mode__name">{{ mode.name }}</span>
+              <span class="mode__summary">{{ mode.summary }}</span>
+            </button>
+          }
+        </div>
+        <button type="submit" class="create__button" data-tone="orange" [disabled]="isCreating()">
+          <span aria-hidden="true">🌱</span> Criar mundo
+        </button>
+      </form>
+    } @else {
+      <p class="group__message">Já tem {{ maxWorlds }} mundos guardados. Apague um para criar outro.</p>
+    }
+  </section>
+
+  <section class="group" aria-labelledby="meus-mundos">
+    <h2 id="meus-mundos" class="group__title">Meus mundos</h2>
+
+    @if (problem(); as message) {
+      <p class="group__message" role="alert">{{ message }}</p>
+    }
+
+    @switch (status()) {
+      @case ('error') {
+        <p class="group__message">
+          Não deu para abrir os seus mundos agora.
+          <button type="button" class="group__retry" data-tone="blue" (click)="retryLoading()">Tentar de novo</button>
+        </p>
+      }
+      @case ('ready') {
+        @if (worlds().length === 0 && broken().length === 0) {
+          <p class="group__message">Ainda não há mundos guardados. Comece na fazenda ou crie um mundo novo!</p>
+        } @else {
+          <ul class="worlds">
+            @for (world of worlds(); track world.id) {
+              <li class="world">
+                <div class="world__body">
+                  <h3 class="world__name">{{ world.name }}</h3>
+                  <p class="world__meta">{{ modeNames[world.mode] }} · {{ savedAt(world) }}</p>
+                </div>
+
+                @if (pendingDeletion() === world.id) {
+                  <div class="world__actions" role="group" [attr.aria-label]="'Apagar o mundo ' + world.name + '?'">
+                    <span class="world__question">Apagar mesmo?</span>
+                    <button type="button" class="world__small" data-tone="red" (click)="confirmDeletion(world.id)">Sim, apagar</button>
+                    <button type="button" class="world__small" data-tone="gray" (click)="cancelDeletion()">Não</button>
+                  </div>
+                } @else {
+                  <div class="world__actions">
+                    <a class="world__play" data-tone="green" [routerLink]="['jogar', world.id]">
+                      <span aria-hidden="true">▶</span> Jogar
+                    </a>
+                    <button type="button" class="world__small" data-tone="gray" [attr.aria-label]="'Apagar o mundo ' + world.name" (click)="askDeletion(world.id)">
+                      <span aria-hidden="true">🗑️</span> Apagar
+                    </button>
+                  </div>
+                }
+              </li>
+            }
+
+            @for (world of broken(); track world.id) {
+              <li class="world world--broken">
+                <div class="world__body">
+                  <h3 class="world__name"><span aria-hidden="true">🧩</span> {{ world.name }}</h3>
+                  <p class="world__meta">Este mundo se quebrou e não dá para abrir.</p>
+                </div>
+                <div class="world__actions">
+                  <button type="button" class="world__small" data-tone="red" (click)="confirmDeletion(world.id)">
+                    <span aria-hidden="true">🗑️</span> Apagar
+                  </button>
+                </div>
+              </li>
+            }
+          </ul>
+        }
+      }
+    }
+  </section>
+</app-craft-page-frame>
