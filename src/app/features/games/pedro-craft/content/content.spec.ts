@@ -2,7 +2,7 @@ import { HEROES } from '../../pedro-maker/config/hero.config';
 import { TestBed } from '@angular/core/testing';
 
 import { recipeRequirements } from '../engine/simulation/crafting';
-import { CHAIR_SEAT_HEIGHT, type ContentFile, type CraftContent, type CraftingRecipe } from '../models/content.model';
+import { CHAIR_SEAT_HEIGHT, type ContentFile, MAZE_FIGURES, type CraftContent, type CraftingRecipe } from '../models/content.model';
 import { CraftContentService } from '../services/craft-content.service';
 import {
   type ContentFiles as MutableFiles,
@@ -248,6 +248,31 @@ describe('Conteúdo do PedroCraft', () => {
         const recipe = content.recipes.crafting.find((candidate) => candidate.output.item === target && candidate.type === 'shapeless' && candidate.ingredients[0].item === chain[index]);
 
         expect(recipe ? recipeRequirements(recipe) : []).withContext(target).toEqual([{ item: chain[index], count: 1 }]);
+      });
+    });
+
+    it('os personagens da Maze Maker saem de 1 bloco branco e 1 flor vermelha, e cada um vira o seguinte, em roda', () => {
+      const chain = MAZE_FIGURES.map((figure) => `maze-${figure}`);
+      const first = content.recipes.crafting.find((recipe) => recipe.id === chain[0]);
+
+      expect(first ? recipeRequirements(first) : []).toEqual(
+        jasmine.arrayWithExactContents([
+          { item: 'white-block', count: 1 },
+          { item: 'flower-red', count: 1 },
+        ]),
+      );
+
+      MAZE_FIGURES.forEach((figure, index) => {
+        const id = chain[index];
+        const block = content.blocks.find((candidate) => candidate.id === id);
+        const next = chain[(index + 1) % chain.length];
+        const recipe = content.recipes.crafting.find((candidate) => candidate.output.item === next && candidate.type === 'shapeless' && candidate.ingredients[0].item === id);
+
+        expect([block?.textures.top.label, block?.textures.side.label]).withContext(id).toEqual([figure, figure]);
+        expect(block?.textures.side.detail).withContext(id).toBe('figure');
+        expect(block?.drops).withContext(id).toBe(id);
+        expect(content.items.find((item) => item.id === id)?.places).withContext(id).toBe(id);
+        expect(recipe ? recipeRequirements(recipe) : []).withContext(`${id} → ${next}`).toEqual([{ item: id, count: 1 }]);
       });
     });
 
@@ -589,6 +614,16 @@ describe('Conteúdo do PedroCraft', () => {
       record(record(entry(files, 'blocks', 'blocks', 'letter-a')['textures'])['all'])['label'] = 'A';
 
       expect(errorOf(() => parseCraftContent(files)).message).toContain('use uma letra maiúscula, de "A" a "Z"');
+    });
+
+    it('recusa personagem da Maze Maker sem o personagem ou com um que o jogo não sabe desenhar', () => {
+      delete record(record(entry(files, 'blocks', 'blocks', 'maze-heart')['textures'])['all'])['label'];
+
+      expect(errorOf(() => parseCraftContent(files)).message).toContain('o "detail" "figure" precisa do "label" com o personagem');
+
+      record(record(entry(files, 'blocks', 'blocks', 'maze-heart')['textures'])['all'])['label'] = 'dragon';
+
+      expect(errorOf(() => parseCraftContent(files)).message).toContain('use um destes personagens: half-heart,');
     });
 
     it('recusa explosão maior que a da bomba nuclear', () => {

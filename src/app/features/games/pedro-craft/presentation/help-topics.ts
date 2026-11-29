@@ -218,6 +218,22 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     tip: 'A cadeira de redstone também fica sempre ligada: encostada numa lâmpada, acende a luz.',
   },
   {
+    id: 'maze-maker',
+    emoji: '🔺',
+    title: 'Maze Maker',
+    summary: 'A turma da Maze Maker, do Meio Coração ao T-Maze, vira bloco.',
+    steps: [
+      { text: 'Na mochila, 1 bloco branco e 1 flor vermelha viram o primeiro personagem da Maze Maker.', items: ['white-block', 'flower-red', 'maze-half-heart'], control: 'backpack' },
+      {
+        text: 'Na mochila, cada personagem vira o próximo; o último volta a ser o primeiro.',
+        items: ['maze-half-heart', 'maze-blue-triangle', 'maze-sky-triangle', 'maze-yellow-nose-square', 'maze-green-nose-square', 'maze-yellow-triangle', 'maze-heart', 'maze-pink-triangle'],
+        control: 'backpack',
+      },
+      { text: 'Coloque os personagens no mundo, um do lado do outro, para montar a turma toda.', items: ['maze-heart', 'maze-pink-triangle'], control: 'use' },
+    ],
+    tip: 'No modo Criativo, todos os personagens já estão na mochila.',
+  },
+  {
     id: 'alavanca',
     emoji: '🕹️',
     title: 'Alavanca e linha',

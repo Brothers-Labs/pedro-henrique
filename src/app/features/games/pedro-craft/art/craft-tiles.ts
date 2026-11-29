@@ -1,6 +1,6 @@
 import { darken, lighten, mix, textureNoise } from '../../pedro-maker/art/canvas';
 import { crack, fill, frame, planks, type SetPixel, speckle, VOXEL_TILE_SIZE } from '../../pedro-maker/art/voxel-tiles';
-import type { TextureDetail, TextureSpec } from '../models/content.model';
+import { isMazeFigure, type MazeFigure, type TextureDetail, type TextureSpec } from '../models/content.model';
 
 /**
  * Faces dos blocos do PedroCraft, pintadas a partir do JSON.
@@ -355,7 +355,7 @@ const PAINTERS: Readonly<Record<TextureSpec['pattern'], (context: PainterContext
     verticalLine(set, 9, 0, LAST, shadow);
   },
 
-  /** [fundo, moldura, detalhe] — mesa, fornalha, baú, cama e porta. */
+  /** [fundo, moldura, detalhe, marca] — mesa, fornalha, baú, cama, porta e os personagens da Maze Maker. */
   panel: ({ set, solid, random, colors, detail, label }) => {
     const [base, border] = [colors[0], at(colors, 1, darken(colors[0], 0.35))];
     const accent = at(colors, 2, border);
@@ -369,7 +369,7 @@ const PAINTERS: Readonly<Record<TextureSpec['pattern'], (context: PainterContext
 
     speckle(solid, random, base, [darken(base, 0.06), lighten(base, 0.05)], 0.25);
     frame(solid, border, 0);
-    paintPanelDetail(solid, random, detail, label, base, border, accent);
+    paintPanelDetail(solid, random, detail, label, base, border, accent, at(colors, 3, border));
   },
 };
 
@@ -381,6 +381,7 @@ function paintPanelDetail(
   base: string,
   border: string,
   accent: string,
+  mark: string,
 ): void {
   switch (detail) {
     case 'grid':
@@ -448,6 +449,11 @@ function paintPanelDetail(
     case 'letter':
       if (label) {
         paintLetter(solid, label, accent);
+      }
+      return;
+    case 'figure':
+      if (label && isMazeFigure(label)) {
+        paintFigure(solid, label, accent, mark);
       }
       return;
     case 'plain':
@@ -552,6 +558,153 @@ function paintLetter(solid: SetPixel, letter: string, ink: string): void {
         for (let dx = 0; dx < LETTER_SCALE; dx += 1) {
           solid(left + column * LETTER_SCALE + dx, top + rowIndex * LETTER_SCALE + dy, ink);
         }
+      }
+    });
+  });
+}
+
+/**
+ * Os personagens da Maze Maker em 14 × 14 pixels, dentro da moldura, copiados
+ * dos desenhos do Pedro: `o` é o corpo (a cor do detalhe), `#` é o número, as
+ * letras e a carinha (a cor da marca) e `.` deixa o fundo escuro aparecer.
+ */
+const FIGURES: Readonly<Record<MazeFigure, readonly string[]>> = {
+  'half-heart': [
+    '..............',
+    '.....ooo......',
+    '...oooooo.....',
+    '..ooooooooo...',
+    '..ooooo#ooo...',
+    '..oooo##ooo...',
+    '...oooo#ooo...',
+    '...oooo#ooo...',
+    '....ooo#ooo...',
+    '....oo###oo...',
+    '.....oooooo...',
+    '......ooooo...',
+    '........ooo...',
+    '..........o...',
+  ],
+  'blue-triangle': [
+    'oooooooooooooo',
+    '.oooooooo#oooo',
+    '..oooooo##oooo',
+    '...oooooo#oooo',
+    '....ooooo#oooo',
+    '.....oooo#oooo',
+    '......oo###ooo',
+    '.......ooooooo',
+    '........o#oo#o',
+    '.........o##oo',
+    '..........oooo',
+    '...........ooo',
+    '............oo',
+    '.............o',
+  ],
+  'sky-triangle': [
+    'oooooooooooooo',
+    '.oooo#ooo#oooo',
+    '..ooo#ooo#oooo',
+    '...ooo#o#ooooo',
+    '....ooo#oooooo',
+    '.....ooooooooo',
+    '......oooooooo',
+    '.......o#o#o#o',
+    '........o#o#oo',
+    '.........ooooo',
+    '..........oooo',
+    '...........ooo',
+    '............oo',
+    '.............o',
+  ],
+  'yellow-nose-square': [
+    '..............',
+    'oooooooooo....',
+    'oo####oooo....',
+    'oooooo#ooo....',
+    'oooooo#ooo....',
+    'ooo###oooooooo',
+    'oooooo#ooooooo',
+    'oooooo#ooooooo',
+    'oo####oooo....',
+    'oooooooooo....',
+    'oo#oooo#oo....',
+    'ooo####ooo....',
+    'oooooooooo....',
+    '..............',
+  ],
+  'green-nose-square': [
+    '..............',
+    '..............',
+    '....oooooooooo',
+    '....oooo###ooo',
+    '....ooo#ooo#oo',
+    'ooooooooooo#oo',
+    'oooooooooo#ooo',
+    'ooooooooo#oooo',
+    '....oooo#ooooo',
+    '....ooo#####oo',
+    '....oooooooooo',
+    '....oooooooooo',
+    '..............',
+    '..............',
+  ],
+  'yellow-triangle': [
+    '..............',
+    'ooooooooooooo.',
+    '.oooooo#ooooo.',
+    '..oooo##ooooo.',
+    '...oooo#ooooo.',
+    '....ooo#ooooo.',
+    '.....o###oooo.',
+    '......ooooooo.',
+    '.......o#oo#o.',
+    '........o##oo.',
+    '.........oooo.',
+    '..........ooo.',
+    '...........oo.',
+    '............o.',
+  ],
+  heart: [
+    '..............',
+    '..............',
+    '..oooo..oooo..',
+    '.oooooooooooo.',
+    'ooooooo#oooooo',
+    'oooooo##oooooo',
+    'ooooooo#oooooo',
+    '.oooooo#ooooo.',
+    '..ooooo#oooo..',
+    '...ooo###ooo..',
+    '....oooooo....',
+    '.....oooo.....',
+    '......oo......',
+    '..............',
+  ],
+  'pink-triangle': [
+    '..............',
+    '##############',
+    '.#ooo#####ooo#',
+    '..#oooo#ooooo#',
+    '...#ooo#ooooo#',
+    '....#oo#ooooo#',
+    '.....#ooooooo#',
+    '......#o#oo#o#',
+    '.......#o##oo#',
+    '........#oooo#',
+    '.........#ooo#',
+    '..........#oo#',
+    '...........#o#',
+    '............##',
+  ],
+};
+
+/** O personagem ocupa o miolo do bloco, logo dentro da moldura de 1 pixel. */
+function paintFigure(solid: SetPixel, figure: MazeFigure, body: string, mark: string): void {
+  FIGURES[figure].forEach((row, rowIndex) => {
+    [...row].forEach((pixel, column) => {
+      if (pixel === 'o' || pixel === '#') {
+        solid(column + 1, rowIndex + 1, pixel === 'o' ? body : mark);
       }
     });
   });

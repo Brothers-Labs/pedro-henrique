@@ -8,6 +8,8 @@ import {
   CONTENT_SCHEMA_VERSION,
   type ExplosionSpec,
   type ExplosiveBlock,
+  isMazeFigure,
+  MAZE_FIGURES,
   type PortalBlock,
   TEXTURE_DETAILS,
   TEXTURE_PATTERNS,
@@ -163,14 +165,19 @@ export function parseTexture(texture: JsonObjectReader): TextureSpec {
 }
 
 /**
- * O texto só tem onde ser pintado em dois detalhes: o número na faixa da TNT
- * e a letra do bloco do alfabeto, que sem a letra não teria o que mostrar.
+ * O texto só tem onde ser pintado em três detalhes: o número na faixa da TNT,
+ * a letra do bloco do alfabeto e o personagem da Maze Maker. Sem a letra ou
+ * sem o personagem, o bloco não teria o que mostrar.
  */
 function parseLabel(texture: JsonObjectReader, detail: TextureDetail | null): string | null {
   const label = texture.optionalField('label');
 
   if (detail === 'letter' && !label) {
     return texture.fail('o "detail" "letter" precisa do "label" com a letra');
+  }
+
+  if (detail === 'figure' && !label) {
+    return texture.fail('o "detail" "figure" precisa do "label" com o personagem');
   }
 
   if (!label) {
@@ -187,5 +194,9 @@ function parseLabel(texture: JsonObjectReader, detail: TextureDetail | null): st
     return LETTER_LABEL.test(text) ? text : label.fail('use uma letra maiúscula, de "A" a "Z"');
   }
 
-  return texture.fail('"label" só vale com o "detail" "band" ou "letter"');
+  if (detail === 'figure') {
+    return isMazeFigure(text) ? text : label.fail(`use um destes personagens: ${MAZE_FIGURES.join(', ')}`);
+  }
+
+  return texture.fail('"label" só vale com o "detail" "band", "letter" ou "figure"');
 }

@@ -62,6 +62,14 @@ test('Craft splits the screen for two players with Maker heroes and saves player
     'Bloco de redstone',
     'Meio bloco de redstone',
     'Cadeira de redstone',
+    'Meio Coração Maze Maker',
+    'Maze Maker',
+    'Volk-Maker',
+    'Maze Maker 3',
+    'Maze Maker 2',
+    'Caveira Maze Maker',
+    'Coração Maze Maker',
+    'T-Maze',
   ]) {
     await expect(page.getByRole('button', { name: `Pegar ${item}`, exact: true })).toBeVisible();
   }

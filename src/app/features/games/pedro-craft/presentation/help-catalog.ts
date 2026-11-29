@@ -240,6 +240,10 @@ function blockSentence(blockId: string, catalog: CraftCatalog): string {
     return 'Bloco com letra: coloque um do lado do outro para escrever palavras, como o seu nome.';
   }
 
+  if (block.textures.side.detail === 'figure') {
+    return 'Personagem da Maze Maker: coloque no mundo para enfeitar e montar a turma toda.';
+  }
+
   if (block.shape === 'carpet') {
     return 'Enfeita o chão: coloque em cima de um bloco firme e ande por cima.';
   }

@@ -45,6 +45,8 @@ describe('Ajuda do PedroCraft', () => {
     expect(byId.get('redstone-chair')?.use).withContext('a cadeira de redstone também dá o comando').toContain('sempre ligado');
     expect(byId.get('gold-chair')?.use).toContain('Cadeira para enfeitar a casa');
     expect(byId.get('letter-p')?.use).toContain('escrever palavras');
+    expect(byId.get('maze-heart')?.use).toContain('Personagem da Maze Maker');
+    expect(byId.get('maze-half-heart')?.obtain).toContain('fabricando');
   });
 
   it('lista todas as receitas e tudo o que a fornalha faz', () => {
