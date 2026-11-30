@@ -405,12 +405,29 @@ export class BlockSystem {
 
       if (block?.kind === 'note') {
         body.vy = -ENEMY_NOTE_BOUNCE_VELOCITY;
-        block.bumpedAt = now;
-        this.playNoteOf(block);
-        this.host.effects.burst('sparkle', (block.cellX + 0.5) * TILE_SIZE, block.cellY * TILE_SIZE, 4);
+        this.ringNote(block, now);
         return;
       }
     }
+  }
+
+  /** O cogumelo parado em cima da célula (`cellX`, `cellY`) quica se ali há um bloco musical. */
+  bounceItemOnNote(cellX: number, cellY: number, now: number): boolean {
+    const block = this.grid.contains(cellX, cellY) ? this.blockAt(cellX, cellY) : undefined;
+
+    if (block?.kind !== 'note' || block.isHidden) {
+      return false;
+    }
+
+    this.ringNote(block, now);
+    return true;
+  }
+
+  /** O bloco musical afunda, toca a nota e solta brilhinhos: igual para inimigo e cogumelo. */
+  private ringNote(block: InteractiveBlock, now: number): void {
+    block.bumpedAt = now;
+    this.playNoteOf(block);
+    this.host.effects.burst('sparkle', (block.cellX + 0.5) * TILE_SIZE, block.cellY * TILE_SIZE, 4);
   }
 
   /** A de vai e volta inverte no fim do caminho; a de esqueleto para na parede e começa a tremer. */

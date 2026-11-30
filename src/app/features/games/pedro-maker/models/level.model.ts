@@ -177,6 +177,28 @@ export function coinMultiplierLabel(kind: CoinMultiplierKind): string {
  * Cogumelo Vida saíram do jogo novo: continuam só nas fases antigas que já os
  * tinham. No lugar do Cogumelo Vida, o Lucky Block sorteia o Cogumelo 1UP.
  */
+/**
+ * Os poderes que são cogumelos: parados em cima de um bloco musical, eles
+ * quicam nele sem parar, tocando a nota, como o goomba.
+ */
+export const MUSHROOM_POWER_UPS: ReadonlySet<PowerUpKind> = new Set<PowerUpKind>([
+  'mushroom',
+  'one-up',
+  'cat-mushroom',
+  'leaf-mushroom',
+  'giga-mushroom',
+  'turbo-mushroom',
+  'swap-mushroom',
+  'magnet-mushroom',
+  'tall-mushroom',
+  'reverse-mushroom',
+  'mini-mushroom',
+  'pedrere-mushroom',
+  'extra-life-mushroom',
+  'propeller-mushroom',
+  'double-cherry',
+]);
+
 export const CLASSIC_POWER_UPS = [
   'mushroom',
   'fire-flower',

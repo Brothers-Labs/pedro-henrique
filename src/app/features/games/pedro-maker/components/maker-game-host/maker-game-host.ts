@@ -20,6 +20,7 @@ import { MotionPreferenceService } from '../../../../../core/services/motion-pre
 import { CalmModeService } from '../../../../../core/services/calm-mode.service';
 import { PetService } from '../../../../../core/services/pet.service';
 import { CALM_SPEECH_RATE, DEFAULT_SPEECH_RATE, SpeechService } from '../../../../../core/services/speech.service';
+import { LIVES } from '../../config/physics.config';
 import { partnerPalettes } from '../../config/players.config';
 import { LOADING_TIPS } from '../../config/rules.config';
 import type { ScreenMode } from '../../config/screen.config';
@@ -110,7 +111,16 @@ export class MakerGameHost {
   protected readonly phase = signal<HostPhase>('loading');
   protected readonly loadingProgress = signal(0);
   protected readonly errorMessage = signal('');
-  protected readonly hud = signal<HudState>({ hearts: 3, maxHearts: 3, coins: 0, crystalsFound: 0, crystalsTotal: 0, hasShield: false, keys: 0 });
+  protected readonly hud = signal<HudState>({
+    hearts: 3,
+    maxHearts: 3,
+    lives: LIVES.starting,
+    coins: 0,
+    crystalsFound: 0,
+    crystalsTotal: 0,
+    hasShield: false,
+    keys: 0,
+  });
   protected readonly boss = signal<BossHudState | null>(null);
   protected readonly powerUps = signal<readonly ActivePowerUp[]>([]);
   /** Tela da partida: a da aba Telas da fase, ou a dos ajustes; a pausa troca. */
@@ -122,6 +132,16 @@ export class MakerGameHost {
   protected readonly canFullscreen = typeof document !== 'undefined' && document.fullscreenEnabled;
   protected readonly isPortraitDismissed = signal(false);
   protected readonly isSaved = this.progress.isSavedNoticeVisible;
+
+  /** A turma que joga, como entra na fase: aparece no placar ao lado das vidas. */
+  protected readonly heroes = computed(() => {
+    const character = this.progress.character();
+
+    return [character, ...partnerPalettes(character, this.settingsService.settings())];
+  });
+  /** Acabaram as vidas: a fase recomeça do zero, e as vidas voltam. */
+  protected readonly isGameOver = computed(() => this.hud().lives === 0);
+  protected readonly startingLives = LIVES.starting;
 
   protected readonly showsTouchControls = computed(() => {
     const mode = this.settingsService.settings().touchControls;
@@ -202,9 +222,7 @@ export class MakerGameHost {
         this.phase.set('playing');
         return;
       case 'recomecar':
-        this.clearRunState();
-        this.session?.restart();
-        this.phase.set('playing');
+        this.restartLevel();
         return;
       case 'sair':
         this.exited.emit();
@@ -217,6 +235,12 @@ export class MakerGameHost {
     this.powerUps.set([]);
     this.session?.retryFromCheckpoint();
     this.phase.set('playing');
+  }
+
+  /** Sem vidas, a fase começa de novo do zero, com as vidas do começo. */
+  protected startOver(): void {
+    this.audio.play('button');
+    this.restartLevel();
   }
 
   protected exit(): void {
@@ -452,6 +476,12 @@ export class MakerGameHost {
     if (this.settingsService.settings().vibration && typeof navigator.vibrate === 'function') {
       navigator.vibrate(DAMAGE_VIBRATION_MS);
     }
+  }
+
+  private restartLevel(): void {
+    this.clearRunState();
+    this.session?.restart();
+    this.phase.set('playing');
   }
 
   private clearRunState(): void {

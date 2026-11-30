@@ -20,6 +20,37 @@
     calc(0.8rem + var(--safe-left));
 }
 
+.hud__left {
+  display: grid;
+  justify-items: start;
+  gap: 0.3rem;
+}
+
+/* As vidas como nos jogos clássicos: o herói, o × e o número. */
+.hud__lives {
+  @include maker.pill;
+
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding-block: 0.1rem;
+  font-size: var(--text-md);
+}
+
+.hud__hero {
+  width: clamp(1.6rem, 1.2rem + 1.2vw, 2.2rem);
+}
+
+.hud__times {
+  margin-inline: 0.1rem;
+  font-size: var(--text-sm);
+}
+
+.hud__lives-count {
+  min-width: 1.5ch;
+  font-variant-numeric: tabular-nums;
+}
+
 .hud__hearts {
   display: flex;
   align-items: center;

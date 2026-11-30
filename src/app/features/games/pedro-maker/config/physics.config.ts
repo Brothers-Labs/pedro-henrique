@@ -313,6 +313,19 @@ export const EXTRA_LIFE = {
   maxExtraHearts: 5,
 } as const;
 
+/**
+ * Vidas da partida, mostradas ao lado do herói no placar.
+ *
+ * Cair com os corações vazios gasta uma vida; cada 100 moedas e cada
+ * Cogumelo 1UP dão uma. Sem vidas, a fase recomeça do zero, com as vidas
+ * do começo. O teto mantém o número cabendo no placar.
+ */
+export const LIVES = {
+  starting: 3,
+  coinsPerLife: 100,
+  max: 99,
+} as const;
+
 /** Quanto tempo um inimigo atingido pelo gelo fica congelado antes de derreter. */
 export const FROZEN_ENEMY_MS = 5000;
 
