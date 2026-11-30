@@ -113,6 +113,15 @@ export const routes: Routes = [
       import('./features/games/pedro-pedrere/pedro-pedrere.routes').then((m) => m.PEDRO_PEDRERE_ROUTES),
   },
   {
+    path: 'jogos/pedro-harbor',
+    data: {
+      description:
+        'Pedro Harbor: junte itens iguais no porto, cozinhe os pedidos dos clientes, reforme o cais e participe dos eventos da semana.',
+    },
+    loadChildren: () =>
+      import('./features/games/pedro-harbor/pedro-harbor.routes').then((m) => m.PEDRO_HARBOR_ROUTES),
+  },
+  {
     path: 'jogos',
     title: 'Jogos',
     data: {

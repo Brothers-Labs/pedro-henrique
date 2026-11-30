@@ -78,6 +78,24 @@ describe('PixPaymentService', () => {
     expect(form.get('amountInCents')).toBe('199');
   });
 
+  it('envia o pacote de joias do Pedro Harbor só com produto e valor, sem plano nem temporada', async () => {
+    spyOn(TestBed.inject(AuthService), 'session').and.returnValue(SIGNED_IN);
+
+    await TestBed.inject(PixPaymentService).submitReceipt({
+      order: { ...seasonPassOrder, product: { type: 'gem-pack', id: 'harbor-gems-100' }, amountInCents: 499 },
+      email: 'ana@exemplo.com',
+      receipt,
+    });
+
+    const form = request.calls.mostRecent().args[0].body as FormData;
+
+    expect(form.get('productType')).toBe('gem-pack');
+    expect(form.get('productId')).toBe('harbor-gems-100');
+    expect(form.get('planId')).toBeNull();
+    expect(form.get('seasonId')).toBeNull();
+    expect(form.get('amountInCents')).toBe('499');
+  });
+
   it('recusa o passe da temporada sem conta conectada, antes de enviar qualquer coisa', async () => {
     await expectAsync(
       TestBed.inject(PixPaymentService).submitReceipt({ order: seasonPassOrder, email: 'ana@exemplo.com', receipt }),

@@ -1,0 +1,152 @@
+@use 'mixins' as *;
+@use '../../../pedro-maker/maker' as maker;
+@use '../../harbor' as harbor;
+
+:host {
+  display: block;
+  min-height: calc(100dvh - var(--header-height) - var(--bottom-nav-height));
+  background: linear-gradient(180deg, harbor.$sea-light 0%, #d9f2ff 45%, harbor.$sand 100%);
+}
+
+.harbor {
+  @include container;
+
+  display: grid;
+  gap: var(--space-3);
+  padding-block: var(--space-4) var(--space-7);
+}
+
+.harbor__header {
+  display: grid;
+  gap: var(--space-3);
+  align-items: center;
+
+  @include from($breakpoint-md) {
+    grid-template-columns: auto 1fr auto;
+  }
+}
+
+.harbor__back {
+  @include maker.game-button;
+
+  & {
+    justify-self: start;
+    font-size: var(--text-md);
+    padding-inline: 1rem;
+  }
+}
+
+.harbor__title {
+  @include maker.title-text(clamp(1.8rem, 1.2rem + 2.4vw, 3rem));
+
+  margin: 0;
+  text-align: center;
+}
+
+.harbor__player {
+  @include maker.pill;
+
+  justify-self: center;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.harbor__avatar {
+  font-size: 1.5rem;
+}
+
+.harbor__level {
+  color: harbor.$sea;
+}
+
+.harbor__xp {
+  @include harbor.progress-bar(var(--color-yellow));
+
+  inline-size: 6rem;
+}
+
+.harbor__resources {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  @include from($breakpoint-md) {
+    grid-column: 1 / -1;
+  }
+}
+
+.harbor__resource {
+  @include maker.pill;
+
+  font-size: var(--text-lg);
+}
+
+.harbor__countdown {
+  font-size: var(--text-sm);
+  color: var(--text-soft);
+}
+
+.harbor__tabs {
+  @include snap-row;
+
+  & {
+    justify-content: center;
+  }
+}
+
+.harbor__tab {
+  @include maker.game-button;
+
+  & {
+    font-size: var(--text-md);
+    padding: 0.45rem 1rem;
+    white-space: nowrap;
+  }
+
+  &.harbor__tab--active {
+    --tone: #ffcf3f;
+    --tone-dark: #e0a613;
+
+    color: maker.$ink;
+    text-shadow: none;
+  }
+}
+
+.harbor__message {
+  min-height: 2.75rem;
+}
+
+.harbor__toast {
+  @include maker.pill;
+
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: 0 auto;
+  max-inline-size: 40rem;
+  padding: 0.5rem 0.5rem 0.5rem 1rem;
+  background: #e3f9ee;
+}
+
+.harbor__toast--warning {
+  background: #fff0c9;
+}
+
+.harbor__toast-close {
+  @include touch-target(2rem);
+
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font-weight: 800;
+  cursor: pointer;
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+}

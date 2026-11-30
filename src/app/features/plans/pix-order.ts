@@ -2,12 +2,14 @@ import type { Plan } from '../../core/models/plan.model';
 import type { ThemeColor } from '../../core/models/profile.model';
 
 /**
- * O que está sendo pago por Pix: uma assinatura ou um passe da Temporada do
- * Pedro. O servidor confere o valor pelo produto, nunca pelo que veio da tela.
+ * O que está sendo pago por Pix: uma assinatura, um passe da Temporada do
+ * Pedro ou um pacote de joias do Pedro Harbor. O servidor confere o valor pelo
+ * produto, nunca pelo que veio da tela.
  */
 export type PixProduct =
   | { readonly type: 'plan'; readonly id: Plan['id'] }
-  | { readonly type: 'season-pass'; readonly id: string; readonly seasonId: string };
+  | { readonly type: 'season-pass'; readonly id: string; readonly seasonId: string }
+  | { readonly type: 'gem-pack'; readonly id: string };
 
 /** Um pedido pronto para o diálogo do Pix: produto, valor e os textos da tela. */
 export interface PixOrder {

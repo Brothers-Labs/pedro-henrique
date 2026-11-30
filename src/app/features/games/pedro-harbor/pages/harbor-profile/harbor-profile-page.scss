@@ -1,0 +1,142 @@
+@use 'mixins' as *;
+@use '../../harbor' as harbor;
+
+.profile {
+  @include harbor.panel;
+
+  display: grid;
+  gap: var(--space-4);
+  max-inline-size: 44rem;
+  margin-inline: auto;
+}
+
+.profile__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.profile__avatar {
+  display: grid;
+  place-items: center;
+  inline-size: 5rem;
+  aspect-ratio: 1;
+  border: 4px solid harbor.$ink;
+  border-radius: 50%;
+  background: harbor.$sea-light;
+  font-size: 3rem;
+}
+
+.profile__name {
+  @include harbor.section-title;
+}
+
+.profile__level {
+  margin: 0 0 var(--space-2);
+  font-weight: 700;
+}
+
+.profile__xp {
+  @include harbor.progress-bar(var(--color-yellow));
+}
+
+.profile__form {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.profile__label {
+  font-weight: 800;
+}
+
+.profile__row {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.profile__input {
+  @include touch-target;
+
+  flex: 1;
+  min-inline-size: 0;
+  padding-inline: var(--space-3);
+  border: 3px solid harbor.$ink;
+  border-radius: 0.8rem;
+  font: inherit;
+  font-size: var(--text-md);
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+}
+
+.profile__save {
+  @include harbor.button;
+}
+
+.profile__status {
+  min-block-size: 1.5em;
+  margin: 0;
+  font-weight: 700;
+}
+
+.profile__avatars {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.profile__avatar-choice {
+  @include touch-target(3.25rem);
+
+  border: 3px solid rgb(42 35 80 / 25%);
+  border-radius: 1rem;
+  background: harbor.$sand;
+  font-size: 1.8rem;
+  cursor: pointer;
+
+  &[aria-pressed='true'] {
+    border-color: harbor.$ink;
+    background: #fff0c9;
+  }
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+}
+
+.profile__stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.profile__stat {
+  display: grid;
+  justify-items: center;
+  gap: 0.1rem;
+  padding: var(--space-3);
+  border-radius: 1rem;
+  background: harbor.$sand;
+  text-align: center;
+}
+
+.profile__stat-emoji {
+  font-size: 1.8rem;
+}
+
+.profile__stat-value {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 800;
+}
+
+.profile__stat-label {
+  @include harbor.muted;
+}

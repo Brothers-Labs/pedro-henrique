@@ -1,0 +1,47 @@
+<section class="kitchen" aria-labelledby="titulo-cozinha">
+  <h2 id="titulo-cozinha" class="kitchen__title"><span aria-hidden="true">🍳</span> Cozinha</h2>
+
+  <ul class="kitchen__orders" aria-label="Pedidos">
+    @for (order of orders(); track order.id) {
+      <li class="order" [class.order--ready]="order.isReady">
+        <p class="order__customer">
+          <span class="order__face" aria-hidden="true">{{ order.customer.emoji }}</span>
+          <span>{{ order.customer.name }} quer:</span>
+        </p>
+        <p class="order__dish">
+          <span class="order__dish-emoji" aria-hidden="true">{{ order.recipe.emoji }}</span>
+          <strong>{{ order.recipe.name }}</strong>
+        </p>
+
+        <ul class="order__ingredients" aria-label="Ingredientes de {{ order.recipe.name }}">
+          @for (ingredient of order.ingredients; track ingredient.key) {
+            <li class="order__ingredient" [class.order__ingredient--ok]="ingredient.isOnBoard">
+              <span aria-hidden="true">{{ ingredient.emoji }}</span>
+              {{ ingredient.name }}
+              @if (ingredient.isOnBoard) {
+                <span aria-hidden="true">✔</span><span class="visually-hidden">(no tabuleiro)</span>
+              }
+            </li>
+          }
+        </ul>
+
+        <div class="order__footer">
+          <span class="order__reward">
+            <span aria-hidden="true">🪙</span> {{ order.reward.coins }}
+            <span class="visually-hidden">moedas</span>
+            <span aria-hidden="true">⭐</span> {{ order.reward.xp }} XP
+          </span>
+          <button
+            type="button"
+            class="order__deliver"
+            [disabled]="!order.isReady"
+            (click)="deliver(order.id)"
+            [attr.aria-label]="'Entregar ' + order.recipe.name"
+          >
+            Entregar
+          </button>
+        </div>
+      </li>
+    }
+  </ul>
+</section>

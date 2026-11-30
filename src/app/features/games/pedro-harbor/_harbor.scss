@@ -1,0 +1,68 @@
+@use 'mixins' as *;
+@use '../pedro-maker/maker' as maker;
+
+/**
+ * Peças visuais do Pedro Harbor.
+ *
+ * Usa o mesmo vocabulário do Pedro Maker — contorno grosso azul-escuro,
+ * botões gordinhos que afundam ao toque — com as cores do mar.
+ */
+
+$ink: maker.$ink;
+$sea: #1b6fa8;
+$sea-light: #8fd6ff;
+$sand: #fff4d6;
+
+@mixin panel {
+  @include maker.panel;
+
+  padding: var(--space-4);
+  color: $ink;
+}
+
+@mixin section-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 800;
+  line-height: 1.15;
+  color: $ink;
+}
+
+/** Botão de ação dentro dos painéis: menor que o botão de menu do Maker. */
+@mixin button {
+  @include maker.game-button;
+
+  & {
+    font-size: var(--text-md);
+    padding: 0.45rem 1rem;
+  }
+}
+
+@mixin muted {
+  color: var(--text-soft);
+  font-weight: 700;
+}
+
+/** Barra de progresso feita com um `<progress>`, que já traz o papel e o valor para leitores de tela. */
+@mixin progress-bar($fill: var(--color-mint)) {
+  inline-size: 100%;
+  block-size: 1rem;
+  border: 3px solid $ink;
+  border-radius: var(--radius-pill);
+  background: #ffffff;
+  overflow: hidden;
+  appearance: none;
+
+  &::-webkit-progress-bar {
+    background: #ffffff;
+  }
+
+  &::-webkit-progress-value {
+    background: $fill;
+  }
+
+  &::-moz-progress-bar {
+    background: $fill;
+  }
+}
