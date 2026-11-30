@@ -5,6 +5,7 @@ import { BIG_PEDRO_SCALE, GIGA_PEDRO_SCALE, MINI_PEDRO_SCALE, TALL_PEDRO_STRETCH
 import type { PlayerMode } from '../../simulation/player';
 import { disposeTree } from '../dispose';
 import { box, buildBoxesGeometry, type VoxelBox } from '../voxel-geometry';
+import { bigBootParts } from './big-boot-parts';
 import { characterParts } from './character-parts';
 
 /** Quanto o Pedro vira para a câmera ao olhar para os lados: dá para ver o rosto. */
@@ -46,8 +47,6 @@ const PROPELLER_BLADE = '#ffd43b';
 /** Giros por segundo da hélice: devagar parada, rápido no lançamento e na descida. */
 const PROPELLER_IDLE_RATE = 3;
 const PROPELLER_SPIN_RATE = 26;
-const BOOT_COLOR = '#40c057';
-const BOOT_SOLE = '#1e5128';
 const WING_CAP_COLOR = '#e8343a';
 const HAMMER_IRON = '#adb5bd';
 const HAMMER_BAND = '#868e96';
@@ -141,8 +140,8 @@ export class PedroModel {
   private readonly raccoonTail: Group;
   private readonly propellerSuit: Group;
   private readonly propellerBlades: Group;
-  /** Uma bota em cada perna: andam junto com elas. */
-  private readonly boots: readonly Mesh[];
+  /** A bota grande: o herói vai dentro, com a cabeça de fora. */
+  private readonly bigBoot: Mesh;
   private readonly wingCap: Group;
   /** O martelo vai na mão direita: o braço é que dá a martelada. */
   private readonly hammer: Mesh;
@@ -176,7 +175,7 @@ export class PedroModel {
     this.raccoonSuit = this.buildRaccoonSuit(headTop, this.raccoonTail);
     this.propellerBlades = this.buildPropellerBlades();
     this.propellerSuit = this.buildPropellerSuit(headTop, this.propellerBlades);
-    this.boots = [this.leftLeg, this.rightLeg].map((leg) => this.buildBoot(leg, parts.hipY));
+    this.bigBoot = this.buildBigBoot(parts.shoulderY);
     this.wingCap = this.buildWingCap(headTop);
     this.hammer = this.buildHammer(this.rightArm);
     this.penguinSuit = this.buildPenguinSuit(headTop);
@@ -192,6 +191,7 @@ export class PedroModel {
       this.propellerSuit,
       this.wingCap,
       this.penguinSuit,
+      this.bigBoot,
     );
 
     this.shield = new Mesh(
@@ -215,9 +215,7 @@ export class PedroModel {
     this.hammer.visible = pose.hasHammer;
     this.penguinSuit.visible = pose.hasPenguinSuit;
 
-    for (const boot of this.boots) {
-      boot.visible = pose.hasBoot;
-    }
+    this.showBigBoot(pose);
 
     this.shield.rotation.y = now / 600;
 
@@ -500,19 +498,24 @@ export class PedroModel {
     return blades;
   }
 
-  /** Bota de cano alto por cima do tênis, presa na perna: anda e pula junto com ela. */
-  private buildBoot(leg: Group, hipY: number): Mesh {
-    const footY = -hipY;
-    const boot = this.mesh([
-      box(0, footY + 0.12, 0.03, 0.24, 0.24, 0.28, BOOT_COLOR),
-      box(0, footY + 0.26, 0.03, 0.26, 0.04, 0.3, '#b2f2bb'),
-      box(0, footY + 0.01, 0.06, 0.26, 0.04, 0.34, BOOT_SOLE),
-    ]);
+  private buildBigBoot(shoulderY: number): Mesh {
+    const boot = this.mesh(bigBootParts(shoulderY));
 
     boot.visible = false;
-    leg.add(boot);
 
     return boot;
+  }
+
+  /**
+   * Dentro da bota grande, pernas e braços ficam escondidos: só a cabeça
+   * aparece. O braço do martelo continua de fora, para a martelada aparecer.
+   */
+  private showBigBoot(pose: PedroPose): void {
+    this.bigBoot.visible = pose.hasBoot;
+    this.leftLeg.visible = !pose.hasBoot;
+    this.rightLeg.visible = !pose.hasBoot;
+    this.leftArm.visible = !pose.hasBoot;
+    this.rightArm.visible = !pose.hasBoot || pose.hasHammer;
   }
 
   /** Boné vermelho por cima do boné de sempre, com uma asinha branca de cada lado. */

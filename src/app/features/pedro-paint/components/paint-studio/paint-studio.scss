@@ -15,6 +15,7 @@
     grid-template-areas:
       'toolbox paper'
       'toolbox history'
+      'toolbox papers'
       'toolbox keep';
     align-items: start;
     gap: var(--space-4) var(--space-5);
@@ -98,6 +99,38 @@
 
     @include from($breakpoint-lg) {
       grid-area: history;
+    }
+  }
+
+  &__papers {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+
+    @include from($breakpoint-lg) {
+      grid-area: papers;
+    }
+  }
+
+  /* O papel na mesa não é indicado só pela cor: ganha anel também. */
+  &__paper-tab {
+    @include touch-target;
+
+    min-width: 2.75rem;
+    padding: var(--space-2);
+    border: 3px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    background: var(--surface-card);
+    font-family: var(--font-display);
+    font-size: var(--text-base);
+    font-weight: 700;
+    color: var(--text-strong);
+
+    &--active {
+      background: var(--color-mint);
+      color: var(--text-on-color);
+      box-shadow: 0 0 0 3px var(--color-purple);
     }
   }
 

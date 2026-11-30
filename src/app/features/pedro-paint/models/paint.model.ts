@@ -13,10 +13,20 @@ import type { DrawingPoint, StampMark } from '../../../core/models/drawing.model
 export type FreehandTool = 'lapis' | 'pincel' | 'arco-iris' | 'spray' | 'borracha';
 
 /** Ferramentas que desenham uma figura entre o ponto inicial e o final. */
-export type ShapeTool = 'linha' | 'retangulo' | 'circulo';
+export type ShapeTool =
+  | 'linha'
+  | 'retangulo'
+  | 'circulo'
+  | 'oval'
+  | 'triangulo'
+  | 'triangulo-retangulo'
+  | 'estrela'
+  | 'coracao'
+  | 'pentagono'
+  | 'hexagono';
 
-/** Ferramentas de um toque só. */
-export type TapTool = 'balde' | 'carimbo';
+/** Ferramentas de um toque só. O conta-gotas copia a cor e não deixa marca. */
+export type TapTool = 'balde' | 'carimbo' | 'conta-gotas';
 
 export type PaintTool = FreehandTool | ShapeTool | TapTool;
 
@@ -55,8 +65,23 @@ export interface FillMark {
   readonly point: DrawingPoint;
 }
 
+/**
+ * Imagem colada na folha (Ctrl+V), já reduzida para caber nela.
+ *
+ * Guarda a própria imagem em `src` (data URL): é o único jeito de o rascunho
+ * e o desfazer devolverem exatamente o que foi colado.
+ */
+export interface ImageMark {
+  readonly kind: 'imagem';
+  readonly src: string;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
 /** O carimbo é o mesmo da prancheta: as figurinhas saem iguais nas duas telas. */
-export type PaintMark = StrokeMark | SprayMark | ShapeMark | FillMark | StampMark;
+export type PaintMark = StrokeMark | SprayMark | ShapeMark | FillMark | StampMark | ImageMark;
 
 /** Botão da caixa de ferramentas. */
 export interface PaintToolOption {
@@ -70,5 +95,11 @@ export interface PaintToolOption {
 /** Histórico de quadros: a posição atual diz o que está na folha. */
 export interface PaintHistory {
   readonly steps: readonly (readonly PaintMark[])[];
+  readonly index: number;
+}
+
+/** Os papéis do quadro, cada um com o próprio histórico; `index` é o papel na mesa. */
+export interface PaintPapers {
+  readonly papers: readonly PaintHistory[];
   readonly index: number;
 }

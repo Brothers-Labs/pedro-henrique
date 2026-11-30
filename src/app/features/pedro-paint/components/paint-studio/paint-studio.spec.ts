@@ -212,6 +212,153 @@ describe('PaintStudio', () => {
     expect(kept[0].blob.type).toBe('image/png');
   });
 
+  describe('teclado', () => {
+    const press = (key: string, modifiers: KeyboardEventInit = { ctrlKey: true }): KeyboardEvent => {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...modifiers });
+      document.dispatchEvent(event);
+      fixture.detectChanges();
+      return event;
+    };
+    const pressed = (name: string): string | null => button(name).getAttribute('aria-pressed');
+
+    it('Ctrl+K passa para a forma da direita e Ctrl+Shift+K volta para a da esquerda', () => {
+      press('k');
+      expect(pressed('Linha')).toBe('true');
+
+      press('k');
+      expect(pressed('Quadrado')).toBe('true');
+
+      press('K', { ctrlKey: true, shiftKey: true });
+      press('K', { ctrlKey: true, shiftKey: true });
+      expect(pressed('Hexágono')).toBe('true');
+    });
+
+    it('Ctrl+N pega papel novo e Alt+F4 descarta o papel, pedindo confirmação se tem desenho', () => {
+      drag([0.2, 0.5], [0.8, 0.5]);
+
+      expect(press('n').defaultPrevented).toBeTrue();
+      expect(button('Papel 2').getAttribute('aria-pressed')).toBe('true');
+      expect(markCount()).toBe(0);
+
+      drag([0.2, 0.5], [0.8, 0.5]);
+      press('F4', { altKey: true });
+      expect(button('Descartar mesmo?')).toBeTruthy();
+
+      press('F4', { altKey: true });
+      expect(host().querySelectorAll('.studio__paper-tab').length).toBe(1);
+      expect(markCount()).withContext('o primeiro papel continua com o desenho').toBe(1);
+    });
+
+    it('Ctrl+C copia a folha como imagem', async () => {
+      const write = jasmine.createSpy('write').and.resolveTo();
+      spyOnProperty(navigator, 'clipboard').and.returnValue({ write } as unknown as Clipboard);
+      drag([0.2, 0.5], [0.8, 0.5]);
+
+      press('c');
+
+      for (let attempt = 0; attempt < 50 && write.calls.count() === 0; attempt += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+
+      expect(write).toHaveBeenCalledTimes(1);
+    });
+
+    it('os atalhos não valem enquanto escreve o nome do quadro', () => {
+      const field = host().querySelector<HTMLInputElement>('input[type="text"]')!;
+
+      field.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', ctrlKey: true, bubbles: true }));
+      fixture.detectChanges();
+
+      expect(host().querySelectorAll('.studio__paper-tab').length).toBe(1);
+    });
+  });
+
+  it('copiar cor pega a cor tocada na folha e devolve o pincel', () => {
+    click('Verde');
+    click('Balde');
+    pointer('pointerdown', 0.5, 0.5);
+    pointer('pointerup', 0.5, 0.5);
+    click('Vermelho');
+
+    click('Copiar cor');
+    pointer('pointerdown', 0.5, 0.5);
+    pointer('pointerup', 0.5, 0.5);
+
+    expect(button('Pincel').getAttribute('aria-pressed')).toBe('true');
+    expect(button('Verde').getAttribute('aria-pressed')).toBe('true');
+    expect(markCount()).withContext('copiar a cor não pinta nada').toBe(1);
+  });
+
+  it('desenha as formas novas, cheias ou só de contorno', () => {
+    for (const shape of ['Oval', 'Triângulo', 'Triângulo retângulo', 'Estrela', 'Coração', 'Pentágono', 'Hexágono']) {
+      click(shape);
+      drag([0.3, 0.3], [0.7, 0.7]);
+    }
+
+    click('Cheio');
+    click('Estrela');
+    drag([0.3, 0.3], [0.7, 0.7]);
+
+    expect(markCount()).toBe(8);
+    expect(pixelAt(0.5, 0.5)).not.toEqual([255, 255, 255, 255]);
+  });
+
+  it('cada papel tem o próprio desenho, e trocar de papel mostra o desenho dele', () => {
+    drag([0.2, 0.5], [0.8, 0.5]);
+    click('Novo papel');
+
+    expect(markCount()).toBe(0);
+    expect(pixelAt(0.5, 0.5)).toEqual([255, 255, 255, 255]);
+
+    click('Papel 1');
+
+    expect(markCount()).toBe(1);
+    expect(pixelAt(0.5, 0.5)).not.toEqual([255, 255, 255, 255]);
+  });
+
+  it('papel em branco sai sem perguntar, e o último papel fica em branco', () => {
+    click('Novo papel');
+    click('Descartar papel');
+
+    expect(host().querySelectorAll('.studio__paper-tab').length).toBe(1);
+    expect(button('Descartar papel').disabled).toBeTrue();
+  });
+
+  it('Ctrl+V cola a imagem copiada no meio da folha', async () => {
+    const source = document.createElement('canvas');
+    source.width = 40;
+    source.height = 40;
+    const context = source.getContext('2d')!;
+    context.fillStyle = '#e01b45';
+    context.fillRect(0, 0, 40, 40);
+    const blob = await new Promise<Blob>((resolve) => source.toBlob((png) => resolve(png!), 'image/png'));
+    const transfer = new DataTransfer();
+    transfer.items.add(new File([blob], 'figura.png', { type: 'image/png' }));
+
+    document.dispatchEvent(new ClipboardEvent('paste', { clipboardData: transfer, bubbles: true, cancelable: true }));
+
+    for (let attempt = 0; attempt < 100 && markCount() === 0; attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      fixture.detectChanges();
+    }
+
+    expect(markCount()).toBe(1);
+    expect(pixelAt(0.5, 0.5)).toEqual([224, 27, 69, 255]);
+    expect(pixelAt(0.1, 0.1)).toEqual([255, 255, 255, 255]);
+  });
+
+  it('volta com todos os papéis do rascunho, no papel que estava na mesa', () => {
+    const first: readonly PaintMark[] = [{ kind: 'balde', color: '#e01b45', point: { x: 10, y: 10 } }];
+    localStorage.setItem(PAINT_DRAFT_STORAGE_KEY, JSON.stringify({ version: 2, papers: [first, []], index: 1 }));
+    fixture.destroy();
+
+    createStudio();
+
+    expect(host().querySelectorAll('.studio__paper-tab').length).toBe(2);
+    expect(button('Papel 2').getAttribute('aria-pressed')).toBe('true');
+    expect(markCount()).toBe(0);
+  });
+
   it('volta com o rascunho guardado no aparelho', () => {
     const draft: readonly PaintMark[] = [{ kind: 'balde', color: '#e01b45', point: { x: 10, y: 10 } }];
     localStorage.setItem(PAINT_DRAFT_STORAGE_KEY, JSON.stringify(draft));

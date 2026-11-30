@@ -40,6 +40,8 @@ export type MakerSoundCue =
 export interface HudState {
   readonly hearts: number;
   readonly maxHearts: number;
+  /** Vidas que restam: cair sem corações gasta uma; com zero, a fase recomeça do zero. */
+  readonly lives: number;
   readonly coins: number;
   readonly crystalsFound: number;
   readonly crystalsTotal: number;

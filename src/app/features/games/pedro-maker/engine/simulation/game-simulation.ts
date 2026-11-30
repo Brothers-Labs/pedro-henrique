@@ -4,6 +4,7 @@ import {
   BUBBLE_PHYSICS,
   DOUBLE_CHERRY,
   EXTRA_LIFE,
+  LIVES,
   GIGA_PHYSICS,
   HAMMER_PHYSICS,
   MAGNET_MUSHROOM_RADIUS,
@@ -44,6 +45,7 @@ import { type Collectible, CollectibleSystem, type CollectibleHost, coinValue, M
 import { Enemy, ENEMY_DEFEAT_MS, WALKING_BOMB } from './enemy';
 import { type BallElement, type Fireball, FireballSystem } from './fireballs';
 import { type LockHost, LockSystem } from './locks';
+import { NoteHopSystem } from './note-hops';
 import {
   bottom,
   centerX,
@@ -203,6 +205,9 @@ export class GameSimulation implements PlayerHost, BlockHost, CollectibleHost, T
   readonly crushers: CrusherSystem;
   readonly climbChains: ClimbChainSystem;
   readonly fireballs = new FireballSystem();
+  readonly noteHops = new NoteHopSystem({
+    bounceItemOnNote: (cellX, cellY, now) => this.blocks.bounceItemOnNote(cellX, cellY, now),
+  });
   readonly enemies: Enemy[] = [];
   boss: Boss | null = null;
 
@@ -216,6 +221,7 @@ export class GameSimulation implements PlayerHost, BlockHost, CollectibleHost, T
   private hearts: number;
   /** Corações a mais dos Cogumelos 1UP pegos nesta partida, além do máximo da fase. */
   private extraHearts = 0;
+  private lives: number = LIVES.starting;
   private currentHero: HeroId;
   private coins = 0;
   private readonly coinsTotal: number;
@@ -331,6 +337,7 @@ export class GameSimulation implements PlayerHost, BlockHost, CollectibleHost, T
     this.locks.update(this.clockMs, body, player.isActive);
     this.updateCrushers();
     this.collectibles.update(STEP_MS, centerX(body), centerY(body), this.magnetRadius());
+    this.noteHops.update(this.collectibles.items, STEP_MS, this.clockMs);
     this.triggers.update(this.clockMs, centerX(body), centerY(body), input.actionPressed);
     this.checkHazards();
     this.checkFireBars();
@@ -1329,11 +1336,17 @@ export class GameSimulation implements PlayerHost, BlockHost, CollectibleHost, T
     this.effects.floatingText(centerX(body), body.y - 30, '🍄 ENCOLHEU!');
   }
 
+  /** O último coração gasta uma vida; o placar mostra a vida a menos antes do aviso de derrota. */
   private loseHeart(): void {
     this.hearts = Math.max(0, this.hearts - 1);
     this.playSound('damage');
     this.effects.shake('leve');
     this.emit({ type: 'damage' });
+
+    if (this.hearts === 0) {
+      this.lives = Math.max(0, this.lives - 1);
+    }
+
     this.emitHud();
 
     if (this.hearts === 0) {
@@ -1365,10 +1378,35 @@ export class GameSimulation implements PlayerHost, BlockHost, CollectibleHost, T
   addCoins(amount: number, x: number, y: number): void {
     const gained = amount * this.coinMultiplier();
 
-    this.coins += gained;
+    this.gainCoins(gained, x, y);
     this.playSound('coin');
     this.effects.floatingText(x, y - 20, `+${gained}`, '#ffe066');
     this.emitHud();
+  }
+
+  /**
+   * Toda moeda entra no placar por aqui: a cada 100 moedas, uma vida a mais.
+   * Conta pelas centenas cruzadas, para a moeda ×1000 dar todas as vidas que
+   * ela vale de uma vez.
+   */
+  private gainCoins(amount: number, x: number, y: number): void {
+    const before = this.coins;
+
+    this.coins += amount;
+
+    const earned = Math.floor(this.coins / LIVES.coinsPerLife) - Math.floor(before / LIVES.coinsPerLife);
+
+    if (earned > 0) {
+      this.gainLives(earned, x, y);
+      this.emit({ type: 'mascot', text: earned === 1 ? '100 moedas: mais uma vida!' : `Moedas de montão: mais ${earned} vidas!` });
+    }
+  }
+
+  private gainLives(count: number, x: number, y: number): void {
+    this.lives = Math.min(LIVES.max, this.lives + count);
+    this.playSound('powerup');
+    this.effects.burst('confetti', x, y, 20);
+    this.effects.floatingText(x, y - 50, count === 1 ? '🆙 +1 VIDA!' : `🆙 +${count} VIDAS!`, '#7ed957');
   }
 
   /**
@@ -1423,7 +1461,7 @@ export class GameSimulation implements PlayerHost, BlockHost, CollectibleHost, T
       case 'coin': {
         const multiplier = this.coinMultiplier();
 
-        this.coins += multiplier;
+        this.gainCoins(multiplier, x, y);
         this.playSound('coin');
         this.effects.burst('coin', x, y, 5);
 
@@ -1629,7 +1667,7 @@ export class GameSimulation implements PlayerHost, BlockHost, CollectibleHost, T
     }
 
     if (buried > 0) {
-      this.coins += buried * this.coinMultiplier();
+      this.gainCoins(buried * this.coinMultiplier(), x, y);
     }
   }
 
@@ -1685,12 +1723,14 @@ export class GameSimulation implements PlayerHost, BlockHost, CollectibleHost, T
   }
 
   /**
-   * Cogumelo 1UP: um coração a mais, além do máximo da fase, até o teto de
-   * `EXTRA_LIFE`. No teto, o cogumelo ainda devolve um coração perdido.
+   * Cogumelo 1UP: uma vida a mais e um coração a mais, além do máximo da
+   * fase, até o teto de `EXTRA_LIFE`. No teto, o cogumelo ainda devolve um
+   * coração perdido.
    */
   private gainExtraLife(x: number, y: number): void {
     this.extraHearts = Math.min(EXTRA_LIFE.maxExtraHearts, this.extraHearts + 1);
     this.hearts = Math.min(this.maxHearts, this.hearts + 1);
+    this.lives = Math.min(LIVES.max, this.lives + 1);
     this.effects.burst('confetti', x, y, 20);
     this.effects.floatingText(x, y - 30, '🆙 1UP! +1 VIDA', '#7ed957');
   }
@@ -1742,6 +1782,7 @@ export class GameSimulation implements PlayerHost, BlockHost, CollectibleHost, T
       hud: {
         hearts: this.hearts,
         maxHearts: this.maxHearts,
+        lives: this.lives,
         coins: this.coins,
         crystalsFound: this.crystalsFound.filter(Boolean).length,
         crystalsTotal: this.crystalsFound.length,

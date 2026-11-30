@@ -35,6 +35,10 @@ test('Maker picks three players like Craft, sorts the editor tabs and pieces, an
 
   await page.getByRole('button', { name: 'Testar', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Pausar', exact: true })).toBeVisible({ timeout: 60_000 });
+  // As vidas ficam no placar como nos jogos clássicos: a turma toda, o × e o número.
+  const lives = page.getByRole('img', { name: '3 vidas' });
+  await expect(lives).toBeVisible();
+  await expect(lives.locator('app-pedro-figure')).toHaveCount(3);
   for (const tag of ['J1', 'J2', 'J3']) {
     await expect(page.getByText(tag, { exact: true })).toBeVisible();
   }

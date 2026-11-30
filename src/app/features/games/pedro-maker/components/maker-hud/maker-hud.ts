@@ -1,8 +1,10 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 
+import type { CharacterPalette } from '../../config/character.config';
 import { POWER_UP_LABELS } from '../../config/object-catalog';
 import type { PowerUpKind } from '../../models/level.model';
 import type { BossHudState, HudState } from '../../models/session.model';
+import { PedroFigure } from '../pedro-figure/pedro-figure';
 
 /** O que aparece na barra de baixo: os power-ups e o efeito do botão P, que também tem relógio. */
 export type ActivePowerKind = PowerUpKind | 'p-switch';
@@ -18,18 +20,21 @@ export interface ActivePowerUp {
 }
 
 /**
- * Painel da fase: corações à esquerda, nome da fase no centro, moedas e
+ * Painel da fase: vidas (a turma, o × e o número) e corações à esquerda, nome da fase no centro, moedas e
  * cristais à direita, power-ups ativos embaixo e a vida do chefão quando ele
  * acorda. Só informa — nenhum número daqui é calculado na tela.
  */
 @Component({
   selector: 'app-maker-hud',
   changeDetection: ChangeDetectionStrategy.OnPush,
+  imports: [PedroFigure],
   templateUrl: './maker-hud.html',
   styleUrl: './maker-hud.scss',
 })
 export class MakerHud {
   readonly hud = input.required<HudState>();
+  /** Os heróis que jogam a fase, desenhados ao lado do número de vidas. */
+  readonly heroes = input<readonly CharacterPalette[]>([]);
   readonly label = input.required<string>();
   readonly subtitle = input('');
   readonly boss = input<BossHudState | null>(null);
@@ -40,6 +45,12 @@ export class MakerHud {
 
   readonly pauseRequested = output<void>();
   readonly fullscreenToggled = output<void>();
+
+  protected readonly livesLabel = computed(() => {
+    const { lives } = this.hud();
+
+    return lives === 1 ? '1 vida' : `${lives} vidas`;
+  });
 
   protected readonly hearts = computed(() => {
     const { hearts, maxHearts } = this.hud();
