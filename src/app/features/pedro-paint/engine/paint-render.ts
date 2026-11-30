@@ -12,12 +12,14 @@ import {
 import type {
   FillMark,
   FreehandTool,
+  ImageMark,
   PaintMark,
   ShapeMark,
   SprayMark,
   StrokeMark,
 } from '../models/paint.model';
 import { floodFill, parseHexColor } from './flood-fill';
+import { traceShape } from './paint-shapes';
 
 /**
  * Pintura das marcas do Pedro Paint no canvas.
@@ -30,21 +32,36 @@ import { floodFill, parseHexColor } from './flood-fill';
 /** Rastro que cresce enquanto o dedo arrasta. */
 export type FreehandMark = StrokeMark | SprayMark;
 
+/**
+ * Onde a pintura acha a imagem já carregada de uma marca colada.
+ *
+ * Carregar imagem é assíncrono e pintar não: quem cola ou recupera o
+ * rascunho carrega antes e só então pede para pintar.
+ */
+export type PaintImageLookup = (src: string) => CanvasImageSource | null;
+
+const NO_IMAGES: PaintImageLookup = () => null;
+
 /** Redesenha a folha inteira a partir das marcas guardadas. */
 export function paintPaintMarks(
   context: CanvasRenderingContext2D,
   marks: readonly PaintMark[],
   width: number,
   height: number,
+  images: PaintImageLookup = NO_IMAGES,
 ): void {
   clearPaper(context, width, height);
 
   for (const mark of marks) {
-    paintPaintMark(context, mark);
+    paintPaintMark(context, mark, images);
   }
 }
 
-export function paintPaintMark(context: CanvasRenderingContext2D, mark: PaintMark): void {
+export function paintPaintMark(
+  context: CanvasRenderingContext2D,
+  mark: PaintMark,
+  images: PaintImageLookup = NO_IMAGES,
+): void {
   switch (mark.kind) {
     case 'traco':
     case 'spray':
@@ -58,6 +75,9 @@ export function paintPaintMark(context: CanvasRenderingContext2D, mark: PaintMar
       return;
     case 'carimbo':
       paintMark(context, mark);
+      return;
+    case 'imagem':
+      paintImage(context, mark, images);
       return;
   }
 }
@@ -97,30 +117,9 @@ export function paintShape(context: CanvasRenderingContext2D, mark: ShapeMark): 
   context.lineWidth = mark.size;
   context.lineCap = 'round';
   context.lineJoin = 'round';
-  context.beginPath();
+  traceShape(context, mark);
 
-  const { from, to } = mark;
-
-  if (mark.shape === 'linha') {
-    context.moveTo(from.x, from.y);
-    context.lineTo(to.x, to.y);
-    context.stroke();
-    context.restore();
-    return;
-  }
-
-  const left = Math.min(from.x, to.x);
-  const top = Math.min(from.y, to.y);
-  const width = Math.abs(to.x - from.x);
-  const height = Math.abs(to.y - from.y);
-
-  if (mark.shape === 'retangulo') {
-    context.rect(left, top, width, height);
-  } else {
-    context.ellipse(left + width / 2, top + height / 2, width / 2, height / 2, 0, 0, Math.PI * 2);
-  }
-
-  if (mark.isFilled) {
+  if (mark.isFilled && mark.shape !== 'linha') {
     context.fill();
   } else {
     context.stroke();
@@ -176,6 +175,31 @@ export function mirrorMark(mark: PaintMark, width: number): PaintMark {
     case 'balde':
     case 'carimbo':
       return { ...mark, point: reflect(mark.point) };
+    case 'imagem':
+      // A imagem não é desenhada ao contrário: só troca de lado, como um adesivo.
+      return { ...mark, x: width - mark.x - mark.width };
+  }
+}
+
+/** Cor da folha no ponto tocado, em `#rrggbb`, para o conta-gotas. */
+export function pickColorAt(context: CanvasRenderingContext2D, point: DrawingPoint): string {
+  const x = clampToCanvas(point.x, context.canvas.width);
+  const y = clampToCanvas(point.y, context.canvas.height);
+  const [red, green, blue] = context.getImageData(x, y, 1, 1).data;
+
+  return `#${[red, green, blue].map((channel) => channel.toString(16).padStart(2, '0')).join('')}`;
+}
+
+function clampToCanvas(value: number, size: number): number {
+  return Math.min(size - 1, Math.max(0, Math.floor(value)));
+}
+
+function paintImage(context: CanvasRenderingContext2D, mark: ImageMark, images: PaintImageLookup): void {
+  const image = images(mark.src);
+
+  // Ainda carregando: quem carrega a imagem pede outra pintura quando ela chega.
+  if (image) {
+    context.drawImage(image, mark.x, mark.y, mark.width, mark.height);
   }
 }
 

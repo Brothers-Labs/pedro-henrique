@@ -91,11 +91,31 @@ test('Pedro Paint paints with every kind of tool, keeps the draft and saves to t
   // O rascunho é gravado logo depois do último toque e volta ao recarregar: espera a gravação com as 5 marcas.
   await expect
     .poll(() =>
-      page.evaluate(() => (JSON.parse(localStorage.getItem('pedro-henrique:pedro-paint-draft:v1') ?? '[]') as unknown[]).length),
+      page.evaluate(() => {
+        const draft = JSON.parse(localStorage.getItem('pedro-henrique:pedro-paint-draft:v1') ?? '{"papers":[[]]}') as {
+          papers: unknown[][];
+        };
+
+        return draft.papers[0]?.length ?? 0;
+      }),
     )
     .toBe(5);
   await page.reload();
   await expect(paper).toHaveAttribute('data-mark-count', '5');
+
+  // Formas novas e papéis: a estrela entra no papel 1 (o espelho volta desligado
+  // depois de recarregar), e o papel novo começa em branco.
+  await tools.getByRole('button', { name: 'Estrela' }).click();
+  await drag(page, canvas, [0.6, 0.1], [0.75, 0.35]);
+  await expect(paper).toHaveAttribute('data-mark-count', '6');
+
+  const papers = page.getByRole('group', { name: 'Papéis' });
+  await papers.getByRole('button', { name: 'Novo papel' }).click();
+  await expect(papers.getByRole('button', { name: 'Papel 2' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(paper).toHaveAttribute('data-mark-count', '0');
+  await papers.getByRole('button', { name: 'Descartar papel' }).click();
+  await expect(papers.getByRole('button', { name: 'Papel 2' })).toHaveCount(0);
+  await expect(paper).toHaveAttribute('data-mark-count', '6');
 
   await page.getByRole('textbox', { name: 'Nome do quadro' }).fill('Quadro do teste');
   await page.getByRole('button', { name: 'Guardar quadro' }).click();

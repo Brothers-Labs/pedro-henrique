@@ -1,5 +1,5 @@
 import type { BrushSize } from '../../../core/models/drawing.model';
-import type { PaintTool, PaintToolOption } from '../models/paint.model';
+import type { PaintTool, PaintToolOption, ShapeTool } from '../models/paint.model';
 
 /**
  * Conteúdo do Pedro Paint.
@@ -19,14 +19,43 @@ export const PAINT_TOOLS: readonly PaintToolOption[] = [
   { id: 'spray', label: 'Spray', emoji: '💨', hint: 'Spray: arraste para soltar a tinta.' },
   { id: 'balde', label: 'Balde', emoji: '🪣', hint: 'Balde: toque numa área para pintar tudo.' },
   { id: 'borracha', label: 'Borracha', emoji: '🧽', hint: 'Borracha: arraste para apagar.' },
+  { id: 'conta-gotas', label: 'Copiar cor', emoji: '💧', hint: 'Copiar cor: toque na folha para pegar a cor dali.' },
   { id: 'linha', label: 'Linha', emoji: '📏', hint: 'Linha: arraste de um ponto ao outro.' },
   { id: 'retangulo', label: 'Quadrado', emoji: '⬛', hint: 'Quadrado: arraste para desenhar.' },
-  { id: 'circulo', label: 'Círculo', emoji: '⚪', hint: 'Círculo: arraste para desenhar.' },
+  { id: 'circulo', label: 'Círculo', emoji: '⚪', hint: 'Círculo: arraste para desenhar. Ele sai sempre redondo.' },
+  { id: 'oval', label: 'Oval', emoji: '🥚', hint: 'Oval: arraste para desenhar, comprido ou achatado.' },
+  { id: 'triangulo', label: 'Triângulo', emoji: '🔺', hint: 'Triângulo: arraste para desenhar.' },
+  {
+    id: 'triangulo-retangulo',
+    label: 'Triângulo retângulo',
+    emoji: '📐',
+    hint: 'Triângulo retângulo: o canto reto fica embaixo de onde você começou.',
+  },
+  { id: 'estrela', label: 'Estrela', emoji: '🌟', hint: 'Estrela: arraste para desenhar.' },
+  { id: 'coracao', label: 'Coração', emoji: '❤️', hint: 'Coração: arraste para desenhar.' },
+  { id: 'pentagono', label: 'Pentágono', emoji: '⬟', hint: 'Pentágono: cinco lados. Arraste para desenhar.' },
+  { id: 'hexagono', label: 'Hexágono', emoji: '⬢', hint: 'Hexágono: seis lados. Arraste para desenhar.' },
   { id: 'carimbo', label: 'Carimbo', emoji: '⭐', hint: 'Carimbo: toque para carimbar.' },
 ];
 
-/** Ferramentas em que faz sentido escolher entre contorno e figura cheia. */
-export const FILLABLE_TOOLS: ReadonlySet<PaintTool> = new Set<PaintTool>(['retangulo', 'circulo']);
+/** As formas na ordem dos botões: Ctrl+K passa para a da direita, Ctrl+Shift+K para a da esquerda. */
+export const SHAPE_TOOLS: readonly ShapeTool[] = [
+  'linha',
+  'retangulo',
+  'circulo',
+  'oval',
+  'triangulo',
+  'triangulo-retangulo',
+  'estrela',
+  'coracao',
+  'pentagono',
+  'hexagono',
+];
+
+/** Toda forma fechada pode sair só no contorno ou cheia; a linha não tem miolo. */
+export const FILLABLE_TOOLS: ReadonlySet<PaintTool> = new Set<PaintTool>(
+  SHAPE_TOOLS.filter((shape) => shape !== 'linha'),
+);
 
 /** Espessuras, medidas na folha interna. */
 export const PAINT_SIZES: readonly BrushSize[] = [
@@ -64,6 +93,21 @@ export const FILL_TOLERANCE = 48;
 
 /** Passos de histórico guardados. Acima disso, o mais antigo sai. */
 export const MAX_PAINT_HISTORY = 50;
+
+/** Papéis na mesa ao mesmo tempo: o bastante para uma história em quadrinhos. */
+export const MAX_PAPERS = 8;
+
+/** A imagem colada ocupa no máximo esta fração da folha, centralizada. */
+export const PASTED_IMAGE_SCALE = 0.8;
+
+/**
+ * Tamanho máximo da imagem colada guardada no rascunho, em caracteres do
+ * data URL. Acima disso, o aparelho provavelmente nem consegue gravar.
+ */
+export const MAX_IMAGE_SOURCE_LENGTH = 3_000_000;
+
+/** Qualidade da imagem colada guardada em WebP: leve no rascunho, sem diferença para os olhos. */
+export const PASTED_IMAGE_QUALITY = 0.85;
 
 /** Títulos sorteados quando a criança guarda sem escrever um nome. */
 export const PAINT_FALLBACK_TITLES: readonly string[] = [

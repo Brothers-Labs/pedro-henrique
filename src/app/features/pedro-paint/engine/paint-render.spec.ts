@@ -1,11 +1,12 @@
 import { PAPER_COLOR } from '../../../core/data/drawing.data';
 import { PAINT_ERASER_RATIO, SPRAY_DOTS_PER_POINT } from '../data/paint.data';
-import type { PaintMark, ShapeMark, SprayMark } from '../models/paint.model';
+import type { ImageMark, PaintMark, ShapeMark, ShapeTool, SprayMark } from '../models/paint.model';
 import {
   createSeededRandom,
   mirrorMark,
   mirrorPoint,
   paintPaintMarks,
+  pickColorAt,
   rainbowColorAt,
   sprayDotsAt,
   strokeColorFor,
@@ -129,6 +130,105 @@ describe('paintPaintMarks', () => {
     );
 
     expect(pixelAt(context, 40, 70)).not.toEqual(WHITE);
+  });
+});
+
+describe('formas novas', () => {
+  const closedShapes: readonly ShapeTool[] = ['oval', 'triangulo', 'estrela', 'coracao', 'pentagono', 'hexagono'];
+  const shapeMark = (shape: ShapeTool, isFilled: boolean): ShapeMark => ({
+    kind: 'forma',
+    shape,
+    color: '#ff0000',
+    size: 2,
+    isFilled,
+    from: { x: 20, y: 10 },
+    to: { x: 100, y: 70 },
+  });
+
+  for (const shape of closedShapes) {
+    it(`${shape}: cheia pinta o meio, e só de contorno deixa o meio branco`, () => {
+      const filled = createContext();
+      const outlined = createContext();
+
+      paintPaintMarks(filled, [shapeMark(shape, true)], WIDTH, HEIGHT);
+      paintPaintMarks(outlined, [shapeMark(shape, false)], WIDTH, HEIGHT);
+
+      expect(pixelAt(filled, 60, 45)).withContext('meio da cheia').toEqual(RED);
+      expect(pixelAt(outlined, 60, 45)).withContext('meio do contorno').toEqual(WHITE);
+      expect(pixelAt(filled, 2, 2)).withContext('fora da caixa').toEqual(WHITE);
+    });
+  }
+
+  it('o triângulo retângulo tem o canto reto embaixo de onde o dedo começou', () => {
+    const context = createContext();
+
+    paintPaintMarks(context, [shapeMark('triangulo-retangulo', true)], WIDTH, HEIGHT);
+
+    expect(pixelAt(context, 24, 66)).withContext('perto do canto reto').toEqual(RED);
+    expect(pixelAt(context, 96, 14)).withContext('o canto vazio do outro lado').toEqual(WHITE);
+  });
+
+  it('o círculo sai redondo mesmo arrastando comprido, e o oval estica junto', () => {
+    const circle = createContext();
+    const oval = createContext();
+    const wide = (shape: ShapeTool): ShapeMark => ({ ...shapeMark(shape, true), from: { x: 0, y: 20 }, to: { x: 120, y: 60 } });
+
+    paintPaintMarks(circle, [wide('circulo')], WIDTH, HEIGHT);
+    paintPaintMarks(oval, [wide('oval')], WIDTH, HEIGHT);
+
+    expect(pixelAt(circle, 60, 40)).toEqual(RED);
+    expect(pixelAt(circle, 10, 40)).withContext('a ponta que só o oval alcança').toEqual(WHITE);
+    expect(pixelAt(oval, 10, 40)).toEqual(RED);
+  });
+});
+
+describe('imagem colada', () => {
+  const image: ImageMark = { kind: 'imagem', src: 'data:image/png;base64,AAAA', x: 10, y: 10, width: 30, height: 20 };
+
+  function redSquare(): HTMLCanvasElement {
+    const source = document.createElement('canvas');
+    source.width = 4;
+    source.height = 4;
+    const context = source.getContext('2d')!;
+    context.fillStyle = '#ff0000';
+    context.fillRect(0, 0, 4, 4);
+
+    return source;
+  }
+
+  it('pinta a imagem já carregada no lugar e no tamanho da marca', () => {
+    const context = createContext();
+    const source = redSquare();
+
+    paintPaintMarks(context, [image], WIDTH, HEIGHT, (src) => (src === image.src ? source : null));
+
+    expect(pixelAt(context, 25, 20)).toEqual(RED);
+    expect(pixelAt(context, 50, 20)).toEqual(WHITE);
+  });
+
+  it('enquanto a imagem não carrega, o resto do quadro aparece mesmo assim', () => {
+    const context = createContext();
+
+    paintPaintMarks(context, [image, { kind: 'balde', color: '#ff0000', point: { x: 100, y: 70 } }], WIDTH, HEIGHT);
+
+    expect(pixelAt(context, 100, 70)).toEqual(RED);
+  });
+
+  it('no espelho, a imagem troca de lado sem virar ao contrário', () => {
+    expect(mirrorMark(image, 100)).toEqual({ ...image, x: 60 });
+  });
+});
+
+describe('copiar cor', () => {
+  it('pega a cor do ponto tocado, e o toque na borda não sai da folha', () => {
+    const context = createContext();
+
+    paintPaintMarks(context, [{ kind: 'forma', shape: 'retangulo', color: '#12b886', size: 2, isFilled: true, from: { x: 0, y: 0 }, to: { x: 30, y: 30 } }], WIDTH, HEIGHT);
+
+    expect(pickColorAt(context, { x: 10, y: 10 })).toBe('#12b886');
+    expect(pickColorAt(context, { x: 90, y: 60 })).toBe('#ffffff');
+    expect(pickColorAt(context, { x: -5, y: -5 })).toBe('#12b886');
+    expect(pickColorAt(context, { x: WIDTH + 10, y: HEIGHT + 10 })).toBe('#ffffff');
   });
 });
 

@@ -50,12 +50,54 @@
     <button
       type="button"
       class="studio__action"
-      [class.studio__action--warning]="isConfirmingClear()"
+      [class.studio__action--warning]="confirming() === 'clear'"
       [disabled]="isEmpty()"
       (click)="clear()"
     >
-      <span aria-hidden="true">{{ isConfirmingClear() ? '⚠️' : '🗑️' }}</span>
-      {{ isConfirmingClear() ? 'Tem certeza?' : 'Limpar' }}
+      <span aria-hidden="true">{{ confirming() === 'clear' ? '⚠️' : '🗑️' }}</span>
+      {{ confirming() === 'clear' ? 'Tem certeza?' : 'Limpar' }}
+    </button>
+
+    <button type="button" class="studio__action" [disabled]="isEmpty()" (click)="copyImage()">
+      <span aria-hidden="true">📋</span>
+      Copiar imagem
+    </button>
+
+    <button type="button" class="studio__action" (click)="pasteFromClipboard()">
+      <span aria-hidden="true">📥</span>
+      Colar imagem
+    </button>
+  </div>
+
+  <!-- Papéis ------------------------------------------------------------ -->
+  <div class="studio__papers" role="group" aria-label="Papéis">
+    @for (number of paperNumbers(); track number) {
+      <button
+        type="button"
+        class="studio__paper-tab"
+        [class.studio__paper-tab--active]="paperIndex() === $index"
+        [attr.aria-pressed]="paperIndex() === $index"
+        [attr.aria-label]="'Papel ' + number"
+        (click)="selectPaper($index)"
+      >
+        {{ number }}
+      </button>
+    }
+
+    <button type="button" class="studio__action" [disabled]="!canAddPaper()" (click)="addPaper()">
+      <span aria-hidden="true">📄</span>
+      Novo papel
+    </button>
+
+    <button
+      type="button"
+      class="studio__action"
+      [class.studio__action--warning]="confirming() === 'discard-paper'"
+      [disabled]="!canDiscardPaper()"
+      (click)="discardPaper()"
+    >
+      <span aria-hidden="true">{{ confirming() === 'discard-paper' ? '⚠️' : '🚮' }}</span>
+      {{ confirming() === 'discard-paper' ? 'Descartar mesmo?' : 'Descartar papel' }}
     </button>
   </div>
 
