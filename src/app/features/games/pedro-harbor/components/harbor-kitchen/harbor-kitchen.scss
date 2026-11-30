@@ -1,0 +1,97 @@
+@use '../../harbor' as harbor;
+
+:host {
+  display: block;
+}
+
+.kitchen {
+  @include harbor.panel;
+
+  display: grid;
+  gap: var(--space-3);
+}
+
+.kitchen__title {
+  @include harbor.section-title;
+}
+
+.kitchen__orders {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.order {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 3px solid rgb(42 35 80 / 25%);
+  border-radius: 1rem;
+  background: harbor.$sand;
+}
+
+.order--ready {
+  border-color: var(--color-mint);
+  background: #e3f9ee;
+}
+
+.order__customer,
+.order__dish {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.order__face {
+  font-size: 1.6rem;
+}
+
+.order__dish-emoji {
+  font-size: 2rem;
+}
+
+.order__ingredients {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.order__ingredient {
+  padding: 0.2rem 0.6rem;
+  border: 2px dashed rgb(42 35 80 / 35%);
+  border-radius: var(--radius-pill);
+  background: #ffffff;
+  font-weight: 700;
+}
+
+.order__ingredient--ok {
+  border-style: solid;
+  border-color: var(--color-mint);
+}
+
+.order__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.order__reward {
+  font-weight: 800;
+}
+
+.order__deliver {
+  @include harbor.button;
+
+  & {
+    --tone: #4cc94a;
+    --tone-dark: #2f9a3a;
+  }
+}

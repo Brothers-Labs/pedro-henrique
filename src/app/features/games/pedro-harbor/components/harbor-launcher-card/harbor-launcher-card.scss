@@ -1,0 +1,40 @@
+.launcher__art--harbor {
+  background: linear-gradient(180deg, #8fd6ff 0%, #d9f2ff 60%);
+}
+
+.launcher__lighthouse,
+.launcher__boat,
+.launcher__fish {
+  position: absolute;
+  z-index: 1;
+  font-size: 2.6rem;
+}
+
+.launcher__lighthouse {
+  top: 18%;
+  right: 16%;
+  font-size: 3.2rem;
+}
+
+.launcher__boat {
+  bottom: 26%;
+  left: 22%;
+  font-size: 3.6rem;
+}
+
+.launcher__fish {
+  bottom: 6%;
+  right: 30%;
+}
+
+.launcher__sea {
+  position: absolute;
+  inset: auto 0 0;
+  height: 30%;
+  border-top: 3px solid var(--border-strong);
+  background: linear-gradient(180deg, #2ba8e0 0%, #1b6fa8 100%);
+}
+
+.launcher__title--harbor {
+  color: var(--color-blue);
+}

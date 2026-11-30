@@ -185,6 +185,17 @@ export const GAME_CATALOG: readonly GameDefinition[] = [
     challengesPerLevel: 3,
     tracksAccuracy: false,
   },
+  {
+    id: 'pedro-harbor',
+    label: 'Pedro Harbor',
+    emoji: '⚓',
+    color: 'blue',
+    /** Cada pedido entregue na cozinha e cada reforma do porto contam como um desafio vencido. */
+    tagline: 'Junte itens, cozinhe pedidos e reforme o porto.',
+    unit: 'desafio',
+    challengesPerLevel: 3,
+    tracksAccuracy: false,
+  },
 ];
 
 const CATALOG_BY_ID = new Map(GAME_CATALOG.map((game) => [game.id, game]));

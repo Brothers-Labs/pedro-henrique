@@ -1,0 +1,48 @@
+<h2 class="visually-hidden">Construir o porto</h2>
+
+<div class="areas">
+  @for (view of areas(); track view.area.id) {
+    <section class="area" [class.area--locked]="!view.isUnlocked" [attr.aria-labelledby]="'area-' + view.area.id">
+      <header class="area__header">
+        <span class="area__emoji" aria-hidden="true">{{ view.area.emoji }}</span>
+        <div>
+          <h3 class="area__name" [id]="'area-' + view.area.id">{{ view.area.name }}</h3>
+          <p class="area__description">{{ view.area.description }}</p>
+        </div>
+      </header>
+
+      <progress
+        class="area__progress"
+        [max]="view.tasks.length"
+        [value]="view.builtCount"
+        [attr.aria-label]="view.builtCount + ' de ' + view.tasks.length + ' reformas feitas'"
+      ></progress>
+
+      @if (view.isUnlocked) {
+        <ul class="area__tasks">
+          @for (taskView of view.tasks; track taskView.task.id) {
+            <li class="task" [class.task--built]="taskView.isBuilt">
+              <span class="task__emoji" aria-hidden="true">{{ taskView.task.emoji }}</span>
+              <span class="task__name">{{ taskView.task.name }}</span>
+              @if (taskView.isBuilt) {
+                <span class="task__done"><span aria-hidden="true">✔</span> Feito</span>
+              } @else {
+                <button
+                  type="button"
+                  class="task__build"
+                  [class.task__build--short]="!taskView.canAfford"
+                  (click)="build(taskView.task.id)"
+                  [attr.aria-label]="taskView.task.name + ' por ' + taskView.task.costInCoins + ' moedas'"
+                >
+                  <span aria-hidden="true">🪙</span> {{ taskView.task.costInCoins }}
+                </button>
+              }
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="area__locked"><span aria-hidden="true">🔒</span> Termine a área anterior para abrir esta.</p>
+      }
+    </section>
+  }
+</div>

@@ -1,0 +1,106 @@
+@use '../../harbor' as harbor;
+
+.event {
+  @include harbor.panel;
+
+  display: grid;
+  gap: var(--space-4);
+  max-inline-size: 44rem;
+  margin-inline: auto;
+}
+
+.event__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+}
+
+.event__emoji {
+  font-size: 3.6rem;
+}
+
+.event__kicker {
+  margin: 0;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: harbor.$sea;
+}
+
+.event__name {
+  @include harbor.section-title;
+}
+
+.event__description,
+.event__time,
+.event__note {
+  margin: 0;
+}
+
+.event__time,
+.event__note {
+  @include harbor.muted;
+}
+
+.event__score {
+  display: grid;
+  gap: var(--space-2);
+  font-size: var(--text-lg);
+}
+
+.event__progress {
+  @include harbor.progress-bar(var(--color-yellow));
+}
+
+.tiers {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tier {
+  display: grid;
+  grid-template-columns: 6.5rem 1fr auto;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 3px solid rgb(42 35 80 / 25%);
+  border-radius: 1rem;
+  background: harbor.$sand;
+}
+
+.tier--ready {
+  border-color: var(--color-yellow);
+  background: #fff0c9;
+}
+
+.tier--claimed {
+  opacity: 0.7;
+}
+
+.tier__points,
+.tier__done {
+  font-weight: 800;
+}
+
+.tier__done {
+  color: var(--color-mint);
+}
+
+.tier__missing {
+  @include harbor.muted;
+}
+
+.tier__claim {
+  @include harbor.button;
+
+  & {
+    --tone: #ffcf3f;
+    --tone-dark: #e0a613;
+
+    color: harbor.$ink;
+    text-shadow: none;
+  }
+}

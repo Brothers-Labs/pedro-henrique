@@ -25,7 +25,8 @@ export interface PixReceiptSubmission {
 }
 
 /**
- * Pagamento por Pix (assinaturas e passes da Temporada), com conferência
+ * Pagamento por Pix (assinaturas, passes da Temporada e joias do Pedro
+ * Harbor), com conferência
  * manual do comprovante.
  *
  * O valor enviado sai das tabelas do código (planos, passes), e não da tela:
@@ -57,7 +58,7 @@ export class PixPaymentService {
     // O contrato antigo dos planos só conhecia `planId`: ele continua indo junto.
     if (product.type === 'plan') {
       form.append('planId', product.id);
-    } else {
+    } else if (product.type === 'season-pass') {
       form.append('seasonId', product.seasonId);
     }
 

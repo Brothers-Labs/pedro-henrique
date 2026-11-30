@@ -1,0 +1,142 @@
+@use 'mixins' as *;
+@use '../../../pedro-maker/maker' as maker;
+@use '../../harbor' as harbor;
+
+.port {
+  display: grid;
+  gap: var(--space-4);
+
+  @include from($breakpoint-lg) {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+.port__play {
+  @include harbor.panel;
+
+  display: grid;
+  gap: var(--space-3);
+}
+
+.generators {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.generator {
+  @include maker.game-button;
+
+  & {
+    flex-direction: column;
+    gap: 0.1rem;
+    padding: 0.4rem 0.3rem;
+    font-size: var(--text-sm);
+    line-height: 1.15;
+  }
+}
+
+.generator__emoji {
+  font-size: 1.8rem;
+}
+
+.generator__name {
+  text-align: center;
+}
+
+.generator__cost {
+  font-size: var(--text-xs);
+}
+
+.board {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  // No tablet em pé, um tabuleiro da largura toda empurra a cozinha para longe do dedo.
+  justify-self: center;
+  inline-size: 100%;
+  max-inline-size: 30rem;
+  gap: 0.3rem;
+  padding: 0.4rem;
+  border: 4px solid harbor.$ink;
+  border-radius: 1rem;
+  background: #cdeefc;
+  // O arraste é do jogo: o dedo não rola a página enquanto leva um item.
+  touch-action: none;
+  user-select: none;
+}
+
+.board__cell {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  min-inline-size: 0;
+  padding: 0;
+  border: 3px solid rgb(42 35 80 / 25%);
+  border-radius: 0.7rem;
+  background: harbor.$sand;
+  cursor: pointer;
+  transition: transform var(--transition-fast), border-color var(--transition-fast);
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+
+  @include reduced-motion {
+    transition: none;
+  }
+}
+
+.board__cell--match {
+  border-color: var(--color-mint);
+  background: #d3f7ea;
+}
+
+.board__cell--selected {
+  border-color: harbor.$ink;
+  background: #fff0c9;
+  transform: scale(1.06);
+
+  @include reduced-motion {
+    transform: none;
+  }
+}
+
+.board__emoji {
+  font-size: clamp(1.4rem, 5.5vw, 2.3rem);
+  line-height: 1;
+  pointer-events: none;
+}
+
+.selection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  min-block-size: 4.5rem;
+}
+
+.selection__emoji {
+  font-size: 2.6rem;
+}
+
+.selection__text {
+  display: grid;
+  flex: 1;
+  min-inline-size: 12rem;
+}
+
+.selection__collect {
+  @include harbor.button;
+
+  & {
+    --tone: #4cc94a;
+    --tone-dark: #2f9a3a;
+  }
+}
+
+.selection__hint {
+  @include harbor.muted;
+
+  margin: 0;
+}

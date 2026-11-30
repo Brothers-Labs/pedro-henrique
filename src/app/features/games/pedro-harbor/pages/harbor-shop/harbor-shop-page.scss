@@ -1,0 +1,99 @@
+@use 'mixins' as *;
+@use '../../harbor' as harbor;
+
+.shop {
+  display: grid;
+  gap: var(--space-4);
+  max-inline-size: 52rem;
+  margin-inline: auto;
+}
+
+.shop__panel {
+  @include harbor.panel;
+
+  display: grid;
+  gap: var(--space-3);
+}
+
+.shop__panel--money {
+  background: #f3f0ff;
+}
+
+.shop__title {
+  @include harbor.section-title;
+}
+
+.shop__gift {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+
+  p {
+    margin: 0;
+  }
+}
+
+.shop__gift-emoji {
+  font-size: 2.8rem;
+}
+
+.shop__gift-text {
+  flex: 1;
+  min-inline-size: 12rem;
+}
+
+.shop__done {
+  font-weight: 800;
+  color: var(--color-mint);
+}
+
+.shop__button {
+  @include harbor.button;
+
+  & {
+    white-space: nowrap;
+  }
+}
+
+.shop__button--money {
+  --tone: #9a6cf0;
+  --tone-dark: #6d45c4;
+}
+
+.offers {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.offer {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 3px solid rgb(42 35 80 / 25%);
+  border-radius: 1rem;
+  background: #ffffff;
+  text-align: center;
+}
+
+.offer__emoji {
+  font-size: 2.4rem;
+}
+
+.offer__name {
+  font-weight: 800;
+}
+
+.offer__note,
+.shop__note {
+  @include harbor.muted;
+
+  margin: 0;
+  font-size: var(--text-sm);
+}

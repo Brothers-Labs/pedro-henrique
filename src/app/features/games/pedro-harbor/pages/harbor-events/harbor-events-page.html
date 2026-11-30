@@ -1,0 +1,50 @@
+<section class="event" aria-labelledby="titulo-evento">
+  <header class="event__header">
+    <span class="event__emoji" aria-hidden="true">{{ event().emoji }}</span>
+    <div>
+      <p class="event__kicker">Evento da semana</p>
+      <h2 id="titulo-evento" class="event__name">{{ event().name }}</h2>
+      <p class="event__description">{{ event().description }}</p>
+      <p class="event__time"><span aria-hidden="true">⏰</span> Termina em {{ remaining() }}</p>
+    </div>
+  </header>
+
+  <div class="event__score">
+    <strong>{{ points() }} {{ points() === 1 ? 'ponto' : 'pontos' }}</strong>
+    <progress
+      class="event__progress"
+      [max]="goalPoints()"
+      [value]="points()"
+      [attr.aria-label]="points() + ' de ' + goalPoints() + ' pontos do evento'"
+    ></progress>
+  </div>
+
+  <ol class="tiers" aria-label="Prêmios do evento">
+    @for (view of tiers(); track view.index) {
+      <li class="tier" [class.tier--ready]="view.status === 'ready'" [class.tier--claimed]="view.status === 'claimed'">
+        <span class="tier__points">{{ view.tier.points }} {{ view.tier.points === 1 ? 'ponto' : 'pontos' }}</span>
+        <span class="tier__reward">{{ view.rewardText }}</span>
+        @switch (view.status) {
+          @case ('claimed') {
+            <span class="tier__done"><span aria-hidden="true">✔</span> Pego</span>
+          }
+          @case ('ready') {
+            <button
+              type="button"
+              class="tier__claim"
+              (click)="claim(view.index)"
+              [attr.aria-label]="'Pegar ' + view.rewardText"
+            >
+              Pegar
+            </button>
+          }
+          @case ('locked') {
+            <span class="tier__missing">{{ view.missingPoints === 1 ? 'Falta 1' : 'Faltam ' + view.missingPoints }}</span>
+          }
+        }
+      </li>
+    }
+  </ol>
+
+  <p class="event__note">Toda segunda-feira começa um evento novo, com prêmios novos.</p>
+</section>

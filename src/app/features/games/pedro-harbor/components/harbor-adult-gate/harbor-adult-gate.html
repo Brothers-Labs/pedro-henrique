@@ -1,0 +1,32 @@
+<dialog #dialog class="gate" aria-labelledby="titulo-portao-adulto" (close)="cancelled.emit()">
+  <form class="gate__form" (submit)="check($event)">
+    <h2 id="titulo-portao-adulto" class="gate__title"><span aria-hidden="true">🔐</span> Pergunta para um adulto</h2>
+    <p class="gate__text">Comprar com dinheiro de verdade é só com um adulto. Para continuar, responda:</p>
+
+    <label class="gate__question" for="resposta-adulto">
+      Quanto é {{ question().first }} × {{ question().second }}?
+    </label>
+    <input
+      id="resposta-adulto"
+      class="gate__input"
+      type="text"
+      inputmode="numeric"
+      autocomplete="off"
+      maxlength="3"
+      [value]="answer()"
+      (input)="updateAnswer($event)"
+      [attr.aria-invalid]="isWrong()"
+      aria-describedby="erro-portao-adulto"
+    />
+    <p id="erro-portao-adulto" class="gate__error" aria-live="polite">
+      @if (isWrong()) {
+        Resposta errada. Tente esta outra conta.
+      }
+    </p>
+
+    <div class="gate__actions">
+      <button type="button" class="gate__cancel" (click)="cancelled.emit()">Agora não</button>
+      <button type="submit" class="gate__ok">Continuar</button>
+    </div>
+  </form>
+</dialog>

@@ -115,6 +115,14 @@ export const SITE_SECTIONS: readonly SiteSection[] = [
     color: 'yellow',
   },
   {
+    id: 'pedro-harbor',
+    label: 'Pedro Harbor',
+    route: '/jogos/pedro-harbor',
+    emoji: '⚓',
+    description: 'Meu porto: junto itens iguais, cozinho os pedidos dos clientes e reformo o cais, o mercado e o farol.',
+    color: 'blue',
+  },
+  {
     id: 'mascote',
     label: 'Mascote',
     route: '/mascote',
@@ -169,7 +177,7 @@ export const NAVIGATION_GROUPS: readonly NavigationGroup[] = [
   {
     id: 'brincar',
     label: 'Brincar',
-    sections: ['aventura', 'jogos', 'pedro-maker', 'pedro-kart', 'pedro-flash', 'pedro-craft', 'pedro-sprunks', 'pedro-pedrere', 'mascote'].map(findSection),
+    sections: ['aventura', 'jogos', 'pedro-maker', 'pedro-kart', 'pedro-flash', 'pedro-craft', 'pedro-sprunks', 'pedro-pedrere', 'pedro-harbor', 'mascote'].map(findSection),
   },
   { id: 'memorias', label: 'Memórias', sections: ['galeria', 'historia', 'videos'].map(findSection) },
 ];
