@@ -67,6 +67,7 @@ export const TEXTURE_DETAILS = [
   'lever',
   'radiation',
   'letter',
+  'figure',
 ] as const;
 
 export type TextureDetail = (typeof TEXTURE_DETAILS)[number];
@@ -84,9 +85,32 @@ export interface TextureSpec {
   readonly detail: TextureDetail | null;
   /**
    * Texto pintado no bloco: o número da faixa (`band`), a força da TNT gigante,
-   * ou a letra grande (`letter`) dos blocos do alfabeto.
+   * a letra grande (`letter`) dos blocos do alfabeto ou qual personagem da
+   * Maze Maker (`figure`) aparece no bloco.
    */
   readonly label: string | null;
+}
+
+/**
+ * Os personagens da Maze Maker, desenhados pelo Pedro: cada um vira o desenho
+ * (`figure`) de um bloco. O nome aqui é a forma do desenho, que não muda; o
+ * nome que a criança lê fica no JSON do bloco.
+ */
+export const MAZE_FIGURES = [
+  'half-heart',
+  'blue-triangle',
+  'sky-triangle',
+  'yellow-nose-square',
+  'green-nose-square',
+  'yellow-triangle',
+  'heart',
+  'pink-triangle',
+] as const;
+
+export type MazeFigure = (typeof MAZE_FIGURES)[number];
+
+export function isMazeFigure(value: string): value is MazeFigure {
+  return (MAZE_FIGURES as readonly string[]).includes(value);
 }
 
 /* Blocos ---------------------------------------------------------------------------- */

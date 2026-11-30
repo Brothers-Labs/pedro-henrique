@@ -1,4 +1,4 @@
-import type { TextureSpec } from '../models/content.model';
+import { MAZE_FIGURES, type MazeFigure, type TextureSpec } from '../models/content.model';
 import { paintTile, textureKey, TILE_SIZE } from './craft-tiles';
 
 const INK = '#1f1f1f';
@@ -65,6 +65,41 @@ describe('Faces pintadas do PedroCraft', () => {
 
     drawings.forEach((drawing, index) => expect(drawing).withContext(String(index)).toContain('#'));
     expect(new Set(drawings).size).toBe(26);
+  });
+
+  describe('personagens da Maze Maker', () => {
+    const BORDER = '#34344a';
+    const BODY = '#e8323c';
+    const MARK = '#3f48cc';
+    const figure = (label: MazeFigure): ((x: number, y: number) => string) =>
+      painted({ pattern: 'panel', colors: ['#1c1c26', BORDER, BODY, MARK], detail: 'figure', label });
+
+    it('pinta o coração com o número na cor da marca e mantém a moldura do bloco', () => {
+      const heart = figure('heart');
+
+      expect([heart(0, 0), heart(15, 15)]).withContext('a moldura').toEqual([BORDER, BORDER]);
+      expect([heart(8, 5), heart(7, 6), heart(8, 10)]).withContext('o 1 no meio do coração').toEqual([MARK, MARK, MARK]);
+      expect([heart(1, 5), heart(14, 5)]).withContext('os lados do coração').toEqual([BODY, BODY]);
+      expect(heart(7, 3)).withContext('o vão entre as duas curvas do coração').not.toBe(BODY);
+    });
+
+    it('tem desenho para cada personagem, com corpo e marca, e cada um é diferente dos outros', () => {
+      const drawings = MAZE_FIGURES.map((label) => {
+        const pixel = figure(label);
+
+        return Array.from({ length: TILE_SIZE * TILE_SIZE }, (_, index) => {
+          const color = pixel(index % TILE_SIZE, Math.floor(index / TILE_SIZE));
+
+          return color === BODY ? 'o' : color === MARK ? '#' : '.';
+        }).join('');
+      });
+
+      drawings.forEach((drawing, index) => {
+        expect(drawing).withContext(`${MAZE_FIGURES[index]}: corpo`).toContain('o');
+        expect(drawing).withContext(`${MAZE_FIGURES[index]}: marca`).toContain('#');
+      });
+      expect(new Set(drawings).size).toBe(MAZE_FIGURES.length);
+    });
   });
 
   it('a face com número tem chave própria, e a chave das faces sem número continua a mesma', () => {
