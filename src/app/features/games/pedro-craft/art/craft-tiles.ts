@@ -1,6 +1,16 @@
 import { darken, lighten, mix, textureNoise } from '../../pedro-maker/art/canvas';
 import { crack, fill, frame, planks, type SetPixel, speckle, VOXEL_TILE_SIZE } from '../../pedro-maker/art/voxel-tiles';
-import { isMazeFigure, type MazeFigure, type TextureDetail, type TextureSpec } from '../models/content.model';
+import {
+  isMazeFigure,
+  type MazeFigure,
+  type MusicNote,
+  type NoteAccidental,
+  type NoteDuration,
+  type NoteLetter,
+  parseMusicNote,
+  type TextureDetail,
+  type TextureSpec,
+} from '../models/content.model';
 
 /**
  * Faces dos blocos do PedroCraft, pintadas a partir do JSON.
@@ -355,7 +365,7 @@ const PAINTERS: Readonly<Record<TextureSpec['pattern'], (context: PainterContext
     verticalLine(set, 9, 0, LAST, shadow);
   },
 
-  /** [fundo, moldura, detalhe, marca] — mesa, fornalha, baú, cama, porta e os personagens da Maze Maker. */
+  /** [fundo, moldura, detalhe, marca] — mesa, fornalha, baú, cama, porta, os personagens da Maze Maker e as notas musicais. */
   panel: ({ set, solid, random, colors, detail, label }) => {
     const [base, border] = [colors[0], at(colors, 1, darken(colors[0], 0.35))];
     const accent = at(colors, 2, border);
@@ -456,6 +466,14 @@ function paintPanelDetail(
         paintFigure(solid, label, accent, mark);
       }
       return;
+    case 'note': {
+      const note = label ? parseMusicNote(label) : null;
+
+      if (note) {
+        paintMusicNote(solid, note, accent, mark);
+      }
+      return;
+    }
     case 'plain':
     case null:
     case 'sapling':
@@ -705,6 +723,86 @@ function paintFigure(solid: SetPixel, figure: MazeFigure, body: string, mark: st
     [...row].forEach((pixel, column) => {
       if (pixel === 'o' || pixel === '#') {
         solid(column + 1, rowIndex + 1, pixel === 'o' ? body : mark);
+      }
+    });
+  });
+}
+
+/** Um desenho pequeno, linha por linha (`#` é pixel pintado), e onde ele começa no miolo do bloco. */
+interface Stamp {
+  readonly left: number;
+  readonly top: number;
+  readonly rows: readonly string[];
+}
+
+const FILLED_NOTE_HEAD: Stamp = { left: 0, top: 10, rows: ['..###', '.####', '.###.'] };
+const HOLLOW_NOTE_HEAD: Stamp = { left: 0, top: 10, rows: ['..###', '.#..#', '.###.'] };
+/** A haste sobe pela direita da cabeça e encosta nela. */
+const NOTE_STEM: Stamp = { left: 4, top: 1, rows: Array.from({ length: 9 }, () => '#') };
+const NOTE_FLAG: Stamp = { left: 5, top: 2, rows: ['#..', '.#.', '..#', '..#', '.#.'] };
+const WHOLE_NOTE: Stamp = { left: 0, top: 5, rows: ['.####.', '##..##', '##..##', '.####.'] };
+const NOTE_DOT = ['##', '##'];
+
+/**
+ * As figuras no lado esquerdo do miolo, como no quadro "As Notas" do Pedro:
+ * cabeça cheia ou vazada, a haste, a bandeirinha da colcheia e o ponto que
+ * deixa a nota uma vez e meia mais longa.
+ */
+const NOTE_FIGURES: Readonly<Record<NoteDuration, readonly Stamp[]>> = {
+  eighth: [FILLED_NOTE_HEAD, NOTE_STEM, NOTE_FLAG],
+  quarter: [FILLED_NOTE_HEAD, NOTE_STEM],
+  half: [HOLLOW_NOTE_HEAD, NOTE_STEM],
+  'dotted-half': [HOLLOW_NOTE_HEAD, NOTE_STEM, { left: 6, top: 11, rows: NOTE_DOT }],
+  whole: [WHOLE_NOTE],
+  'dotted-whole': [WHOLE_NOTE, { left: 7, top: 7, rows: NOTE_DOT }],
+};
+
+/** A letra da nota em 3 × 5 pixels, embaixo à direita da figura. */
+const NOTE_LETTER_GLYPHS: Readonly<Record<NoteLetter, readonly string[]>> = {
+  c: ['###', '#..', '#..', '#..', '###'],
+  d: ['##.', '#.#', '#.#', '#.#', '##.'],
+  e: ['###', '#..', '##.', '#..', '###'],
+  f: ['###', '#..', '##.', '#..', '#..'],
+  g: ['###', '#..', '#.#', '#.#', '###'],
+  a: ['.#.', '#.#', '###', '#.#', '#.#'],
+  b: ['##.', '#.#', '##.', '#.#', '##.'],
+};
+
+/** O sustenido e o bemol em 3 × 5 pixels, em cima da letra. */
+const ACCIDENTAL_GLYPHS: Readonly<Record<NoteAccidental, readonly string[]>> = {
+  sharp: ['#.#', '###', '#.#', '###', '#.#'],
+  flat: ['#..', '#..', '##.', '#.#', '##.'],
+};
+
+const NOTE_LETTER_LEFT = 10;
+const NOTE_LETTER_TOP = 8;
+const ACCIDENTAL_TOP = 0;
+/** A nota alta ganha uma barrinha logo acima da letra, entre ela e o acidente. */
+const HIGH_NOTE_MARK: Stamp = { left: NOTE_LETTER_LEFT, top: 6, rows: ['###'] };
+
+/** A figura da nota na cor da nota; a letra, o acidente e a marca de alta na cor da marca, para ler de longe. */
+function paintMusicNote(solid: SetPixel, note: MusicNote, body: string, mark: string): void {
+  for (const stamp of NOTE_FIGURES[note.duration]) {
+    paintStamp(solid, stamp, body);
+  }
+
+  paintStamp(solid, { left: NOTE_LETTER_LEFT, top: NOTE_LETTER_TOP, rows: NOTE_LETTER_GLYPHS[note.letter] }, mark);
+
+  if (note.accidental) {
+    paintStamp(solid, { left: NOTE_LETTER_LEFT, top: ACCIDENTAL_TOP, rows: ACCIDENTAL_GLYPHS[note.accidental] }, mark);
+  }
+
+  if (note.isHigh) {
+    paintStamp(solid, HIGH_NOTE_MARK, mark);
+  }
+}
+
+/** O miolo começa logo dentro da moldura de 1 pixel. */
+function paintStamp(solid: SetPixel, stamp: Stamp, ink: string): void {
+  stamp.rows.forEach((row, rowIndex) => {
+    [...row].forEach((pixel, column) => {
+      if (pixel === '#') {
+        solid(stamp.left + column + 1, stamp.top + rowIndex + 1, ink);
       }
     });
   });

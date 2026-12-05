@@ -1,6 +1,14 @@
 import { expect, test } from '@playwright/test';
 
+/**
+ * A day inside the season of `season.config.ts` (2026-10-14 to 2026-12-03): the
+ * pass is only for sale while the season runs, and this test is about the adult
+ * gate, not the calendar.
+ */
+const DURING_THE_SEASON = new Date('2026-11-15T12:00:00-03:00');
+
 test('the season pass asks for an adult before a real payment', async ({ page }) => {
+  await page.clock.setFixedTime(DURING_THE_SEASON);
   await page.goto('/pedro-aventura/passe');
   await page.getByRole('button', { name: /Pagar R\$\s*1,99/ }).click();
 

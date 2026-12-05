@@ -10,6 +10,8 @@ import type { CraftScreen } from './screens';
  */
 export type SimulationEvent =
   | { readonly type: 'sound'; readonly cue: MakerSoundCue }
+  /** Um bloco de nota tocou: `pitch` é a nota em número MIDI e `seconds`, quanto tempo ela soa. */
+  | { readonly type: 'music-note'; readonly pitch: number; readonly seconds: number }
   | { readonly type: 'hint'; readonly text: string }
   /** Uma criatura falou com o herói (a Verity): a tela mostra e lê em voz alta. */
   | { readonly type: 'creature-speech'; readonly speaker: string; readonly text: string }

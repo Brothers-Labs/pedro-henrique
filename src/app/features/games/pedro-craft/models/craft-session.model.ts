@@ -124,6 +124,8 @@ export type CraftSessionEvent =
   | { readonly type: 'loading'; readonly progress: number }
   | { readonly type: 'ready' }
   | { readonly type: 'sound'; readonly cue: MakerSoundCue }
+  /** Um bloco de nota tocou: `pitch` é a nota em número MIDI e `seconds`, quanto tempo ela soa. */
+  | { readonly type: 'music-note'; readonly pitch: number; readonly seconds: number }
   | { readonly type: 'hud'; readonly hud: CraftHudState }
   /** A barra, a vida e a energia do Jogador 2, na metade direita da tela. */
   | { readonly type: 'partner-hud'; readonly hud: CraftHudState }

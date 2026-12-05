@@ -30,6 +30,7 @@ import { tickFurnace } from './furnace';
 import { bestTools } from './infinite-supplies';
 import { HOTBAR_SIZE, type Inventory, type ItemStack, type SlotClick, type SlotContent } from './inventory';
 import { ItemDrops } from './item-drops';
+import { blockMusicNote, musicNotePitch, musicNoteSeconds } from './music-notes';
 import { PhysicsBody } from './physics-body';
 import { Portals } from './portals';
 import { Projectiles } from './projectiles';
@@ -315,6 +316,7 @@ export class CraftSimulation {
       placed: (block, x, y, z) => {
         this.recordGoal({ trigger: 'place', target: block.id, count: 1 });
         this.circuits.placed(block, x, y, z);
+        this.playMusicNote(block);
       },
       removed: (x, y, z, block) => {
         for (const stack of this.screens.remove(this.world.indexOf(x, y, z))) {
@@ -1241,7 +1243,8 @@ export class CraftSimulation {
 
   /**
    * Botão de usar: vale para o bicho mirado; usa a cama; abre a mesa, o baú ou
-   * a fornalha; acende a TNT com a tocha; abre a porta; senão, usa o item da mão.
+   * a fornalha; acende a TNT com a tocha; toca o bloco de nota; abre a porta;
+   * senão, usa o item da mão.
    */
   private use(): void {
     if (this.targetCreature) {
@@ -1261,7 +1264,7 @@ export class CraftSimulation {
       return;
     }
 
-    if (target && (this.ignite(target) || this.lightPortal(target))) {
+    if (target && (this.ignite(target) || this.lightPortal(target) || this.playNoteBlock(target))) {
       return;
     }
 
@@ -1276,6 +1279,32 @@ export class CraftSimulation {
     if (held) {
       this.useHeld(held, target);
     }
+  }
+
+  /**
+   * Toca o bloco de nota mirado. Com um bloco na mão, o botão continua
+   * colocando o bloco ao lado, para dar para montar a música. Devolve se tocou.
+   */
+  private playNoteBlock(target: RayHit): boolean {
+    if (this.selectedItem?.places) {
+      return false;
+    }
+
+    const block = this.catalog.blockAt(this.world.get(target.x, target.y, target.z));
+
+    return block !== null && this.playMusicNote(block);
+  }
+
+  /** O bloco de nota soa a nota dele; os outros blocos ficam quietos. Devolve se tocou. */
+  private playMusicNote(block: BlockDefinition): boolean {
+    const note = blockMusicNote(block);
+
+    if (!note) {
+      return false;
+    }
+
+    this.events.push({ type: 'music-note', pitch: musicNotePitch(note), seconds: musicNoteSeconds(note) });
+    return true;
   }
 
   /**

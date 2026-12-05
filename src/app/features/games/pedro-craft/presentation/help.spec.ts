@@ -47,6 +47,10 @@ describe('Ajuda do PedroCraft', () => {
     expect(byId.get('letter-p')?.use).toContain('escrever palavras');
     expect(byId.get('maze-heart')?.use).toContain('Personagem da Maze Maker');
     expect(byId.get('maze-half-heart')?.obtain).toContain('fabricando');
+    expect(byId.get('note-half-f-sharp')?.use).toContain('Nota musical: mínima de fá sustenido.');
+    expect(byId.get('note-dotted-whole-b-flat')?.use).toContain('semibreve pontuada de si bemol');
+    expect(byId.get('note-eighth-f-sharp-high')?.use).toContain('colcheia de fá sustenido alto');
+    expect(byId.get('note-eighth-c')?.obtain).toContain('fabricando');
   });
 
   it('lista todas as receitas e tudo o que a fornalha faz', () => {

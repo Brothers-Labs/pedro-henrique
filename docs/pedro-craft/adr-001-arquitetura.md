@@ -43,10 +43,15 @@ O PedroCraft segue o mesmo padrão do `LevelSyncGateway` do Pedro Maker. Há dua
 Trocar o adaptador não toca em nenhuma regra de jogo. O contrato está em
 [`docs/pedro-craft-api.md`](../pedro-craft-api.md).
 
-### D3 — Mundo num único `Uint8Array`
+### D3 — Mundo num único `Uint16Array`
 
-O mundo é pequeno: 96 × 96 × 48 = 442.368 células, cerca de 432 KB. Um vetor único é mais
-simples e mais rápido que um vetor por chunk. Os chunks de 16 × 16 colunas existem só para
+O mundo é pequeno: 96 × 96 × 48 = 442.368 células, cerca de 864 KB com dois bytes por
+célula. Um vetor único é mais simples e mais rápido que um vetor por chunk.
+
+Começou como `Uint8Array` (até 255 tipos de bloco). Em 2026-12-05 os 144 blocos de nota do
+Endless Music levaram o conteúdo a 271 tipos, e o vetor passou a `Uint16Array`: o dobro de
+memória, ainda pequena, em troca de 65.535 tipos. O save não mudou, porque guarda o id de
+texto. Os chunks de 16 × 16 colunas existem só para
 a malha 3D, e apenas o chunk alterado tem a malha refeita.
 
 Os ids numéricos dos blocos são atribuídos na carga do catálogo e nunca saem do motor. O

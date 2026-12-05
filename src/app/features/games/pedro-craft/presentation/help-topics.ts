@@ -234,6 +234,38 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     tip: 'No modo Criativo, todos os personagens já estão na mochila.',
   },
   {
+    id: 'notas-musicais',
+    emoji: '🎵',
+    title: 'Notas musicais',
+    summary: 'As notas do Endless Music viram blocos que tocam: da colcheia à semibreve pontuada, com sustenido e bemol.',
+    steps: [
+      {
+        text: 'Na mochila, 1 bloco branco e 1 flor amarela viram a primeira nota, a Eighth C.',
+        items: ['white-block', 'flower-yellow', 'note-eighth-c'],
+        control: 'backpack',
+      },
+      {
+        text: 'Na mochila, cada nota vira a próxima. Depois da última, volta a ser bloco branco.',
+        items: ['note-eighth-c', 'note-quarter-c', 'note-half-c', 'note-dotted-half-c', 'note-whole-c', 'note-dotted-whole-c'],
+        control: 'backpack',
+      },
+      {
+        text: 'Cada nota tem a sua cor: dó vermelho, ré azul, mi roxo, fá rosa, sol ciano, lá verde e si laranja.',
+        items: ['note-quarter-c', 'note-quarter-d', 'note-quarter-e', 'note-quarter-f', 'note-quarter-g', 'note-quarter-a', 'note-quarter-b'],
+      },
+      {
+        text: 'Cada nota tem sustenido (#) e bemol (b). O fá tem dois: o baixo e o alto, que tem uma barrinha em cima da letra.',
+        items: ['note-quarter-f', 'note-quarter-f-sharp', 'note-quarter-f-flat', 'note-quarter-f-high'],
+      },
+      {
+        text: 'A nota toca quando você coloca o bloco. Para ouvir de novo, use o bloco sem um bloco na mão.',
+        items: ['note-half-f-sharp', 'note-half-f-flat'],
+        control: 'use',
+      },
+    ],
+    tip: 'Quanto mais longa a figura, mais tempo a nota soa: a colcheia é rapidinha e a semibreve pontuada dura bastante.',
+  },
+  {
     id: 'alavanca',
     emoji: '🕹️',
     title: 'Alavanca e linha',

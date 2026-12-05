@@ -1,6 +1,17 @@
 import type { CraftCatalog } from '../content/craft-catalog';
 import { recipeRequirements } from '../engine/simulation/crafting';
-import type { CraftingStation, CreatureInteraction, ItemAmount, ItemDefinition, ToolType } from '../models/content.model';
+import { blockMusicNote } from '../engine/simulation/music-notes';
+import type {
+  CraftingStation,
+  CreatureInteraction,
+  ItemAmount,
+  ItemDefinition,
+  MusicNote,
+  NoteAccidental,
+  NoteDuration,
+  NoteLetter,
+  ToolType,
+} from '../models/content.model';
 
 /**
  * A parte da ajuda que se escreve sozinha, a partir do conteúdo.
@@ -27,6 +38,20 @@ const TOOL_PURPOSE: Readonly<Record<ToolType, string>> = {
   sword: 'Defende você dos inimigos da noite.',
   shears: 'Tira a lã da ovelha e pega folhas inteiras.',
 };
+
+/** O nome de cada figura em português: o bloco usa o nome do Endless Music, e a ajuda ensina o nosso. */
+const NOTE_DURATION_NAMES: Readonly<Record<NoteDuration, string>> = {
+  eighth: 'colcheia',
+  quarter: 'semínima',
+  half: 'mínima',
+  'dotted-half': 'mínima pontuada',
+  whole: 'semibreve',
+  'dotted-whole': 'semibreve pontuada',
+};
+
+const NOTE_LETTER_NAMES: Readonly<Record<NoteLetter, string>> = { c: 'dó', d: 'ré', e: 'mi', f: 'fá', g: 'sol', a: 'lá', b: 'si' };
+
+const NOTE_ACCIDENTAL_NAMES: Readonly<Record<NoteAccidental, string>> = { sharp: 'sustenido', flat: 'bemol' };
 
 const STATION_NAMES: Readonly<Record<CraftingStation, string>> = {
   hand: 'Mochila',
@@ -192,6 +217,14 @@ function gainsOf(interaction: CreatureInteraction, catalog: CraftCatalog): strin
   return LIST.format(loot.map((entry) => catalog.item(entry.item).name.toLowerCase()));
 }
 
+/** "mínima de fá sustenido alto": a figura e a nota, como se fala na aula de música. */
+function musicNoteName(note: MusicNote): string {
+  const accidental = note.accidental ? ` ${NOTE_ACCIDENTAL_NAMES[note.accidental]}` : '';
+  const octave = note.isHigh ? ' alto' : '';
+
+  return `${NOTE_DURATION_NAMES[note.duration]} de ${NOTE_LETTER_NAMES[note.letter]}${accidental}${octave}`;
+}
+
 function blockSentence(blockId: string, catalog: CraftCatalog): string {
   const block = catalog.block(blockId);
 
@@ -242,6 +275,12 @@ function blockSentence(blockId: string, catalog: CraftCatalog): string {
 
   if (block.textures.side.detail === 'figure') {
     return 'Personagem da Maze Maker: coloque no mundo para enfeitar e montar a turma toda.';
+  }
+
+  const note = blockMusicNote(block);
+
+  if (note) {
+    return `Nota musical: ${musicNoteName(note)}. Toca quando é colocada e quando você usa o bloco sem um bloco na mão.`;
   }
 
   if (block.shape === 'carpet') {

@@ -70,6 +70,13 @@ test('Craft splits the screen for two players with Maker heroes and saves player
     'Caveira Maze Maker',
     'Coração Maze Maker',
     'T-Maze',
+    'Eighth C',
+    'Quarter D',
+    'Half F# (baixo)',
+    'Half Fb (alto)',
+    'Half G#.',
+    'Whole Ab',
+    'Whole Bb.',
   ]) {
     await expect(page.getByRole('button', { name: `Pegar ${item}`, exact: true })).toBeVisible();
   }
