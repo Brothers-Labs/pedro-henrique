@@ -1,3 +1,5 @@
+import type { HeroId } from '../../pedro-maker/models/progress.model';
+
 /**
  * Conteúdo do PedroCraft: tudo o que o jogo sabe sobre blocos, itens,
  * receitas, criaturas, plantações, o mundo, os drops e as missões.
@@ -42,6 +44,9 @@ export const TEXTURE_PATTERNS = [
   'crop',
   'torch',
   'panel',
+  'rail',
+  'portal',
+  'wire',
 ] as const;
 
 export type TexturePattern = (typeof TEXTURE_PATTERNS)[number];
@@ -58,6 +63,11 @@ export const TEXTURE_DETAILS = [
   'door',
   'door-open',
   'plain',
+  'band',
+  'lever',
+  'radiation',
+  'letter',
+  'figure',
 ] as const;
 
 export type TextureDetail = (typeof TEXTURE_DETAILS)[number];
@@ -73,13 +83,54 @@ export interface TextureSpec {
   /** Pelo menos uma cor; o que cada posição significa depende do padrão. */
   readonly colors: readonly string[];
   readonly detail: TextureDetail | null;
+  /**
+   * Texto pintado no bloco: o número da faixa (`band`), a força da TNT gigante,
+   * a letra grande (`letter`) dos blocos do alfabeto ou qual personagem da
+   * Maze Maker (`figure`) aparece no bloco.
+   */
+  readonly label: string | null;
+}
+
+/**
+ * Os personagens da Maze Maker, desenhados pelo Pedro: cada um vira o desenho
+ * (`figure`) de um bloco. O nome aqui é a forma do desenho, que não muda; o
+ * nome que a criança lê fica no JSON do bloco.
+ */
+export const MAZE_FIGURES = [
+  'half-heart',
+  'blue-triangle',
+  'sky-triangle',
+  'yellow-nose-square',
+  'green-nose-square',
+  'yellow-triangle',
+  'heart',
+  'pink-triangle',
+] as const;
+
+export type MazeFigure = (typeof MAZE_FIGURES)[number];
+
+export function isMazeFigure(value: string): value is MazeFigure {
+  return (MAZE_FIGURES as readonly string[]).includes(value);
 }
 
 /* Blocos ---------------------------------------------------------------------------- */
 
-export const BLOCK_SHAPES = ['cube', 'cross', 'liquid', 'torch', 'fence', 'slab'] as const;
+/**
+ * `rail` é o trilho: chato no chão, liga-se sozinho aos trilhos vizinhos e leva o trem.
+ * `carpet` é o tapete: uma lâmina fininha deitada no chão, que se atravessa andando.
+ * `half` é o meio bloco: a metade de baixo de um bloco, firme para pisar e
+ * construir degraus de meia altura.
+ * `wire` é a linha do circuito: deitada no chão, liga-se sozinha às vizinhas
+ * como o trilho e leva o comando da alavanca; com `attachedTo`, fica colada
+ * na parede.
+ * `chair` é a cadeira: quatro pernas, o assento e o encosto virado para o norte.
+ */
+export const BLOCK_SHAPES = ['cube', 'cross', 'liquid', 'torch', 'fence', 'slab', 'rail', 'carpet', 'half', 'wire', 'chair'] as const;
 
 export type BlockShape = (typeof BLOCK_SHAPES)[number];
+
+/** Altura do assento da cadeira: a colisão para nela, e dá para subir e ficar em pé no assento. */
+export const CHAIR_SEAT_HEIGHT = 9 / 16;
 
 export const TOOL_TYPES = ['pickaxe', 'axe', 'shovel', 'hoe', 'sword', 'shears'] as const;
 
@@ -94,6 +145,68 @@ export interface BlockFaces {
   readonly side: TextureSpec;
   readonly bottom: TextureSpec;
 }
+
+/**
+ * Um estouro: a TNT acesa e o creeper que chegou perto demais.
+ *
+ * O dano cai do centro para a beirada, e a beirada ainda tira um coração.
+ */
+export interface ExplosionSpec {
+  /** Espera entre acender e estourar: o tempo de a criança sair de perto. */
+  readonly fuseMs: number;
+  /** Até onde a explosão alcança, em blocos. */
+  readonly radius: number;
+  /** Corações tirados bem no centro. */
+  readonly damage: number;
+  /** Abre buraco no mundo (a TNT). Sem isto, só empurra e machuca (o creeper não desmancha construções). */
+  readonly breaksBlocks: boolean;
+}
+
+/** Bloco que estoura (a TNT): só acende com um dos itens certos na mão, para não estourar sem querer. */
+export interface ExplosiveBlock extends ExplosionSpec {
+  /** Itens que acendem (a tocha e o isqueiro); um item que gasta perde um uso a cada pavio aceso. */
+  readonly igniters: readonly string[];
+}
+
+/**
+ * O portal: acende ao usar um dos `igniters` numa moldura em pé de `frame`
+ * com o vão vazio, e leva o herói até outro portal igual.
+ */
+export interface PortalBlock {
+  readonly frame: string;
+  readonly igniters: readonly string[];
+}
+
+/**
+ * O papel do bloco num circuito: `source` dá o comando quando está ligada (a
+ * alavanca, que o herói liga e desliga, e a redstone, sempre ligada); `wire`
+ * leva o comando adiante (a linha); `receiver` muda de jeito quando o comando
+ * chega (a porta abre).
+ * A TNT não precisa de papel: comando ligado encostado nela acende o pavio.
+ */
+export const CIRCUIT_ROLES = ['source', 'wire', 'receiver'] as const;
+
+export type CircuitRole = (typeof CIRCUIT_ROLES)[number];
+
+export interface CircuitPart {
+  readonly role: CircuitRole;
+  /** Este é o jeito ligado do bloco (alavanca para cima, linha acesa, porta aberta). */
+  readonly powered: boolean;
+  /**
+   * O mesmo bloco no outro jeito, para onde o circuito o troca (linha apagada ↔
+   * acesa, porta fechada ↔ aberta); `null` nas fontes: a alavanca só o herói
+   * troca, e a redstone nunca desliga.
+   */
+  readonly switchesInto: string | null;
+}
+
+/**
+ * O lado da célula onde fica a parede em que a peça está colada: `north` é o
+ * vizinho em z − 1, `south` em z + 1, `east` em x + 1 e `west` em x − 1.
+ */
+export const WALL_SIDES = ['north', 'east', 'south', 'west'] as const;
+
+export type WallSide = (typeof WALL_SIDES)[number];
 
 export interface BlockDefinition {
   readonly id: string;
@@ -122,6 +235,23 @@ export interface BlockDefinition {
   /** Bloco que este vira ao ser usado (porta fechada ↔ aberta). */
   readonly toggleInto: string | null;
   readonly interaction: BlockInteraction | null;
+  /** Aguenta explosão sem quebrar (a obsidiana). */
+  readonly blastResistant: boolean;
+  /** Estoura depois de aceso; `null` nos blocos comuns. */
+  readonly explosive: ExplosiveBlock | null;
+  /** Bloco que enche o vão da moldura acesa; `null` nos blocos comuns. */
+  readonly portal: PortalBlock | null;
+  /** Peça de circuito (alavanca, linha, porta); `null` para o que não liga em nada. */
+  readonly circuit: CircuitPart | null;
+  /** Meio bloco colocado em cima de outro igual: os dois viram este bloco inteiro; `null` para o resto. */
+  readonly stacksInto: string | null;
+  /** A peça está colada na parede deste lado da célula, e não deitada no chão; `null` para o resto. */
+  readonly attachedTo: WallSide | null;
+  /**
+   * O mesmo bloco colado em cada parede: mirando o lado de um bloco, coloca-se
+   * este em vez do bloco do chão; `null` para o que só vai no chão.
+   */
+  readonly wallVariants: Readonly<Record<WallSide, string>> | null;
   /** Cor no mapa visto de cima, usado na miniatura do mundo. */
   readonly mapColor: string;
   readonly textures: BlockFaces;
@@ -129,8 +259,25 @@ export interface BlockDefinition {
 
 /* Itens ------------------------------------------------------------------------------- */
 
-/** `armor` protege da mochila mesmo, gastando um uso por golpe; `shield` na mão segura as flechas. */
-export const ITEM_KINDS = ['block', 'tool', 'weapon', 'food', 'material', 'seed', 'bucket', 'ammo', 'armor', 'shield'] as const;
+/**
+ * `armor` protege da mochila mesmo, gastando um uso por golpe; `shield` na mão
+ * segura as flechas; `vehicle` é usado num trilho para passear (o trem);
+ * `summon` é usado no chão para chamar um amigo (o golem de ferro).
+ */
+export const ITEM_KINDS = [
+  'block',
+  'tool',
+  'weapon',
+  'food',
+  'material',
+  'seed',
+  'bucket',
+  'ammo',
+  'armor',
+  'shield',
+  'vehicle',
+  'summon',
+] as const;
 
 export type ItemKind = (typeof ITEM_KINDS)[number];
 
@@ -169,6 +316,15 @@ export const ICON_SHAPES = [
   'armor',
   'shield',
   'crown',
+  'gem',
+  'train',
+  'golem',
+  'flint',
+  'flint-and-steel',
+  'hamburger',
+  'chair',
+  'fries',
+  'blob',
 ] as const;
 
 export type IconShape = (typeof ICON_SHAPES)[number];
@@ -176,11 +332,13 @@ export type IconShape = (typeof ICON_SHAPES)[number];
 /** Ícone de um item: o próprio bloco em miniatura, ou um desenho com cores. */
 export type ItemIcon =
   | { readonly type: 'block'; readonly block: string }
+  /** Retrato de um herói do Pedro Maker, o mesmo dos menus de lá. */
+  | { readonly type: 'hero'; readonly hero: HeroId }
   | { readonly type: 'sprite'; readonly shape: IconShape; readonly colors: readonly string[] };
 
 export interface ToolStats {
   readonly type: ToolType;
-  /** 1 madeira, 2 pedra, 3 ferro, 4 ouro. */
+  /** 1 madeira, 2 pedra, 3 ferro, 4 ouro, 5 diamante. */
   readonly tier: number;
   /** Quantas vezes mais rápido que a mão nos blocos da ferramenta. */
   readonly speed: number;
@@ -201,6 +359,11 @@ export interface BucketStats {
   readonly collects: string | null;
   /** Item em que o balde se transforma depois de usado. */
   readonly becomes: string;
+}
+
+export interface VehicleStats {
+  /** Blocos por segundo andando no trilho. */
+  readonly speed: number;
 }
 
 export interface ItemDefinition {
@@ -228,6 +391,13 @@ export interface ItemDefinition {
   readonly bucket: BucketStats | null;
   /** Estágios que o adubo faz uma planta crescer de uma vez; `null` para o que não aduba. */
   readonly fertilizer: number | null;
+  /** O trem: usado num trilho, leva o herói pelos trilhos; `null` para o resto. */
+  readonly vehicle: VehicleStats | null;
+  /**
+   * Criatura que nasce ao usar o item no chão; `null` para o resto. Fora do
+   * Criativo, só um amigo (o golem de ferro) pode ser chamado.
+   */
+  readonly summons: string | null;
 }
 
 /* Receitas ---------------------------------------------------------------------------- */
@@ -285,11 +455,37 @@ export const CREATURE_BEHAVIORS = ['grazer', 'chaser', 'hopper', 'archer'] as co
 
 export type CreatureBehavior = (typeof CREATURE_BEHAVIORS)[number];
 
-export const CREATURE_MODELS = ['chicken', 'cow', 'sheep', 'slime', 'king-slime', 'scarecrow', 'spider', 'skeleton'] as const;
+export const CREATURE_MODELS = [
+  'chicken',
+  'cow',
+  'sheep',
+  'slime',
+  'king-slime',
+  'scarecrow',
+  'spider',
+  'skeleton',
+  'creeper',
+  'iron-golem',
+  'verity',
+  'lovity',
+  'falsity',
+  'cruelty',
+  'obesity',
+  'squareity',
+  'pointy',
+  'maker-hero',
+] as const;
 
 export type CreatureModel = (typeof CREATURE_MODELS)[number];
 
-export type Temperament = 'passive' | 'hostile';
+/**
+ * `passive` é o animal que foge; `hostile` vai atrás do herói à noite;
+ * `guardian` é o amigo que a criança chama (o golem): segue o herói e
+ * enfrenta os inimigos por ele.
+ */
+export const TEMPERAMENTS = ['passive', 'hostile', 'guardian'] as const;
+
+export type Temperament = (typeof TEMPERAMENTS)[number];
 
 export type SpawnPeriod = 'day' | 'night';
 
@@ -341,6 +537,15 @@ export interface CreatureDefinition {
   readonly breedsWith: string | null;
   /** Quanto o filhote leva para crescer. */
   readonly babyGrowMs: number;
+  /** Em vez de golpear, chia perto do herói e estoura (o creeper); `null` para quem golpeia. */
+  readonly explodes: ExplosionSpec | null;
+  /** O que a criatura fala quando o herói toca nela com o botão de usar (a Verity); `null` para quem não fala. */
+  readonly greeting: string | null;
+  /**
+   * Herói do Pedro Maker que o boneco `maker-hero` veste; `null` nos outros
+   * modelos. O desenho de cubos vem do próprio Maker, para ser o mesmo herói.
+   */
+  readonly hero: HeroId | null;
 }
 
 /* Plantações -------------------------------------------------------------------------- */
@@ -454,7 +659,17 @@ export interface WorldDefinition {
   readonly lake: { readonly radius: number; readonly depth: number };
   readonly river: { readonly width: number; readonly meander: number };
   readonly forest: { readonly radius: number; readonly treeChance: number };
-  readonly quarry: { readonly radius: number; readonly height: number; readonly ores: readonly OreVein[] };
+  readonly quarry: {
+    readonly radius: number;
+    readonly height: number;
+    readonly ores: readonly OreVein[];
+    /**
+     * Minérios raros (o diamante), sorteados numa passada própria, cada um com
+     * a sua semente: entrar um minério novo aqui não mexe nas árvores nem nas
+     * flores dos mundos já salvos.
+     */
+    readonly rareOres: readonly OreVein[];
+  };
   readonly farm: { readonly radius: number };
   readonly tree: { readonly minHeight: number; readonly maxHeight: number };
   readonly decorationChance: number;

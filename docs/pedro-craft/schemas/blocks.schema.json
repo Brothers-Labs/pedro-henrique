@@ -17,12 +17,12 @@
       "properties": {
         "id": { "$ref": "common.schema.json#/$defs/id", "not": { "const": "air" } },
         "name": { "type": "string", "minLength": 1, "description": "Nome mostrado na tela, em português." },
-        "shape": { "enum": ["cube", "cross", "liquid", "torch", "fence", "slab"] },
+        "shape": { "enum": ["cube", "cross", "liquid", "torch", "fence", "slab", "rail", "carpet", "half", "wire", "chair"], "description": "carpet: tapete fininho no chão; não pode ser sólido e precisa de chão firme embaixo. half: meio bloco, sólido e com collisionHeight 0.5. wire: a linha do circuito, deitada no chão ou, com attachedTo, colada na parede; só para blocos com circuit.role \"wire\". chair: a cadeira (pernas, assento e encosto ao norte), sólida, vazada e com collisionHeight 0.5625, a altura do assento." },
         "solid": { "type": "boolean" },
         "transparent": { "type": "boolean", "description": "Tem partes vazadas e não esconde as faces dos vizinhos." },
         "hardness": { "type": ["number", "null"], "minimum": 0, "maximum": 60, "description": "Segundos com a mão; null = não quebra." },
         "tool": { "anyOf": [{ "$ref": "common.schema.json#/$defs/toolType" }, { "type": "null" }] },
-        "minTier": { "type": "integer", "minimum": 0, "maximum": 4, "default": 0 },
+        "minTier": { "type": "integer", "minimum": 0, "maximum": 5, "default": 0 },
         "drops": { "anyOf": [{ "$ref": "common.schema.json#/$defs/id" }, { "type": "null" }], "description": "Id em loot-tables.json." },
         "light": { "type": "integer", "minimum": 0, "maximum": 15, "default": 0 },
         "collisionHeight": { "type": "number", "minimum": 0.1, "maximum": 1.5, "default": 1 },
@@ -30,6 +30,74 @@
         "pairsVertically": { "type": "boolean", "default": false },
         "toggleInto": { "anyOf": [{ "$ref": "common.schema.json#/$defs/id" }, { "type": "null" }], "description": "Id de bloco." },
         "interaction": { "enum": ["workbench", "furnace", "chest", "bed", null] },
+        "blastResistant": { "type": "boolean", "default": false, "description": "Aguenta explosão sem quebrar (a obsidiana)." },
+        "explosive": {
+          "type": ["object", "null"],
+          "description": "Bloco que estoura depois de aceso com um dos itens `igniters` na mão (a TNT). Não pode ter blastResistant.",
+          "required": ["fuseMs", "radius", "damage", "igniters"],
+          "additionalProperties": false,
+          "properties": {
+            "fuseMs": { "$ref": "common.schema.json#/$defs/fuseMs" },
+            "radius": { "$ref": "common.schema.json#/$defs/blastRadius" },
+            "damage": { "$ref": "common.schema.json#/$defs/blastDamage" },
+            "breaksBlocks": { "type": "boolean", "default": false, "description": "Abre buraco no mundo." },
+            "igniters": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "$ref": "common.schema.json#/$defs/id" },
+              "description": "Ids dos itens que acendem (a tocha, o isqueiro). Um item com durabilidade perde um uso a cada pavio aceso."
+            }
+          }
+        },
+        "portal": {
+          "type": ["object", "null"],
+          "description": "Bloco que enche o vão de uma moldura em pé de `frame` (de 2 × 3 até 10 × 10, cantos opcionais) quando um dos `igniters` é usado nela. Leva o herói até outro portal igual. Não pode ser sólido.",
+          "required": ["frame", "igniters"],
+          "additionalProperties": false,
+          "properties": {
+            "frame": { "$ref": "common.schema.json#/$defs/id", "description": "Id do bloco da moldura." },
+            "igniters": {
+              "type": "array",
+              "minItems": 1,
+              "items": { "$ref": "common.schema.json#/$defs/id" },
+              "description": "Ids dos itens que acendem (o isqueiro). Um item com durabilidade perde um uso a cada portal aceso."
+            }
+          }
+        },
+        "circuit": {
+          "type": ["object", "null"],
+          "description": "Peça de circuito. source: a alavanca, que o herói troca pelo toggleInto, ou a redstone, sem toggleInto e sempre ligada (powered true); wire: a linha, que leva o comando; receiver: muda de jeito quando o comando chega (a porta abre, a lâmpada acende). Uma TNT encostada no comando ligado acende sozinha.",
+          "required": ["role", "powered"],
+          "additionalProperties": false,
+          "properties": {
+            "role": { "enum": ["source", "wire", "receiver"] },
+            "powered": { "type": "boolean", "description": "Este é o jeito ligado (alavanca ligada, linha acesa, porta aberta)." },
+            "switchesInto": {
+              "anyOf": [{ "$ref": "common.schema.json#/$defs/id" }, { "type": "null" }],
+              "description": "Id do mesmo bloco no outro jeito, que volta para este. Obrigatório em wire e receiver; proibido em source."
+            }
+          }
+        },
+        "stacksInto": {
+          "anyOf": [{ "$ref": "common.schema.json#/$defs/id" }, { "type": "null" }],
+          "description": "Só em meio bloco (shape half): outro igual colocado em cima vira este bloco inteiro (shape cube)."
+        },
+        "attachedTo": {
+          "enum": ["north", "east", "south", "west", null],
+          "description": "Só na linha (circuit.role wire): fica colada na parede deste lado da célula (north = z − 1, east = x + 1, south = z + 1, west = x − 1) e quebra junto com ela. O outro jeito (switchesInto) fica na mesma parede."
+        },
+        "wallVariants": {
+          "type": ["object", "null"],
+          "description": "Só na linha do chão: o bloco colado em cada parede, colocado quando a mira está no lado de um bloco firme. Cada um precisa ter o attachedTo do seu lado.",
+          "required": ["north", "east", "south", "west"],
+          "additionalProperties": false,
+          "properties": {
+            "north": { "$ref": "common.schema.json#/$defs/id" },
+            "east": { "$ref": "common.schema.json#/$defs/id" },
+            "south": { "$ref": "common.schema.json#/$defs/id" },
+            "west": { "$ref": "common.schema.json#/$defs/id" }
+          }
+        },
         "mapColor": { "$ref": "common.schema.json#/$defs/color" },
         "textures": {
           "type": "object",

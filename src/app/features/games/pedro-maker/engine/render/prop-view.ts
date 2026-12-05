@@ -6,14 +6,17 @@ import {
   Mesh,
   MeshBasicMaterial,
   MeshStandardMaterial,
+  PlaneGeometry,
   SRGBColorSpace,
 } from 'three';
 
 import { context2d, createCanvas, darken, lighten } from '../../art/canvas';
+import { BALLOON_COLORS } from '../../art/decor-art';
 import type { ThemePalette } from '../../art/palettes';
+import { paintSignText } from '../../art/sign-text-art';
 import { SLIDE_PHYSICS, TILE_SIZE } from '../../config/physics.config';
 import type { LevelObject, LevelTheme } from '../../models/level.model';
-import { CHEST_DROP_MS, type Checkpoint, type DoorKind, type TriggerSystem } from '../simulation/triggers';
+import { CHEST_DROP_MS, type Checkpoint, type DoorKind, GOAL_FLAG_HEIGHT, type Sign, type TriggerSystem } from '../simulation/triggers';
 import { disposeTree } from './dispose';
 import { backOut, bounceOut } from './easing';
 import { box, buildBoxesGeometry, type VoxelBox } from './voxel-geometry';
@@ -27,14 +30,29 @@ const SLIDE_FRAME_Z = -0.4;
 const DOOR_Z = -0.55;
 const SIGN_Z = -0.6;
 
+/** Tábua da placa, em blocos: larga o bastante para uma frase curta ser lida de longe. */
+const SIGN_BOARD = { width: 1.5, height: 0.75, centerY: 1.15, depth: 0.1 } as const;
+/** Área das letras na frente da tábua, com uma margem de madeira em volta. */
+const SIGN_TEXT_WIDTH = SIGN_BOARD.width * 0.9;
+const SIGN_TEXT_HEIGHT = SIGN_BOARD.height * 0.8;
+/** Resolução da textura das letras: nítida mesmo com a câmera perto. */
+const SIGN_TEXTURE_WIDTH = 512;
+const SIGN_TEXT_MIN_FONT = 30;
+
 const DOOR_PARTS: Readonly<Record<DoorKind, () => readonly VoxelBox[]>> = {
   wooden: woodenDoor,
   golden: goldenDoor,
   secret: secretDoor,
+  pipe: warpPipe,
 };
 
 const PORTAL_SWIRL_Y = 1.33;
 const PORTAL_OPEN_MS = 600;
+/** Mastro da bandeira final, em blocos, e o tempo da bandeira descendo até o pé dele. */
+const GOAL_POLE_HEIGHT = GOAL_FLAG_HEIGHT / TILE_SIZE;
+const GOAL_FLAG_TOP = GOAL_POLE_HEIGHT - 0.55;
+const GOAL_FLAG_BOTTOM = 0.75;
+const GOAL_FLAG_LOWER_MS = 900;
 const CHEST_DROP_HEIGHT = 8.3;
 const LID_OPEN_MS = 300;
 
@@ -57,9 +75,15 @@ export class PropView {
   private readonly flagMaterialActive = new MeshStandardMaterial({ color: '#4cc94a', emissive: '#2f9e3f', emissiveIntensity: 0.6, roughness: 0.6 });
   private readonly voxelMaterial = new MeshStandardMaterial({ vertexColors: true, roughness: 0.85 });
   private readonly swirlTexture: CanvasTexture;
+  /** Uma textura por placa com texto; o `disposeTree` não libera texturas. */
+  private readonly signTextures: CanvasTexture[] = [];
   private readonly portal: Group | null = null;
   private readonly swirl: Mesh | null = null;
-  private chest: { readonly root: Group; readonly lid: Group } | null = null;
+  /** O pano xadrez da bandeira final, que desce o mastro quando o herói encosta. */
+  private readonly goalFlag: Mesh | null = null;
+  private goalReachedAt: number | null = null;
+  /** Um modelo por baú, na ordem da lista do jogo: o do chefão entra quando cai. */
+  private readonly chests: { readonly root: Group; readonly lid: Group }[] = [];
 
   constructor(
     objects: readonly LevelObject[],
@@ -78,7 +102,19 @@ export class PropView {
     if (portal) {
       this.portal = new Group();
       this.portal.position.set(space.x(portal.x), space.y(portal.y), -0.3);
-      this.portal.add(this.voxelMesh(portalFrame()));
+
+      if (portal.look === 'flag') {
+        // Sem redemoinho: o mastro fica na frente, onde o herói encosta nele.
+        this.portal.position.z = -0.15;
+        this.portal.add(this.voxelMesh(goalPole()));
+        this.goalFlag = this.voxelMesh(checkeredFlag());
+        this.goalFlag.position.y = GOAL_FLAG_TOP;
+        this.portal.add(this.goalFlag);
+        this.root.add(this.portal);
+        return;
+      }
+
+      this.portal.add(this.voxelMesh(portal.look === 'castle' ? castleFrame() : portalFrame()));
 
       this.swirl = new Mesh(
         new CircleGeometry(0.82, 36),
@@ -93,7 +129,7 @@ export class PropView {
   update(now: number): void {
     this.updateCheckpoints(now);
     this.updatePortal(now);
-    this.updateChest(now);
+    this.updateChests(now);
   }
 
   dispose(): void {
@@ -101,15 +137,22 @@ export class PropView {
     this.flagMaterialIdle.dispose();
     this.flagMaterialActive.dispose();
     this.swirlTexture.dispose();
+
+    for (const texture of this.signTextures) {
+      texture.dispose();
+    }
   }
 
-  /** A "árvore" de cada tema: cacto no deserto, coqueiro na praia. */
+  /** A "árvore" de cada tema: cacto no deserto e no castelo do Rei Cacto, coqueiro na praia, árvore seca no Dia das Bruxas. */
   private treeModel(): readonly VoxelBox[] {
     switch (this.theme) {
       case 'deserto':
+      case 'castelo-rei-cacto':
         return cactus(this.palette);
       case 'praia':
         return palm(this.palette);
+      case 'dia-das-bruxas':
+        return spookyTree(this.palette);
       default:
         return tree(this.palette);
     }
@@ -168,6 +211,12 @@ export class PropView {
         case 'crate':
           at(x, y, DECOR_Z, crate());
           break;
+        case 'balloons':
+          at(x, y, DECOR_Z, balloons());
+          break;
+        case 'pumpkin':
+          at(x, y, DECOR_Z + 0.3, pumpkin());
+          break;
         case 'spikes':
           // Bloco do terreno: ocupa a célula inteira, no plano do Pedro.
           at(x, y, 0, spikes());
@@ -182,7 +231,13 @@ export class PropView {
     }
 
     for (const sign of this.triggers.signs) {
-      at(this.space.x(sign.x), this.space.y(sign.y), SIGN_Z, signPost());
+      const hasText = sign.text.trim().length > 0;
+
+      at(this.space.x(sign.x), this.space.y(sign.y), SIGN_Z, signPost(hasText));
+
+      if (hasText) {
+        this.root.add(this.signLettering(sign));
+      }
     }
 
     for (const door of this.triggers.doors) {
@@ -223,33 +278,44 @@ export class PropView {
   private updatePortal(now: number): void {
     const portal = this.triggers.portal;
 
-    if (!portal || !this.portal || !this.swirl) {
+    if (!portal || !this.portal) {
       return;
     }
 
     this.portal.visible = !portal.isLocked;
-    this.swirl.rotation.z = -now / 250;
+
+    if (this.swirl) {
+      this.swirl.rotation.z = -now / 250;
+    }
+
+    if (this.goalFlag) {
+      // Herói no mastro: a bandeira desce até lá embaixo; antes, só balança ao vento.
+      if (!portal.isOpen && !portal.isLocked && this.goalReachedAt === null) {
+        this.goalReachedAt = now;
+      }
+
+      const lowering = this.goalReachedAt === null ? 0 : Math.min(1, (now - this.goalReachedAt) / GOAL_FLAG_LOWER_MS);
+
+      this.goalFlag.position.y = GOAL_FLAG_TOP - (GOAL_FLAG_TOP - GOAL_FLAG_BOTTOM) * lowering;
+      this.goalFlag.rotation.y = Math.sin(now / 300) * 0.18;
+    }
 
     const opening = portal.openedAt === null ? 1 : Math.min(1, (now - portal.openedAt) / PORTAL_OPEN_MS);
     this.portal.scale.setScalar(backOut(opening));
   }
 
-  private updateChest(now: number): void {
-    const chest = this.triggers.chest;
+  private updateChests(now: number): void {
+    this.triggers.chests.forEach((chest, index) => {
+      const view = this.chests[index] ?? this.buildChest();
 
-    if (!chest) {
-      return;
-    }
+      this.chests[index] = view;
 
-    if (!this.chest) {
-      this.chest = this.buildChest();
-    }
+      const drop = Math.min(1, (now - chest.droppedAt) / CHEST_DROP_MS);
+      const opened = chest.openedAt === null ? 0 : Math.min(1, (now - chest.openedAt) / LID_OPEN_MS);
 
-    const drop = Math.min(1, (now - chest.droppedAt) / CHEST_DROP_MS);
-    const opened = chest.openedAt === null ? 0 : Math.min(1, (now - chest.openedAt) / LID_OPEN_MS);
-
-    this.chest.root.position.set(this.space.x(chest.x), this.space.y(chest.groundY) + (1 - bounceOut(drop)) * CHEST_DROP_HEIGHT, 0);
-    this.chest.lid.rotation.x = -opened * 1.9;
+      view.root.position.set(this.space.x(chest.x), this.space.y(chest.groundY) + (1 - bounceOut(drop)) * CHEST_DROP_HEIGHT, 0);
+      view.lid.rotation.x = -opened * 1.9;
+    });
   }
 
   private buildChest(): { readonly root: Group; readonly lid: Group } {
@@ -292,6 +358,33 @@ export class PropView {
     mesh.receiveShadow = true;
 
     return mesh;
+  }
+
+  /** As letras da placa, pintadas numa textura e coladas na frente da tábua. */
+  private signLettering(sign: Sign): Mesh {
+    const height = Math.round((SIGN_TEXTURE_WIDTH * SIGN_TEXT_HEIGHT) / SIGN_TEXT_WIDTH);
+    const canvas = createCanvas(SIGN_TEXTURE_WIDTH, height);
+
+    paintSignText(context2d(canvas), sign.text, { x: 0, y: 0, width: SIGN_TEXTURE_WIDTH, height }, SIGN_TEXT_MIN_FONT);
+
+    const texture = new CanvasTexture(canvas);
+
+    texture.colorSpace = SRGBColorSpace;
+    this.signTextures.push(texture);
+
+    const lettering = new Mesh(
+      new PlaneGeometry(SIGN_TEXT_WIDTH, SIGN_TEXT_HEIGHT),
+      new MeshStandardMaterial({ map: texture, transparent: true, roughness: 0.9 }),
+    );
+
+    lettering.name = 'texto-da-placa';
+    lettering.position.set(
+      this.space.x(sign.x),
+      this.space.y(sign.y) + SIGN_BOARD.centerY,
+      SIGN_Z + SIGN_BOARD.depth / 2 + 0.006,
+    );
+
+    return lettering;
   }
 
   private voxelMesh(parts: readonly VoxelBox[]): Mesh {
@@ -396,6 +489,35 @@ function snowman(): readonly VoxelBox[] {
   ];
 }
 
+/** Árvore seca do Dia das Bruxas: tronco torto, galhos sem folha e duas folhinhas laranja que sobraram. */
+function spookyTree(palette: ThemePalette): readonly VoxelBox[] {
+  const bark = palette.trunk;
+
+  return [
+    box(0, 0.9, 0, 0.4, 1.8, 0.4, bark),
+    box(0.1, 2.0, 0, 0.3, 0.6, 0.3, darken(bark, 0.1)),
+    box(-0.45, 1.7, 0, 0.6, 0.16, 0.16, bark),
+    box(-0.78, 1.95, 0, 0.16, 0.5, 0.16, bark),
+    box(0.5, 2.2, 0, 0.6, 0.14, 0.14, bark),
+    box(0.82, 2.45, 0, 0.14, 0.4, 0.14, bark),
+    box(0.15, 2.45, 0, 0.14, 0.4, 0.14, bark),
+    box(-0.78, 2.25, 0, 0.18, 0.12, 0.12, palette.foliage),
+    box(0.82, 2.7, 0, 0.16, 0.12, 0.12, palette.foliage),
+  ];
+}
+
+/** Abóbora de enfeite: gomos laranja, cabinho verde e a cara de lanterna acesa na frente. */
+function pumpkin(): readonly VoxelBox[] {
+  return [
+    box(0, 0.24, 0, 0.62, 0.42, 0.52, '#ff8a1f'),
+    box(0, 0.24, 0, 0.46, 0.48, 0.58, '#ff9a33'),
+    box(0, 0.52, 0, 0.08, 0.14, 0.08, '#5a8a2e'),
+    box(-0.11, 0.3, 0.295, 0.1, 0.08, 0.01, '#ffe066'),
+    box(0.11, 0.3, 0.295, 0.1, 0.08, 0.01, '#ffe066'),
+    box(0, 0.16, 0.295, 0.28, 0.06, 0.01, '#ffe066'),
+  ];
+}
+
 function toadstool(): readonly VoxelBox[] {
   return [
     box(0, 0.16, 0, 0.16, 0.32, 0.16, '#fff3d6'),
@@ -474,6 +596,34 @@ function crate(): readonly VoxelBox[] {
 }
 
 /**
+ * Cacho de balões: um pesinho no chão, três barbantes e os balões vermelho,
+ * amarelo e azul lá em cima, cada um com o nozinho embaixo e um brilho.
+ */
+function balloons(): readonly VoxelBox[] {
+  const string = '#f4f1e8';
+  const parts: VoxelBox[] = [box(0, 0.06, 0, 0.22, 0.12, 0.22, '#8d8aa6')];
+  const bunch = [
+    { x: -0.24, top: 1.45, color: BALLOON_COLORS[0] },
+    { x: 0, top: 1.7, color: BALLOON_COLORS[1] },
+    { x: 0.24, top: 1.45, color: BALLOON_COLORS[2] },
+  ];
+
+  for (const balloon of bunch) {
+    const stringHeight = balloon.top - 0.12;
+
+    parts.push(
+      box(balloon.x / 2, 0.12 + stringHeight / 2, 0, 0.03, stringHeight, 0.03, string),
+      box(balloon.x, balloon.top + 0.02, 0, 0.08, 0.06, 0.08, darken(balloon.color, 0.2)),
+      box(balloon.x, balloon.top + 0.25, 0, 0.36, 0.42, 0.36, balloon.color),
+      box(balloon.x, balloon.top + 0.25, 0, 0.26, 0.5, 0.26, balloon.color),
+      box(balloon.x - 0.08, balloon.top + 0.36, 0.17, 0.07, 0.1, 0.03, lighten(balloon.color, 0.45)),
+    );
+  }
+
+  return parts;
+}
+
+/**
  * Escada, patamar e o pé do meio do escorregador, a partir do pé da escada.
  * A rampa inclinada é desenhada à parte (`PropView.slideRamp`).
  */
@@ -522,12 +672,39 @@ function spikes(): readonly VoxelBox[] {
   return parts;
 }
 
-function signPost(): readonly VoxelBox[] {
+/** Poste com a tábua; sem texto, duas riscas fazem as vezes das letras. */
+function signPost(hasText: boolean): readonly VoxelBox[] {
+  const { width, height, centerY, depth } = SIGN_BOARD;
+  const post = box(0, 0.45, 0, 0.12, 0.9, 0.12, '#8a5a33');
+  const board = box(0, centerY, 0, width, height, depth, '#d9a066');
+  const frame = box(0, centerY, -0.01, width + 0.08, height + 0.08, depth, '#8a5a33');
+
+  if (hasText) {
+    return [post, frame, board];
+  }
+
   return [
-    box(0, 0.45, 0, 0.12, 0.9, 0.12, '#8a5a33'),
-    box(0, 0.95, 0, 0.9, 0.5, 0.1, '#d9a066'),
-    box(0, 0.95, 0.055, 0.6, 0.06, 0.01, '#8a5a33'),
-    box(0, 0.85, 0.055, 0.5, 0.06, 0.01, '#8a5a33'),
+    post,
+    frame,
+    board,
+    box(0, centerY + 0.1, depth / 2 + 0.005, width * 0.66, 0.06, 0.01, '#8a5a33'),
+    box(0, centerY - 0.1, depth / 2 + 0.005, width * 0.55, 0.06, 0.01, '#8a5a33'),
+  ];
+}
+
+/** Cano mágico: tubo verde com a boca mais larga em cima e a entrada escura na frente. */
+function warpPipe(): readonly VoxelBox[] {
+  const green = '#2fae4e';
+  const dark = '#1f7a34';
+  const shine = '#7ee08f';
+
+  return [
+    box(0, 0.7, 0, 0.78, 1.4, 0.6, green),
+    box(-0.24, 0.7, 0.305, 0.08, 1.4, 0.01, shine),
+    box(0, 1.55, 0, 1.0, 0.36, 0.72, green),
+    box(-0.32, 1.55, 0.365, 0.1, 0.36, 0.01, shine),
+    box(0, 1.55, 0.37, 1.0, 0.04, 0.01, dark),
+    box(0, 0.62, 0.305, 0.5, 1.0, 0.02, '#123d1c'),
   ];
 }
 
@@ -584,6 +761,68 @@ function portalFrame(): readonly VoxelBox[] {
     box(1.05, 0.08, 0, 0.6, 0.16, 0.7, darken(stone, 0.2)),
     box(0, 2.45, 0.31, 0.3, 0.2, 0.02, '#ffe066'),
   ];
+}
+
+/**
+ * Castelo do fim da fase: duas torres com ameias e telhado vermelho, a muralha
+ * por cima do portão e a bandeira no alto. O portão tem a largura do arco do
+ * portal, para o redemoinho caber nele do mesmo jeito.
+ */
+function castleFrame(): readonly VoxelBox[] {
+  const wall = '#9aa3b5';
+  const tower = darken(wall, 0.12);
+  const roof = '#e8343a';
+  const towers = [-1, 1].flatMap((side) => [
+    box(side * 1.3, 1.5, 0, 0.72, 3, 0.8, tower),
+    box(side * 1.3, 3.12, 0, 0.84, 0.24, 0.9, darken(tower, 0.15)),
+    box(side * 1.3, 3.42, 0, 0.6, 0.36, 0.66, roof),
+    box(side * 1.3, 3.74, 0, 0.32, 0.28, 0.36, roof),
+    box(side * 1.3, 2.2, 0.41, 0.18, 0.3, 0.02, '#2a2350'),
+    box(side * 1.3, 0.08, 0, 0.9, 0.16, 0.95, darken(wall, 0.25)),
+  ]);
+  const battlements = [-0.6, 0, 0.6].map((x) => box(x, 3.06, 0, 0.3, 0.22, 0.6, wall));
+
+  return [
+    ...towers,
+    box(0, 2.62, 0, 1.9, 0.76, 0.6, wall),
+    ...battlements,
+    box(0, 2.3, 0.31, 1.6, 0.06, 0.02, lighten(wall, 0.25)),
+    box(0, 3.72, 0, 0.06, 1.1, 0.06, '#e6e8f0'),
+    box(0.24, 4.05, 0, 0.42, 0.3, 0.04, '#ffd23f'),
+  ];
+}
+
+/**
+ * Mastro da bandeira final: base de pedra de um bloco, mastro branco com a
+ * altura de cinco blocos e a bola dourada no alto. Os pés ficam em y = 0.
+ */
+function goalPole(): readonly VoxelBox[] {
+  return [
+    box(0, 0.2, 0, 0.9, 0.4, 0.9, '#6b6f80'),
+    box(0, 0.44, 0, 0.7, 0.08, 0.7, '#8a8fa8'),
+    box(0, GOAL_POLE_HEIGHT / 2 + 0.24, 0, 0.12, GOAL_POLE_HEIGHT - 0.48, 0.12, '#e6e8f0'),
+    box(0, GOAL_POLE_HEIGHT, 0, 0.3, 0.3, 0.3, '#ffd23f'),
+    box(-0.06, GOAL_POLE_HEIGHT + 0.06, 0.15, 0.08, 0.08, 0.01, '#fff6c2'),
+  ];
+}
+
+/** O pano xadrez preto e branco, preso à esquerda do mastro. O centro dele fica em y = 0. */
+function checkeredFlag(): readonly VoxelBox[] {
+  const columns = 5;
+  const rows = 4;
+  const cell = 0.18;
+  const squares: VoxelBox[] = [];
+
+  for (let row = 0; row < rows; row += 1) {
+    for (let column = 0; column < columns; column += 1) {
+      const x = -0.08 - cell / 2 - column * cell;
+      const y = (rows / 2 - row - 0.5) * cell;
+
+      squares.push(box(x, y, 0, cell, cell, 0.04, (row + column) % 2 === 0 ? '#1a1a2e' : '#ffffff'));
+    }
+  }
+
+  return squares;
 }
 
 /** Redemoinho do portal: espiral colorida num disco, girando no jogo. */

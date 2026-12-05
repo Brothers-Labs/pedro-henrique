@@ -11,7 +11,7 @@ import { RenderMode, ServerRoute } from '@angular/ssr';
 const PRERENDERED_PATHS: readonly string[] = [
   '',
   'falar',
-  'desenhos',
+  'pedro-paint',
   'galeria',
   'historia',
   'ideias',

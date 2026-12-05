@@ -13,9 +13,21 @@ export const COLLISION = {
 export type Collision = (typeof COLLISION)[keyof typeof COLLISION];
 
 /** Blocos fixos desenhados como parte do terreno. */
-export type TerrainMaterial = TerrainType | 'platform' | 'cloud';
+export type TerrainMaterial = TerrainType | 'platform' | 'cloud' | 'rainbow-bridge';
 
-const TERRAIN_MATERIAL_LIST: readonly TerrainMaterial[] = ['ground', 'stone', 'ice', 'sand', 'wood', 'pipe', 'platform', 'cloud'];
+const TERRAIN_MATERIAL_LIST: readonly TerrainMaterial[] = [
+  'ground',
+  'stone',
+  'ice',
+  'sand',
+  'wood',
+  'pipe',
+  'desert-mountain',
+  'rainbow-block',
+  'platform',
+  'cloud',
+  'rainbow-bridge',
+];
 
 const TERRAIN_MATERIALS: ReadonlySet<LevelObjectType> = new Set<LevelObjectType>(TERRAIN_MATERIAL_LIST);
 
@@ -48,7 +60,8 @@ export class TileGrid {
     const grid = new TileGrid(blueprint.width, blueprint.height);
 
     for (const object of blueprint.objects) {
-      if (object.type === 'cannon') grid.setCollision(object.x, object.y, COLLISION.solid);
+      // O canhão, o bloco do bastão de fogo e a armadilha de fogo são firmes: dá para subir neles.
+      if (object.type === 'cannon' || object.type === 'fire-bar' || object.type === 'fire-trap') grid.setCollision(object.x, object.y, COLLISION.solid);
       if (isTerrainMaterial(object.type) && grid.contains(object.x, object.y)) {
         const index = grid.index(object.x, object.y);
 

@@ -41,6 +41,12 @@ describe('Validador de alcance', () => {
     expect(analyzeReachability(wall.build(META)).isPortalReachable).toBeTrue();
   });
 
+  it('atravessa de plataforma de esqueleto um buraco largo demais para o pulo', () => {
+    const builder = flatLevel().clearColumns(15, 24).add('skeleton-platform', 15, 12).add('portal', 35, 11);
+
+    expect(analyzeReachability(builder.build(META)).isPortalReachable).toBeTrue();
+  });
+
   it('trata a lava como perigo, e não como chão', () => {
     const builder = flatLevel().clearColumns(15, 24).fill('lava', 15, 24, 12, 12).add('portal', 35, 11);
 
@@ -61,6 +67,15 @@ describe('Validador de alcance', () => {
       .add('portal', 35, 11);
 
     expect(analyzeReachability(builder.build(META)).isPortalReachable).toBeTrue();
+  });
+
+  it('atravessa canos ligados pela mesma letra, mas cano não leva a porta', () => {
+    const wall = (): LevelBuilder => flatLevel().fill('stone', 20, 21, 0, 11).add('portal', 35, 11);
+
+    expect(analyzeReachability(wall().add('warp-pipe', 18, 11, { pair: 'B' }).add('warp-pipe', 25, 11, { pair: 'B' }).build(META)).isPortalReachable)
+      .toBeTrue();
+    expect(analyzeReachability(wall().add('warp-pipe', 18, 11, { pair: 'B' }).add('door', 25, 11, { pair: 'B' }).build(META)).isPortalReachable)
+      .toBeFalse();
   });
 
   it('aponta moedas fora de alcance', () => {

@@ -1,0 +1,219 @@
+@use 'mixins' as *;
+
+/**
+ * No celular tudo empilha, com a folha primeiro. No monitor a caixa de
+ * ferramentas fica à esquerda da folha, como nos programas de pintura.
+ */
+.studio {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+
+  @include from($breakpoint-lg) {
+    display: grid;
+    grid-template-columns: 20rem minmax(0, 1fr);
+    grid-template-areas:
+      'toolbox paper'
+      'toolbox history'
+      'toolbox papers'
+      'toolbox keep';
+    align-items: start;
+    gap: var(--space-4) var(--space-5);
+  }
+
+  &__paper {
+    position: relative;
+
+    @include from($breakpoint-lg) {
+      grid-area: paper;
+    }
+  }
+
+  /**
+   * `touch-action: none` impede o dedo de rolar a página enquanto pinta —
+   * sem isso, não dá para pintar no celular.
+   */
+  &__canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 10;
+    border: 3px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    background: #ffffff;
+    box-shadow: var(--shadow-md);
+    touch-action: none;
+    cursor: crosshair;
+  }
+
+  /* Mesma posição e tamanho do quadro, por cima, sem receber toques. */
+  &__preview {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    border: 3px solid transparent;
+    border-radius: var(--radius-md);
+    pointer-events: none;
+  }
+
+  &__mirror-line {
+    position: absolute;
+    inset-block: 3px;
+    left: 50%;
+    border-left: 3px dashed var(--color-purple);
+    opacity: 0.6;
+    pointer-events: none;
+  }
+
+  &__hint {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: var(--text-lg);
+    color: var(--text-soft);
+    text-align: center;
+    pointer-events: none;
+  }
+
+  &__hint-emoji {
+    font-size: 2.5rem;
+    line-height: 1;
+    animation: float-soft 3s ease-in-out infinite;
+
+    @include reduced-motion {
+      animation: none;
+    }
+  }
+
+  &__history {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+
+    @include from($breakpoint-lg) {
+      grid-area: history;
+    }
+  }
+
+  &__papers {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+
+    @include from($breakpoint-lg) {
+      grid-area: papers;
+    }
+  }
+
+  /* O papel na mesa não é indicado só pela cor: ganha anel também. */
+  &__paper-tab {
+    @include touch-target;
+
+    min-width: 2.75rem;
+    padding: var(--space-2);
+    border: 3px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    background: var(--surface-card);
+    font-family: var(--font-display);
+    font-size: var(--text-base);
+    font-weight: 700;
+    color: var(--text-strong);
+
+    &--active {
+      background: var(--color-mint);
+      color: var(--text-on-color);
+      box-shadow: 0 0 0 3px var(--color-purple);
+    }
+  }
+
+  &__action {
+    @include touch-target;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    flex: 1 1 auto;
+    padding: var(--space-2) var(--space-3);
+    border: 3px solid var(--border-strong);
+    border-radius: var(--radius-pill);
+    background: var(--surface-card);
+    font-family: var(--font-display);
+    font-size: var(--text-sm);
+    font-weight: 700;
+    color: var(--text-strong);
+    transition: transform var(--transition-fast);
+
+    @include hover-enabled {
+      transform: translateY(-2px);
+    }
+
+    &:active:not(:disabled) {
+      transform: scale(0.96);
+    }
+
+    &--warning {
+      background: var(--color-orange);
+      color: var(--text-on-color);
+    }
+
+    &:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    @include reduced-motion {
+      transition: none;
+
+      &:active:not(:disabled) {
+        transform: none;
+      }
+    }
+  }
+
+  &__toolbox {
+    display: block;
+
+    @include from($breakpoint-lg) {
+      grid-area: toolbox;
+      position: sticky;
+      top: calc(var(--header-height) + var(--space-4));
+    }
+  }
+}
+
+/* Guardar ------------------------------------------------------------------ */
+.keep {
+  @include card-surface;
+
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+
+  @include from($breakpoint-lg) {
+    grid-area: keep;
+  }
+
+  &__field {
+    min-width: 0;
+  }
+
+  &__actions {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+
+    @include from($breakpoint-sm) {
+      flex-direction: row;
+    }
+  }
+}

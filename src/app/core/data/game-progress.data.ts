@@ -163,6 +163,39 @@ export const GAME_CATALOG: readonly GameDefinition[] = [
     challengesPerLevel: 3,
     tracksAccuracy: false,
   },
+  {
+    id: 'pedro-sprunks',
+    label: 'Pedro Sprunks',
+    emoji: '🎵',
+    color: 'pink',
+    /** Cada banda completa e diferente conta como um desafio da jornada. */
+    tagline: 'Monte a banda tocando nos bonecos e crie os seus personagens.',
+    unit: 'desafio',
+    challengesPerLevel: 3,
+    tracksAccuracy: false,
+  },
+  {
+    id: 'pedro-pedrere',
+    label: 'Pedro Pedrerê',
+    emoji: '🤸',
+    color: 'yellow',
+    /** Fase vencida, corrida no pódio ou pula-pula acima da meta contam como desafio vencido. */
+    tagline: 'Aventuras, pula-pula, corrida, personagem e modo maker.',
+    unit: 'desafio',
+    challengesPerLevel: 3,
+    tracksAccuracy: false,
+  },
+  {
+    id: 'pedro-harbor',
+    label: 'Pedro Harbor',
+    emoji: '⚓',
+    color: 'blue',
+    /** Cada pedido entregue na cozinha e cada reforma do porto contam como um desafio vencido. */
+    tagline: 'Junte itens, cozinhe pedidos e reforme o porto.',
+    unit: 'desafio',
+    challengesPerLevel: 3,
+    tracksAccuracy: false,
+  },
 ];
 
 const CATALOG_BY_ID = new Map(GAME_CATALOG.map((game) => [game.id, game]));

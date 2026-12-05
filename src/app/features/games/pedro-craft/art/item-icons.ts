@@ -1,3 +1,6 @@
+import { paintCharacterIcon } from '../../pedro-maker/art/texture-catalog';
+import { DEFAULT_LOOK, paletteFor } from '../../pedro-maker/config/character.config';
+import type { HeroId } from '../../pedro-maker/models/progress.model';
 import { context2d, createCanvas, darken, lighten, OUTLINE } from '../../pedro-maker/art/canvas';
 import type { CraftCatalog } from '../content/craft-catalog';
 import type { BlockDefinition, IconShape, ItemIcon } from '../models/content.model';
@@ -13,6 +16,9 @@ import { paintTile, TILE_SIZE } from './craft-tiles';
 
 const HANDLE = '#8a5a32';
 const SPRITE_SIZE = 16;
+
+/** Espessura do tapete no ícone: mais grosso que no mundo, para a beirada colorida aparecer na barra. */
+const CARPET_ICON_HEIGHT = 3 / 16;
 
 type Pixel = (x: number, y: number, color: string) => void;
 
@@ -87,6 +93,48 @@ const SPRITES: Readonly<Record<IconShape, (brush: SpriteBrush, colors: readonly 
     brush.pixel(6, 7, lighten(skin ?? '#e53935', 0.4));
     brush.line(8, 2, 8, 4, HANDLE, 1);
     brush.rect(9, 2, 3, 2, leaf ?? '#4caf50');
+  },
+  hamburger: (brush, [bun, patty, lettuce]) => {
+    brush.rect(3, 3, 10, 4, bun ?? '#d9953f');
+    brush.rect(2, 5, 12, 2, bun ?? '#d9953f');
+    for (const x of [5, 8, 11]) {
+      brush.pixel(x, 4, '#fff3d6');
+    }
+    brush.rect(2, 7, 12, 1, lettuce ?? '#4caf50');
+    brush.rect(2, 8, 12, 3, patty ?? '#6b3a1f');
+    brush.rect(3, 11, 10, 2, bun ?? '#d9953f');
+  },
+  fries: (brush, [potato, box]) => {
+    for (const [x, top] of [[4, 3], [6, 2], [8, 3], [10, 2], [11, 4]] as const) {
+      brush.rect(x, top, 1, 6, potato ?? '#ffd23f');
+    }
+    brush.rect(3, 7, 10, 7, box ?? '#e53935');
+    brush.rect(4, 8, 8, 1, lighten(box ?? '#e53935', 0.3));
+  },
+  /** A cadeira de lado: encosto alto, assento e pernas, na cor do bloco de que ela é feita. */
+  chair: (brush, [body, shine]) => {
+    const color = body ?? '#c08a50';
+
+    brush.rect(4, 2, 2, 12, color);
+    brush.rect(4, 8, 9, 2, color);
+    brush.rect(11, 10, 2, 4, color);
+    brush.line(5, 3, 5, 6, shine ?? lighten(color, 0.35), 1);
+  },
+  /** A bolinha das criaturas (Verity, Falsity, Cruelty, Lovity): corpo, bochecha e boca nas cores dela. */
+  blob: (brush, [skin, cheek, mouth]) => {
+    const body = skin ?? '#ffc23a';
+
+    brush.disc(8, 9, 6, body);
+    brush.rect(4, 13, 8, 2, darken(body, 0.15));
+    brush.rect(5, 6, 2, 2, '#1f1f1f');
+    brush.rect(9, 6, 2, 2, '#1f1f1f');
+    brush.pixel(5, 6, '#ffffff');
+    brush.pixel(9, 6, '#ffffff');
+    brush.rect(3, 9, 2, 1, cheek ?? lighten(body, 0.3));
+    brush.rect(11, 9, 2, 1, cheek ?? lighten(body, 0.3));
+    brush.rect(6, 10, 4, 1, mouth ?? '#1f1f1f');
+    brush.pixel(5, 9, mouth ?? '#1f1f1f');
+    brush.pixel(10, 9, mouth ?? '#1f1f1f');
   },
   bread: (brush, [crust, top]) => {
     brush.rect(2, 7, 12, 6, crust ?? '#d9953f');
@@ -232,6 +280,67 @@ const SPRITES: Readonly<Record<IconShape, (brush: SpriteBrush, colors: readonly 
     brush.rect(4, 10, 2, 2, gem ?? '#e53935');
     brush.rect(10, 10, 2, 2, gem ?? '#3fa3f5');
   },
+  gem: (brush, [face, shine]) => {
+    const color = face ?? '#4fe3e0';
+
+    brush.rect(5, 3, 6, 2, lighten(color, 0.25));
+    brush.rect(3, 5, 10, 2, color);
+    for (let row = 0; row < 4; row += 1) {
+      brush.rect(4 + row, 7 + row, 8 - row * 2, 1, darken(color, 0.15));
+    }
+    brush.pixel(6, 4, shine ?? '#ffffff');
+    brush.pixel(5, 6, shine ?? '#ffffff');
+  },
+  train: (brush, [boiler, cab, wheel]) => {
+    const body = boiler ?? '#e53935';
+
+    brush.rect(2, 7, 8, 4, body);
+    brush.rect(3, 4, 2, 3, '#2b2b2b');
+    brush.rect(9, 4, 5, 7, cab ?? '#2f8fe0');
+    brush.rect(10, 5, 3, 2, '#d6f1ff');
+    brush.rect(1, 11, 14, 1, darken(body, 0.35));
+    brush.pixel(1, 8, '#fff3b0');
+    for (const x of [4, 8, 12]) {
+      brush.disc(x, 13, 1.6, wheel ?? '#3d3d45');
+    }
+  },
+  golem: (brush, [iron, vines, nose]) => {
+    const body = iron ?? '#d9d4c7';
+
+    brush.rect(5, 1, 6, 5, body);
+    brush.rect(3, 6, 10, 5, body);
+    brush.rect(1, 6, 2, 8, darken(body, 0.12));
+    brush.rect(13, 6, 2, 8, darken(body, 0.12));
+    brush.rect(4, 11, 3, 4, body);
+    brush.rect(9, 11, 3, 4, body);
+    brush.rect(6, 3, 1, 1, '#1f1f1f');
+    brush.rect(9, 3, 1, 1, '#1f1f1f');
+    brush.rect(7, 3, 2, 3, nose ?? '#c9b8a3');
+    brush.line(5, 7, 5, 10, vines ?? '#5f8f3a');
+    brush.line(11, 8, 10, 10, vines ?? '#5f8f3a');
+  },
+  flint: (brush, [stone, edge]) => {
+    const body = stone ?? '#4a4c55';
+
+    for (let row = 0; row < 9; row += 1) {
+      const width = row < 5 ? 3 + row : 11 - row;
+
+      brush.rect(8 - Math.ceil(width / 2), 3 + row, width, 1, row % 3 === 0 ? darken(body, 0.15) : body);
+    }
+    brush.line(6, 4, 9, 7, edge ?? '#9a9ca6');
+  },
+  'flint-and-steel': (brush, [steel, stone]) => {
+    const ring = steel ?? '#c9ced6';
+
+    brush.rect(2, 3, 8, 2, ring);
+    brush.rect(2, 5, 2, 6, ring);
+    brush.rect(2, 11, 8, 2, darken(ring, 0.15));
+    brush.pixel(3, 4, lighten(ring, 0.3));
+    brush.rect(10, 7, 4, 5, stone ?? '#4a4c55');
+    brush.rect(11, 6, 2, 1, stone ?? '#4a4c55');
+    brush.pixel(9, 5, '#ffcf3f');
+    brush.pixel(8, 6, '#ff8c1a');
+  },
   cane: (brush, [stalk, leaf]) => {
     for (const x of [5, 10]) {
       brush.line(x, 14, x, 2, stalk ?? '#9ccc65', 2);
@@ -253,6 +362,8 @@ export function paintItemIcon(catalog: CraftCatalog, itemId: string, size: numbe
 
   if (icon.type === 'block') {
     paintBlockIcon(context, catalog.block(icon.block), size);
+  } else if (icon.type === 'hero') {
+    paintHeroIcon(context, icon.hero, size);
   } else {
     context.drawImage(paintSprite(icon.shape, icon.colors), 0, 0, size, size);
   }
@@ -260,20 +371,41 @@ export function paintItemIcon(catalog: CraftCatalog, itemId: string, size: numbe
   return canvas;
 }
 
-/** Bloco inteiro em perspectiva; planta, tocha e água ficam de frente, como aparecem no mundo. */
+/** O retrato do herói do Maker, centralizado no quadrado do ícone e com a suavização ligada: é desenho, não pixel. */
+function paintHeroIcon(context: CanvasRenderingContext2D, hero: HeroId, size: number): void {
+  const portrait = paintCharacterIcon(paletteFor(DEFAULT_LOOK, hero), 2);
+  const scale = size / Math.max(portrait.width, portrait.height);
+  const width = portrait.width * scale;
+  const height = portrait.height * scale;
+
+  context.imageSmoothingEnabled = true;
+  context.drawImage(portrait, (size - width) / 2, (size - height) / 2, width, height);
+  context.imageSmoothingEnabled = false;
+}
+
+/** O meio bloco aparece no ícone com a metade da altura do bloco inteiro. */
+const HALF_ICON_HEIGHT = 0.5;
+
+/**
+ * Bloco inteiro em perspectiva; o tapete e o meio bloco são a mesma peça, só que mais baixos.
+ * Planta, tocha, água, trilho e linha ficam de frente, como a criança os reconhece.
+ */
 function paintBlockIcon(context: CanvasRenderingContext2D, block: BlockDefinition, size: number): void {
   const side = tileCanvas(block, 'side');
 
-  if (block.shape === 'cross' || block.shape === 'torch' || block.shape === 'liquid') {
+  if (block.shape === 'cross' || block.shape === 'torch' || block.shape === 'liquid' || block.shape === 'rail' || block.shape === 'wire') {
     context.drawImage(side, 0, 0, size, size);
     return;
   }
 
   const unit = size / TILE_SIZE;
+  const height = block.shape === 'carpet' ? CARPET_ICON_HEIGHT : block.shape === 'half' ? HALF_ICON_HEIGHT : 1;
+  // A peça baixa desce para o meio do ícone, em vez de ficar grudada no alto.
+  const drop = ((1 - height) * size) / 4;
   const faces: readonly (readonly [HTMLCanvasElement, readonly number[], string | null])[] = [
-    [tileCanvas(block, 'top'), [unit / 2, unit / 4, -unit / 2, unit / 4, size / 2, 0], null],
-    [side, [unit / 2, unit / 4, 0, unit / 2, 0, size / 4], 'rgba(0, 0, 0, 0.18)'],
-    [side, [unit / 2, -unit / 4, 0, unit / 2, size / 2, size / 2], 'rgba(0, 0, 0, 0.34)'],
+    [tileCanvas(block, 'top'), [unit / 2, unit / 4, -unit / 2, unit / 4, size / 2, drop], null],
+    [side, [unit / 2, unit / 4, 0, (unit / 2) * height, 0, size / 4 + drop], 'rgba(0, 0, 0, 0.18)'],
+    [side, [unit / 2, -unit / 4, 0, (unit / 2) * height, size / 2, size / 2 + drop], 'rgba(0, 0, 0, 0.34)'],
   ];
 
   for (const [tile, [a, b, c, d, e, f], shade] of faces) {

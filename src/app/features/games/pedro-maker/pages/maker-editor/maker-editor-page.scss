@@ -220,11 +220,13 @@ $side-layout: '(min-width: #{$breakpoint-lg}), #{$short-landscape}';
   }
 }
 
+/* Cada aba tem a cor dela no arco-íris: uma faixa embaixo e, aberta, o fundo todo. */
 .category {
   padding: 0.3rem 0.6rem;
   border: 3px solid maker.$ink;
   border-radius: 0.7rem;
   background: #ffffff;
+  box-shadow: inset 0 -0.35rem 0 var(--tab-color, transparent);
   color: maker.$ink;
   font-size: var(--text-xs);
   font-weight: 800;
@@ -232,8 +234,8 @@ $side-layout: '(min-width: #{$breakpoint-lg}), #{$short-landscape}';
   white-space: nowrap;
 
   &--active {
-    background: #3fa3f5;
-    color: #ffffff;
+    background: var(--tab-color, #3fa3f5);
+    box-shadow: inset 0 0 0 2px #ffffff;
   }
 
   &:focus-visible {
@@ -257,8 +259,18 @@ $side-layout: '(min-width: #{$breakpoint-lg}), #{$short-landscape}';
   border-radius: 0.8rem;
   background: #ffffff;
   color: maker.$ink;
-  touch-action: none;
+  /*
+   * As peças cobrem quase toda a paleta: o dedo precisa rolá-la no tablet.
+   * O navegador rola na direção da lista e entrega o resto do gesto para o
+   * arraste, que segue na direção da grade — acima da fileira no celular em
+   * pé, à direita da coluna lateral.
+   */
+  touch-action: pan-x;
   user-select: none;
+
+  @media #{$side-layout} {
+    touch-action: pan-y;
+  }
 
   &--active {
     background: #d3f7ea;
@@ -303,6 +315,12 @@ $side-layout: '(min-width: #{$breakpoint-lg}), #{$short-landscape}';
 
 .selection__header {
   justify-content: space-between;
+}
+
+/* Os botões que mexem em todas as surpresas da fase ficam separados dos da peça. */
+.selection__row--all {
+  padding-top: 0.4rem;
+  border-top: 2px dashed rgba(42, 35, 80, 0.25);
 }
 
 .selection__field {
@@ -396,4 +414,14 @@ $side-layout: '(min-width: #{$breakpoint-lg}), #{$short-landscape}';
 .result__star--empty {
   filter: grayscale(1);
   opacity: 0.4;
+}
+
+/* Aba Telas: o emoji grande no lugar do ícone da peça. */
+.screen-choice__emoji {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  font-size: 2rem;
+  line-height: 1;
 }

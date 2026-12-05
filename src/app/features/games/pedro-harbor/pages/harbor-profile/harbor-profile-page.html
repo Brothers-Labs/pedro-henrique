@@ -1,0 +1,66 @@
+<section class="profile" aria-labelledby="titulo-perfil">
+  <header class="profile__header">
+    <span class="profile__avatar" aria-hidden="true">{{ profile().avatar }}</span>
+    <div>
+      <h2 id="titulo-perfil" class="profile__name">{{ profile().name }}</h2>
+      <p class="profile__level">Nível {{ level().level }} · {{ level().xpInLevel }} de {{ level().xpNeeded }} XP</p>
+      <progress
+        class="profile__xp"
+        [max]="level().xpNeeded"
+        [value]="level().xpInLevel"
+        [attr.aria-label]="'Experiência: ' + level().xpInLevel + ' de ' + level().xpNeeded"
+      ></progress>
+    </div>
+  </header>
+
+  <form class="profile__form" (submit)="saveName($event)">
+    <label class="profile__label" for="nome-perfil">Nome</label>
+    <div class="profile__row">
+      <input
+        id="nome-perfil"
+        class="profile__input"
+        type="text"
+        autocomplete="off"
+        [maxLength]="maxNameLength"
+        [value]="nameDraft()"
+        (input)="updateNameDraft($event)"
+      />
+      <button type="submit" class="profile__save">Salvar</button>
+    </div>
+    <p class="profile__status" aria-live="polite">
+      @switch (nameStatus()) {
+        @case ('saved') {
+          Nome salvo!
+        }
+        @case ('invalid') {
+          Escreva um nome com pelo menos uma letra.
+        }
+      }
+    </p>
+  </form>
+
+  <fieldset class="profile__avatars">
+    <legend class="profile__label">Rosto</legend>
+    @for (avatar of avatars; track avatar) {
+      <button
+        type="button"
+        class="profile__avatar-choice"
+        [attr.aria-pressed]="avatar === profile().avatar"
+        [attr.aria-label]="'Rosto ' + avatar"
+        (click)="chooseAvatar(avatar)"
+      >
+        {{ avatar }}
+      </button>
+    }
+  </fieldset>
+
+  <ul class="profile__stats" aria-label="Conquistas no porto">
+    @for (stat of stats(); track stat.label) {
+      <li class="profile__stat">
+        <span class="profile__stat-emoji" aria-hidden="true">{{ stat.emoji }}</span>
+        <span class="profile__stat-value">{{ stat.value }}</span>
+        <span class="profile__stat-label">{{ stat.label }}</span>
+      </li>
+    }
+  </ul>
+</section>

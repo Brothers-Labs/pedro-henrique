@@ -37,6 +37,7 @@ import { CraftHelp } from '../craft-help/craft-help';
 import { CraftHud, type PickupNotice } from '../craft-hud/craft-hud';
 import { CraftScreenPanel, type SlotRequest } from '../craft-screen-panel/craft-screen-panel';
 import { CraftTouchControls } from '../craft-touch-controls/craft-touch-controls';
+import { CraftTrioPanel } from '../craft-trio-panel/craft-trio-panel';
 
 type HostPhase = 'loading' | 'playing' | 'screen' | 'help' | 'paused' | 'error';
 
@@ -65,7 +66,7 @@ const MAX_PICKUPS = 3;
 @Component({
   selector: 'app-craft-game-host',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [CraftTouchControls, CraftHud, CraftScreenPanel, CraftHelp],
+  imports: [CraftTouchControls, CraftHud, CraftScreenPanel, CraftHelp, CraftTrioPanel],
   templateUrl: './craft-game-host.html',
   styleUrl: './craft-game-host.scss',
   host: {
@@ -107,6 +108,16 @@ export class CraftGameHost {
   protected readonly loadingProgress = signal(0);
   protected readonly errorMessage = signal('');
   protected readonly hud = signal<CraftHudState | null>(null);
+  /** A barra e a vida do Jogador 2, na metade direita da tela dividida. */
+  protected readonly partnerHud = signal<CraftHudState | null>(null);
+  /** A barra e a vida do Jogador 3, no quarto de baixo à esquerda. */
+  protected readonly thirdHud = signal<CraftHudState | null>(null);
+  /** Quantas crianças na mesma tela: decidido ao abrir o mundo, vale até sair dele. */
+  private readonly playerCount = signal<1 | 2 | 3>(1);
+  /** Duas ou três crianças: a tela divide. */
+  protected readonly isSplit = computed(() => this.playerCount() > 1);
+  /** Três crianças: a tela divide em quatro, e o quarto que sobra mostra o nome do mundo. */
+  protected readonly isTrio = computed(() => this.playerCount() === 3);
   protected readonly screen = signal<ScreenView | null>(null);
   protected readonly toast = signal<string | null>(null);
   protected readonly isHurt = signal(false);
@@ -122,7 +133,8 @@ export class CraftGameHost {
   protected readonly showsTouchControls = computed(() => {
     const mode = this.settingsService.settings().touchControls;
 
-    return mode === 'sempre' || (mode === 'automatico' && isTouchDevice());
+    // Na tela dividida cada criança tem o seu controle: os botões de toque cobririam as duas vistas.
+    return !this.isSplit() && (mode === 'sempre' || (mode === 'automatico' && isTouchDevice()));
   });
 
   protected readonly showsMouseHint = computed(
@@ -350,6 +362,11 @@ export class CraftGameHost {
   private async start(): Promise<void> {
     try {
       const { launchCraftGame } = await import('../../engine/launch-craft');
+      const settings = this.settingsService.settings();
+      const partner = settings.players >= 2 ? settings.partnerHero : null;
+      const third = settings.players === 3 ? settings.thirdHero : null;
+
+      this.playerCount.set(settings.players);
 
       this.session = this.zone.runOutsideAngular(() =>
         launchCraftGame({
@@ -359,6 +376,7 @@ export class CraftGameHost {
           settings: this.engineSettings(),
           guideFirstSteps: !this.settingsService.settings().hasSeenFirstSteps,
           input: this.virtualInput,
+          players: { hero: settings.hero, partner, third },
           listener: (event) => this.receive(event),
         }),
       );
@@ -388,12 +406,21 @@ export class CraftGameHost {
         this.phase.set('playing');
         this.startAutosave();
         return;
+      case 'partner-hud':
+        this.partnerHud.set(event.hud);
+        break;
+      case 'third-hud':
+        this.thirdHud.set(event.hud);
+        break;
       case 'hud':
         this.hud.set(event.hud);
         this.announceNewGoal(event.hud);
         return;
       case 'hint':
         this.announce(event.text);
+        return;
+      case 'creature-speech':
+        this.relayCreatureSpeech(event.speaker, event.text);
         return;
       case 'pickup':
         this.notifyPickup(event.item, event.count);
@@ -452,6 +479,15 @@ export class CraftGameHost {
     if (this.settingsService.settings().readAloud) {
       this.speak(text);
     }
+  }
+
+  /**
+   * A fala de uma criatura é sempre dita em voz alta, mesmo com a leitura
+   * desligada: a criança tocou nela justamente para ouvir o que ela fala.
+   */
+  private relayCreatureSpeech(speaker: string, text: string): void {
+    this.showToast(`💬 ${speaker}: ${text}`);
+    this.speak(text);
   }
 
   /** Missão nova (ou a primeira ao abrir o mundo): com a leitura ligada, ela é lida. */

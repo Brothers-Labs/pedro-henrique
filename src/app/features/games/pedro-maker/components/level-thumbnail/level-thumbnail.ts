@@ -2,14 +2,19 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 
 import { THEME_PALETTES } from '../../art/palettes';
 import { paint } from '../../art/canvas';
-import { type CustomLevel, isEnemyKind, type LevelObjectType } from '../../models/level.model';
+import { type CustomLevel, isEnemyKind, type LevelObjectType, perGiantCoin } from '../../models/level.model';
 
 /** Pixels por célula na miniatura. */
 const CELL = 3;
 
+const GIANT_COIN_COLOR = '#ffc629';
+
 const COLORS: Readonly<Partial<Record<LevelObjectType, string>>> = {
   stone: '#8a8fa8',
   ice: '#9fdcff',
+  'desert-mountain': '#c4572e',
+  'rainbow-block': '#da77f2',
+  'rainbow-bridge': '#ffd43b',
   lava: '#ff7a2e',
   spikes: '#c9cfdd',
   water: '#2f9be8',
@@ -18,19 +23,32 @@ const COLORS: Readonly<Partial<Record<LevelObjectType, string>>> = {
   note: '#fff8e8',
   platform: '#c98a4b',
   'moving-platform': '#7b88a8',
+  'skeleton-platform': '#efe6d2',
   crumble: '#e3c28a',
   spring: '#ff5a8a',
+  'ceiling-spring': '#ff5a8a',
+  'on-off-switch': '#ff8a8f',
+  'red-block': '#e5484d',
+  'blue-block': '#3e7bfa',
+  'pow-block': '#4dabf7',
+  'exclamation-block': '#e5484d',
   coin: '#ffe066',
   'big-coin': '#ffc629',
   'huge-coin': '#ffc629',
-  'coin-25': '#ffc629',
-  'coin-100': '#ffc629',
-  'coin-250': '#ffc629',
-  'coin-500': '#ffc629',
-  'coin-1000': '#ffc629',
+  ...perGiantCoin(() => GIANT_COIN_COLOR),
   cannon: '#626d7c',
   slide: '#ff5a5a',
   crystal: '#4fd8ff',
+  'coin-chest': '#ffc629',
+  'mega-coin': '#ffc629',
+  key: '#ffc629',
+  'locked-door': '#7a4a2a',
+  chain: '#8d96a8',
+  lever: '#e5484d',
+  crusher: '#4a5163',
+  'wide-crusher': '#4a5163',
+  'fire-trap': '#ff6a1f',
+  'climb-chain': '#b9c0cf',
   start: '#ffffff',
   portal: '#9a6cf0',
   checkpoint: '#ff4f9a',

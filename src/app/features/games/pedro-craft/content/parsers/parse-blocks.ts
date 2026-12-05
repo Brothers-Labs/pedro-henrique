@@ -3,18 +3,41 @@ import {
   BLOCK_SHAPES,
   type BlockDefinition,
   type BlockFaces,
+  CIRCUIT_ROLES,
+  type CircuitPart,
   CONTENT_SCHEMA_VERSION,
+  type ExplosionSpec,
+  type ExplosiveBlock,
+  isMazeFigure,
+  MAZE_FIGURES,
+  type PortalBlock,
   TEXTURE_DETAILS,
   TEXTURE_PATTERNS,
+  type TextureDetail,
   type TextureSpec,
   TOOL_TYPES,
+  WALL_SIDES,
+  type WallSide,
 } from '../../models/content.model';
 import { colorList, ensureUniqueIds, JsonReader, type JsonObjectReader, optionalId, readSchemaVersion } from '../json-reader';
 
-/** Maior nível de ferramenta que existe (ouro). */
-export const MAX_TOOL_TIER = 4;
+/** Maior nível de ferramenta que existe (diamante). */
+export const MAX_TOOL_TIER = 5;
 
 const MAX_LIGHT = 15;
+
+/** Pavio curto demais não dá tempo de correr; longo demais, a criança esquece que acendeu. */
+const MIN_FUSE_MS = 500;
+const MAX_FUSE_MS = 10_000;
+
+/** A bomba nuclear: o raio dela abre uma cratera de mais da metade do mundo, e ainda sobra borda. */
+const MAX_BLAST_RADIUS = 30;
+
+/** Até três algarismos cabem na faixa da TNT: "500". */
+const BAND_LABEL = /^\d{1,3}$/;
+
+/** Uma letra maiúscula só, grande, ocupando o bloco do alfabeto. */
+const LETTER_LABEL = /^[A-Z]$/;
 
 export function parseBlocks(value: unknown): readonly BlockDefinition[] {
   const root = JsonReader.root('blocks', value).object();
@@ -30,6 +53,10 @@ export function parseBlocks(value: unknown): readonly BlockDefinition[] {
 
 function parseBlock(block: JsonObjectReader): BlockDefinition {
   const hardness = block.optionalField('hardness')?.number({ min: 0, max: 60 }) ?? null;
+  const explosive = block.optionalField('explosive')?.object() ?? null;
+  const portal = block.optionalField('portal')?.object() ?? null;
+  const circuit = block.optionalField('circuit')?.object() ?? null;
+  const wallVariants = block.optionalField('wallVariants')?.object() ?? null;
 
   return {
     id: block.field('id').id(),
@@ -47,8 +74,60 @@ function parseBlock(block: JsonObjectReader): BlockDefinition {
     pairsVertically: block.optionalField('pairsVertically')?.boolean() ?? false,
     toggleInto: optionalId(block, 'toggleInto'),
     interaction: block.optionalField('interaction')?.oneOf(BLOCK_INTERACTIONS) ?? null,
+    blastResistant: block.optionalField('blastResistant')?.boolean() ?? false,
+    explosive: explosive ? parseExplosive(explosive) : null,
+    portal: portal ? parsePortal(portal) : null,
+    circuit: circuit ? parseCircuit(circuit) : null,
+    stacksInto: optionalId(block, 'stacksInto'),
+    attachedTo: block.optionalField('attachedTo')?.oneOf(WALL_SIDES) ?? null,
+    wallVariants: wallVariants ? parseWallVariants(wallVariants) : null,
     mapColor: block.field('mapColor').color(),
     textures: parseFaces(block.field('textures').object()),
+  };
+}
+
+function parseExplosive(explosive: JsonObjectReader): ExplosiveBlock {
+  return { ...parseExplosion(explosive), igniters: parseIgniters(explosive) };
+}
+
+function parsePortal(portal: JsonObjectReader): PortalBlock {
+  return { frame: portal.field('frame').id(), igniters: parseIgniters(portal) };
+}
+
+/** A linha e a porta precisam do outro jeito para trocar; a alavanca não, quem a troca é o herói. */
+function parseCircuit(circuit: JsonObjectReader): CircuitPart {
+  const role = circuit.field('role').oneOf(CIRCUIT_ROLES);
+  const switchesInto = optionalId(circuit, 'switchesInto');
+
+  if ((role === 'source') !== (switchesInto === null)) {
+    circuit.fail(role === 'source' ? 'a alavanca não tem "switchesInto": quem a troca é o "toggleInto"' : 'falta "switchesInto"');
+  }
+
+  return { role, powered: circuit.field('powered').boolean(), switchesInto };
+}
+
+/** Um bloco para cada parede: sem um dos lados, a peça não poderia ser colada naquela parede. */
+function parseWallVariants(variants: JsonObjectReader): Readonly<Record<WallSide, string>> {
+  return {
+    north: variants.field('north').id(),
+    east: variants.field('east').id(),
+    south: variants.field('south').id(),
+    west: variants.field('west').id(),
+  };
+}
+
+/** Os itens que acendem: a TNT e o portal pedem pelo menos um, para não ficarem impossíveis de acender. */
+function parseIgniters(owner: JsonObjectReader): readonly string[] {
+  return owner.field('igniters').array({ minLength: 1 }).map((igniter) => igniter.id());
+}
+
+/** O estouro da TNT e do creeper: o mesmo formato nos dois arquivos. */
+export function parseExplosion(explosion: JsonObjectReader): ExplosionSpec {
+  return {
+    fuseMs: explosion.field('fuseMs').number({ integer: true, min: MIN_FUSE_MS, max: MAX_FUSE_MS }),
+    radius: explosion.field('radius').number({ min: 1, max: MAX_BLAST_RADIUS }),
+    damage: explosion.field('damage').number({ integer: true, min: 1, max: 10 }),
+    breaksBlocks: explosion.optionalField('breaksBlocks')?.boolean() ?? false,
   };
 }
 
@@ -75,9 +154,49 @@ function parseFaces(textures: JsonObjectReader): BlockFaces {
 }
 
 export function parseTexture(texture: JsonObjectReader): TextureSpec {
+  const detail = texture.optionalField('detail')?.oneOf(TEXTURE_DETAILS) ?? null;
+
   return {
     pattern: texture.field('pattern').oneOf(TEXTURE_PATTERNS),
     colors: colorList(texture.field('colors')),
-    detail: texture.optionalField('detail')?.oneOf(TEXTURE_DETAILS) ?? null,
+    detail,
+    label: parseLabel(texture, detail),
   };
+}
+
+/**
+ * O texto só tem onde ser pintado em três detalhes: o número na faixa da TNT,
+ * a letra do bloco do alfabeto e o personagem da Maze Maker. Sem a letra ou
+ * sem o personagem, o bloco não teria o que mostrar.
+ */
+function parseLabel(texture: JsonObjectReader, detail: TextureDetail | null): string | null {
+  const label = texture.optionalField('label');
+
+  if (detail === 'letter' && !label) {
+    return texture.fail('o "detail" "letter" precisa do "label" com a letra');
+  }
+
+  if (detail === 'figure' && !label) {
+    return texture.fail('o "detail" "figure" precisa do "label" com o personagem');
+  }
+
+  if (!label) {
+    return null;
+  }
+
+  const text = label.string();
+
+  if (detail === 'band') {
+    return BAND_LABEL.test(text) ? text : label.fail('use de 1 a 3 algarismos, como "500"');
+  }
+
+  if (detail === 'letter') {
+    return LETTER_LABEL.test(text) ? text : label.fail('use uma letra maiúscula, de "A" a "Z"');
+  }
+
+  if (detail === 'figure') {
+    return isMazeFigure(text) ? text : label.fail(`use um destes personagens: ${MAZE_FIGURES.join(', ')}`);
+  }
+
+  return texture.fail('"label" só vale com o "detail" "band", "letter" ou "figure"');
 }

@@ -1,13 +1,23 @@
 @let state = hud();
 
 <div class="hud">
-  <div class="hud__hearts" role="img" [attr.aria-label]="state.hearts + ' de ' + state.maxHearts + ' corações'">
-    @for (isFull of hearts(); track $index) {
-      <span class="hud__heart" [class.hud__heart--empty]="!isFull" aria-hidden="true">❤️</span>
-    }
-    @if (state.hasShield) {
-      <span class="hud__shield" aria-hidden="true">🛡️</span>
-    }
+  <div class="hud__left">
+    <div class="hud__lives" role="img" [attr.aria-label]="livesLabel()">
+      @for (hero of heroes(); track $index) {
+        <app-pedro-figure class="hud__hero" [character]="hero" label="" />
+      }
+      <span class="hud__times" aria-hidden="true">×</span>
+      <span class="hud__lives-count" aria-hidden="true">{{ state.lives }}</span>
+    </div>
+
+    <div class="hud__hearts" role="img" [attr.aria-label]="state.hearts + ' de ' + state.maxHearts + ' corações'">
+      @for (isFull of hearts(); track $index) {
+        <span class="hud__heart" [class.hud__heart--empty]="!isFull" aria-hidden="true">❤️</span>
+      }
+      @if (state.hasShield) {
+        <span class="hud__shield" aria-hidden="true">🛡️</span>
+      }
+    </div>
   </div>
 
   <div class="hud__title">
@@ -19,6 +29,11 @@
 
   <div class="hud__right">
     <span class="hud__pill"><span aria-hidden="true">🪙</span> {{ state.coins }}</span>
+    @if (state.keys > 0) {
+      <span class="hud__pill" role="img" [attr.aria-label]="state.keys === 1 ? '1 chave' : state.keys + ' chaves'">
+        <span aria-hidden="true">🔑</span> {{ state.keys }}
+      </span>
+    }
     @if (state.crystalsTotal > 0) {
       <span class="hud__pill" role="img" [attr.aria-label]="state.crystalsFound + ' de ' + state.crystalsTotal + ' cristais'">
         @for (isFound of crystals(); track $index) {

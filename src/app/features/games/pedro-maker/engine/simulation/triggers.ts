@@ -1,16 +1,20 @@
 import { TILE_SIZE } from '../../config/physics.config';
-import type { LevelObject } from '../../models/level.model';
+import type { LevelObject, PortalLook } from '../../models/level.model';
 import type { VisualEventQueue } from './visual-events';
 
 export interface TriggerHost {
   readonly effects: VisualEventQueue;
   onCheckpoint(feetX: number, feetY: number): void;
-  onDoor(destinationFeetX: number, destinationFeetY: number): void;
+  /** `kind`: de onde saiu — o cano faz o som e a fumacinha do cano. */
+  onDoor(destinationFeetX: number, destinationFeetY: number, kind?: DoorKind): void;
   onGoldenDoorOpened(x: number, y: number): void;
-  onSecretDoor(): void;
+  /** Uma porta destrancou a fase secreta; `secretLevel` é a fase do Pedro escolhida, ou `null` na campanha. */
+  onSecretDoor(secretLevel: string | null): void;
   onPortal(centerX: number, centerY: number): void;
-  onChestOpened(x: number, y: number): void;
+  onChestOpened(chest: Chest, x: number, y: number): void;
   onMascotTip(text: string): void;
+  /** A Flor Falante disse a frase dela: a tela mostra e lê em voz alta. */
+  onFlowerSpeech?(text: string): void;
 }
 
 /** Tudo aqui é ancorado no chão da célula: `x` no centro, `y` embaixo. */
@@ -20,22 +24,43 @@ export interface Checkpoint {
   isActive: boolean;
 }
 
-/** A de madeira e a dourada levam à porta do mesmo par; a secreta libera a fase secreta. */
-export type DoorKind = 'wooden' | 'golden' | 'secret';
+/**
+ * A de madeira e a dourada levam à porta do mesmo par; a secreta libera a
+ * fase secreta. A dourada também libera, quando tem uma fase escolhida. O
+ * cano leva ao outro cano da mesma letra, nunca a uma porta.
+ */
+export type DoorKind = 'wooden' | 'golden' | 'secret' | 'pipe';
 
 export interface Door {
   readonly x: number;
   readonly y: number;
   readonly pair: string | null;
   readonly kind: DoorKind;
+  /** Fase do Pedro que a porta dourada destranca; `null` nas outras portas. */
+  readonly secretLevel: string | null;
   wasUsed: boolean;
 }
 
-const DOOR_KINDS: Readonly<Record<'door' | 'golden-door' | 'secret-door', DoorKind>> = {
+const DOOR_KINDS: Readonly<Record<'door' | 'golden-door' | 'secret-door' | 'warp-pipe', DoorKind>> = {
   door: 'wooden',
   'golden-door': 'golden',
   'secret-door': 'secret',
+  'warp-pipe': 'pipe',
 };
+
+/** Porta leva a porta e cano leva a cano: a letra A da porta e a do cano não se misturam. */
+function doorFamily(kind: DoorKind): 'pipe' | 'door' {
+  return kind === 'pipe' ? 'pipe' : 'door';
+}
+
+/** A Flor Falante: fala uma vez cada vez que o herói chega perto. */
+export interface TalkingFlower {
+  readonly id: number;
+  readonly x: number;
+  readonly y: number;
+  readonly text: string;
+  isNear: boolean;
+}
 
 export interface Hint {
   readonly id: number;
@@ -58,6 +83,8 @@ export interface Sign {
 export interface Portal {
   readonly x: number;
   readonly y: number;
+  /** Só o desenho muda: arco ou castelo, a entrada é a mesma. */
+  readonly look: PortalLook;
   /** Aceita o Pedro agora? Fica falso depois que ele entra. */
   isOpen: boolean;
   /** Trancado e invisível até o chefão ser vencido. */
@@ -66,7 +93,11 @@ export interface Portal {
   openedAt: number | null;
 }
 
+/** O baú do chefão cai do alto e abre o portal; o baú de moedas já fica no chão da fase. */
+export type ChestKind = 'boss' | 'coins';
+
 export interface Chest {
+  readonly kind: ChestKind;
   readonly x: number;
   readonly groundY: number;
   readonly droppedAt: number;
@@ -83,6 +114,14 @@ interface MascotTip {
 const HINT_RANGE = 7 * TILE_SIZE;
 const HINT_DONE_DISTANCE = 5 * TILE_SIZE;
 const SIGN_RANGE = 2.2 * TILE_SIZE;
+/** A flor fala quando o herói chega a uns dois blocos dela, na mesma altura mais ou menos. */
+const FLOWER_RANGE_X = 2.2 * TILE_SIZE;
+const FLOWER_RANGE_Y = 3 * TILE_SIZE;
+
+/** Altura do mastro da bandeira final, do chão até a bola dourada. */
+export const GOAL_FLAG_HEIGHT = 5 * TILE_SIZE;
+/** Meia largura do mastro que conta como encostar: o mastro e um pouco em volta. */
+const GOAL_FLAG_REACH_X = 26;
 
 /** Tempo da queda do baú até o chão da arena. */
 export const CHEST_DROP_MS = 700;
@@ -100,8 +139,9 @@ export class TriggerSystem {
   readonly doors: Door[] = [];
   readonly hints: Hint[] = [];
   readonly signs: Sign[] = [];
+  readonly flowers: TalkingFlower[] = [];
   portal: Portal | null = null;
-  chest: Chest | null = null;
+  readonly chests: Chest[] = [];
   /** Porta ao alcance: a tela mostra o aviso do botão de ação em cima dela. */
   nearDoor: Door | null = null;
 
@@ -138,16 +178,17 @@ export class TriggerSystem {
 
   /** Baú de recompensa do chefão, que cai do alto no centro da arena. */
   dropChest(x: number, groundY: number, now: number): void {
-    this.chest = { x, groundY, droppedAt: now, openedAt: null };
+    this.chests.push({ kind: 'boss', x, groundY, droppedAt: now, openedAt: null });
   }
 
   update(now: number, playerX: number, playerY: number, actionPressed: boolean): void {
     this.checkCheckpoints(playerX, playerY);
     this.checkDoors(playerX, playerY, actionPressed);
     this.checkPortal(playerX, playerY);
-    this.checkChest(now, playerX, playerY);
+    this.checkChests(now, playerX, playerY);
     this.updateHints(playerX);
     this.updateSigns(playerX);
+    this.updateFlowers(playerX, playerY);
     this.checkTips(playerX, playerY);
   }
 
@@ -162,13 +203,28 @@ export class TriggerSystem {
       case 'door':
       case 'golden-door':
       case 'secret-door':
-        this.doors.push({ x, y, pair: object.properties?.pair ?? null, kind: DOOR_KINDS[object.type], wasUsed: false });
+      case 'warp-pipe':
+        this.doors.push({
+          x,
+          y,
+          pair: object.properties?.pair ?? null,
+          kind: DOOR_KINDS[object.type],
+          secretLevel: object.type === 'golden-door' ? (object.properties?.secretLevel ?? null) : null,
+          wasUsed: false,
+        });
+        return;
+      case 'coin-chest':
+        // Já pousado: a queda do alto é só do baú do chefão.
+        this.chests.push({ kind: 'coins', x, groundY: y, droppedAt: -CHEST_DROP_MS, openedAt: null });
         return;
       case 'portal':
-        this.portal = { x, y, isOpen: true, isLocked: false, openedAt: null };
+        this.portal = { x, y, look: object.properties?.portalLook ?? 'arch', isOpen: true, isLocked: false, openedAt: null };
         return;
       case 'sign':
         this.signs.push({ id: this.signs.length + 1, x, y, text: object.properties?.text ?? '', isNear: false });
+        return;
+      case 'talking-flower':
+        this.flowers.push({ id: this.flowers.length + 1, x, y, text: object.properties?.text ?? '', isNear: false });
         return;
       case 'hint': {
         const text = isTouch ? (object.properties?.touchText ?? object.properties?.text) : object.properties?.text;
@@ -210,7 +266,7 @@ export class TriggerSystem {
       if (!door.wasUsed) {
         door.wasUsed = true;
         this.host.effects.burst('sparkle', door.x, door.y - 50, 30);
-        this.host.onSecretDoor();
+        this.host.onSecretDoor(null);
       }
 
       return;
@@ -221,19 +277,42 @@ export class TriggerSystem {
       door.wasUsed = true;
       this.host.effects.burst('sparkle', door.x, door.y - 50, 30);
       this.host.onGoldenDoorOpened(door.x, door.y - 50);
+
+      if (door.secretLevel !== null) {
+        this.host.onSecretDoor(door.secretLevel);
+      }
     }
 
-    const destination = this.doors.find((candidate) => candidate !== door && candidate.pair !== null && candidate.pair === door.pair);
+    const destination = this.doors.find(
+      (candidate) =>
+        candidate !== door && candidate.pair !== null && candidate.pair === door.pair && doorFamily(candidate.kind) === doorFamily(door.kind),
+    );
 
     if (destination) {
-      this.host.onDoor(destination.x, destination.y);
+      this.host.onDoor(destination.x, destination.y, door.kind);
     }
   }
 
   private checkPortal(playerX: number, playerY: number): void {
     const portal = this.portal;
 
-    if (!portal?.isOpen || !isNear(playerX, playerY, portal.x, portal.y - 64, 34, 64)) {
+    if (!portal?.isOpen) {
+      return;
+    }
+
+    if (portal.look === 'flag') {
+      // O mastro inteiro conta: pular nele lá no alto também termina a fase.
+      if (!isNear(playerX, playerY, portal.x, portal.y - GOAL_FLAG_HEIGHT / 2, GOAL_FLAG_REACH_X, GOAL_FLAG_HEIGHT / 2 + 24)) {
+        return;
+      }
+
+      portal.isOpen = false;
+      // O herói escorrega mastro abaixo até o pé dele, do lado esquerdo.
+      this.host.onPortal(portal.x - TILE_SIZE * 0.35, portal.y);
+      return;
+    }
+
+    if (!isNear(playerX, playerY, portal.x, portal.y - 64, 34, 64)) {
       return;
     }
 
@@ -241,17 +320,17 @@ export class TriggerSystem {
     this.host.onPortal(portal.x, portal.y - 64);
   }
 
-  private checkChest(now: number, playerX: number, playerY: number): void {
-    const chest = this.chest;
+  private checkChests(now: number, playerX: number, playerY: number): void {
+    for (const chest of this.chests) {
+      if (chest.openedAt !== null || now < chest.droppedAt + CHEST_DROP_MS) {
+        continue;
+      }
 
-    if (!chest || chest.openedAt !== null || now < chest.droppedAt + CHEST_DROP_MS) {
-      return;
-    }
-
-    if (isNear(playerX, playerY, chest.x, chest.groundY - 30, 50, 60)) {
-      chest.openedAt = now;
-      this.host.effects.burst('coin', chest.x, chest.groundY - 40, 30);
-      this.host.onChestOpened(chest.x, chest.groundY - 40);
+      if (isNear(playerX, playerY, chest.x, chest.groundY - 30, 50, 60)) {
+        chest.openedAt = now;
+        this.host.effects.burst('coin', chest.x, chest.groundY - 40, 30);
+        this.host.onChestOpened(chest, chest.x, chest.groundY - 40);
+      }
     }
   }
 
@@ -276,6 +355,19 @@ export class TriggerSystem {
   private updateSigns(playerX: number): void {
     for (const sign of this.signs) {
       sign.isNear = Math.abs(sign.x - playerX) < SIGN_RANGE;
+    }
+  }
+
+  /** A flor fala ao herói chegar perto; para falar de novo, ele precisa sair e voltar. */
+  private updateFlowers(playerX: number, playerY: number): void {
+    for (const flower of this.flowers) {
+      const isNear = Math.abs(flower.x - playerX) < FLOWER_RANGE_X && Math.abs(flower.y - TILE_SIZE / 2 - playerY) < FLOWER_RANGE_Y;
+
+      if (isNear && !flower.isNear && flower.text.trim() !== '') {
+        this.host.onFlowerSpeech?.(flower.text);
+      }
+
+      flower.isNear = isNear;
     }
   }
 

@@ -4,6 +4,7 @@ import {
   type LevelObject,
   type LevelObjectProperties,
   type LevelObjectType,
+  PORTAL_LOOKS,
   POWER_UP_KINDS,
   SURPRISE_CONTENTS,
 } from '../models/level.model';
@@ -17,6 +18,9 @@ export const LEVEL_LIMITS = {
 } as const;
 
 const KNOWN_TYPES = new Set<string>(Object.keys(OBJECT_BEHAVIOR));
+
+/** Id de fase do Pedro, como `fase-<uuid>`: letras, números e hífens, sem nada que vire caminho ou HTML. */
+const LEVEL_ID_PATTERN = /^[a-z0-9-]{1,80}$/i;
 
 export function isLevelObjectType(value: unknown): value is LevelObjectType {
   return typeof value === 'string' && KNOWN_TYPES.has(value);
@@ -113,6 +117,9 @@ function sanitizeProperties(value: unknown): LevelObjectProperties | null {
   const text = typeof source['text'] === 'string' ? source['text'].slice(0, 80) : undefined;
   const touchText = typeof source['touchText'] === 'string' ? source['touchText'].slice(0, 80) : undefined;
   const pair = typeof source['pair'] === 'string' ? source['pair'].slice(0, 12) : undefined;
+  const portalLook = pickOne(source['portalLook'], PORTAL_LOOKS);
+  const secretLevel =
+    typeof source['secretLevel'] === 'string' && LEVEL_ID_PATTERN.test(source['secretLevel']) ? source['secretLevel'] : undefined;
 
   const properties: LevelObjectProperties = {
     ...(contents ? { contents } : {}),
@@ -122,6 +129,8 @@ function sanitizeProperties(value: unknown): LevelObjectProperties | null {
     ...(text !== undefined ? { text } : {}),
     ...(touchText !== undefined ? { touchText } : {}),
     ...(pair !== undefined ? { pair } : {}),
+    ...(portalLook ? { portalLook } : {}),
+    ...(secretLevel !== undefined ? { secretLevel } : {}),
   };
 
   return Object.keys(properties).length > 0 ? properties : null;

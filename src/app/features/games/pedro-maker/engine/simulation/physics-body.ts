@@ -12,6 +12,16 @@ export interface PlatformSurface {
   /** Quanto ela andou neste passo; quem está em cima anda junto. */
   readonly deltaX: number;
   readonly deltaY: number;
+  /** Plataforma desmanchada: não segura ninguém até voltar. */
+  readonly isHidden: boolean;
+}
+
+/** Retângulo do mundo, em pixels (y para baixo). */
+export interface WorldArea {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
 }
 
 /**
@@ -106,13 +116,31 @@ export function bottom(body: PhysicsBody): number {
   return body.y + body.height;
 }
 
-export function overlaps(first: PhysicsBody, second: PhysicsBody): boolean {
+export function overlaps(first: WorldArea, second: WorldArea): boolean {
   return (
     first.x < second.x + second.width &&
     first.x + first.width > second.x &&
     first.y < second.y + second.height &&
     first.y + first.height > second.y
   );
+}
+
+/** Nenhuma célula sólida dentro da área: um corpo desse tamanho caberia ali sem ficar preso. */
+export function isAreaClear(grid: TileGrid, area: WorldArea): boolean {
+  const firstColumn = cellOf(area.x + EPSILON);
+  const lastColumn = cellOf(area.x + area.width - EPSILON);
+  const firstRow = cellOf(area.y + EPSILON);
+  const lastRow = cellOf(area.y + area.height - EPSILON);
+
+  for (let row = firstRow; row <= lastRow; row += 1) {
+    for (let column = firstColumn; column <= lastColumn; column += 1) {
+      if (grid.isSolidCell(column, row)) {
+        return false;
+      }
+    }
+  }
+
+  return true;
 }
 
 /**
@@ -135,7 +163,7 @@ export function stepBody(body: PhysicsBody, world: PhysicsWorld, seconds: number
   const platform = body.riding;
   body.riding = null;
 
-  if (platform && overlapsHorizontally(body, platform.x, platform.width)) {
+  if (platform && !platform.isHidden && overlapsHorizontally(body, platform.x, platform.width)) {
     moveHorizontally(body, world.grid, platform.deltaX);
     body.y = platform.y - body.height;
   }
@@ -211,6 +239,10 @@ function fall(body: PhysicsBody, world: PhysicsWorld, distance: number): void {
   }
 
   for (const platform of world.platforms) {
+    if (platform.isHidden) {
+      continue;
+    }
+
     const previousTop = platform.y - platform.deltaY;
     const wasAbove = currentBottom <= Math.max(platform.y, previousTop) + 1;
 

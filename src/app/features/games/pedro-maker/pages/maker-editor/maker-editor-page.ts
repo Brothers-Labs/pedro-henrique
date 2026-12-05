@@ -13,20 +13,28 @@ import {
 import { ActivatedRoute, Router } from '@angular/router';
 
 import { createId } from '../../../../../core/utils/format';
-import { paintObjectIcon } from '../../art/texture-catalog';
+import { paintObjectIcon, SHARP_ICON_SCALE } from '../../art/texture-catalog';
 import { MakerAchievementToast } from '../../components/maker-achievement-toast/maker-achievement-toast';
 import { MakerGameHost } from '../../components/maker-game-host/maker-game-host';
 import {
-  EDITOR_CATEGORIES,
+  DOOR_PAIRS,
+  doorPairColor,
   EDITOR_PIECES,
+  EDITOR_POWER_UPS,
+  EDITOR_TABS,
   EDITOR_THEMES,
   type EditorCategoryId,
   type EditorPiece,
+  editorPieceLabel,
+  editorPiecesIn,
   findEditorPiece,
+  isRetiredPiece,
   POWER_UP_LABELS,
+  RAINBOW_SWATCHES,
   THEME_LABELS,
 } from '../../config/object-catalog';
 import { DIFFICULTY_ORDER } from '../../config/rules.config';
+import { SCREEN_LOOKS, SCREEN_MODES, type ScreenMode } from '../../config/screen.config';
 import {
   type CellPointerEvent,
   EditorCanvas,
@@ -41,6 +49,7 @@ import { EditorMinimap } from '../../editor/editor-minimap/editor-minimap';
 import {
   cellsInRect,
   cellsOnLine,
+  changeScreen,
   changeTheme,
   commit,
   createHistory,
@@ -48,10 +57,12 @@ import {
   type EditorHistory,
   type EditorLevel,
   type GridCell,
+  isRefillableSurprise,
   moveObject,
   objectAt,
   placeMany,
   redo,
+  refillSurprises,
   removeMany,
   removeObjectAt,
   renameLevel,
@@ -71,6 +82,7 @@ import { MakerAudioService } from '../../services/maker-audio.service';
 import { MakerProgressService } from '../../services/maker-progress.service';
 import { MakerSettingsService } from '../../services/maker-settings.service';
 import { LevelSyncService } from '../../sync/level-sync.service';
+import { FIRE_BAR } from '../../engine/simulation/fire-bars';
 
 type EditorMode = 'editar' | 'testar' | 'resultado';
 
@@ -89,16 +101,60 @@ const TOOLS: readonly ToolOption[] = [
   { id: 'mover', label: 'Mover', emoji: '✋' },
 ];
 
-const SURPRISE_OPTIONS: readonly { readonly id: SurpriseContent; readonly label: string }[] = [
-  { id: 'coins', label: '🪙 Moedas' },
-  { id: 'heart', label: '❤️ Coração' },
-  { id: 'crystal', label: '💎 Cristal' },
-  { id: 'power-up', label: '⚡ Poder' },
-  { id: 'lucky', label: '🍀 Sorte (Lucky Block)' },
+/** Um botão do "o que sai do bloco": o conteúdo e, no Cogumelo, já o poder. */
+interface SurpriseChoice {
+  readonly id: string;
+  readonly emoji: string;
+  readonly label: string;
+  readonly contents: SurpriseContent;
+  readonly powerUp?: PowerUpKind;
+}
+
+const SURPRISE_CHOICES: readonly SurpriseChoice[] = [
+  { id: 'empty', emoji: '💨', label: 'Vazia', contents: 'empty' },
+  { id: 'coins', emoji: '🪙', label: 'Moedas', contents: 'coins' },
+  { id: 'crystal', emoji: '💎', label: 'Cristal', contents: 'crystal' },
+  { id: 'mushroom', emoji: '🍄', label: 'Cogumelo', contents: 'power-up', powerUp: 'mushroom' },
+  { id: 'power-up', emoji: '⭐', label: 'Outro poder', contents: 'power-up', powerUp: 'star' },
+  { id: 'lucky', emoji: '🍀', label: 'Sorte', contents: 'lucky' },
+  { id: 'multi-coins', emoji: '🧱', label: 'Várias moedas', contents: 'multi-coins' },
 ];
 
+/**
+ * O coração saiu do editor: o botão só aparece na surpresa de uma fase antiga
+ * que já solta coração, para o inspetor não mentir sobre ela.
+ */
+const LEGACY_HEART_CHOICE: SurpriseChoice = { id: 'heart', emoji: '❤️', label: 'Coração', contents: 'heart' };
+
+/** Botões do "o que sai do bloco" para esta surpresa. */
+function surpriseChoicesFor(properties: LevelObjectProperties | undefined): readonly SurpriseChoice[] {
+  return properties?.contents === 'heart' ? [...SURPRISE_CHOICES, LEGACY_HEART_CHOICE] : SURPRISE_CHOICES;
+}
+
+/** Os botões de "todas as surpresas": tirar tudo, ou encher de moedas, cristais ou cogumelos. */
+const SURPRISE_FILL_CHOICES: readonly SurpriseChoice[] = [
+  { id: 'empty', emoji: '💨', label: 'Tirar tudo', contents: 'empty' },
+  { id: 'coins', emoji: '🪙', label: 'Moedas', contents: 'coins' },
+  { id: 'crystal', emoji: '💎', label: 'Cristais', contents: 'crystal' },
+  { id: 'mushroom', emoji: '🍄', label: 'Cogumelos', contents: 'power-up', powerUp: 'mushroom' },
+];
+
+/** Botão aceso para a surpresa: sem conteúdo são moedas; poder que não é o cogumelo, "Outro poder". */
+function surpriseChoiceOf(properties: LevelObjectProperties | undefined): string {
+  const contents = properties?.contents ?? 'coins';
+
+  if (contents === 'power-up') {
+    return properties?.powerUp === 'mushroom' ? 'mushroom' : 'power-up';
+  }
+
+  return contents;
+}
+
 const POWER_UP_OPTIONS = (Object.keys(POWER_UP_LABELS) as PowerUpKind[]).map((id) => ({ id, ...POWER_UP_LABELS[id] }));
-const DOOR_PAIRS = ['A', 'B', 'C', 'D'] as const;
+const EDITOR_POWER_UP_OPTIONS = POWER_UP_OPTIONS.filter((option) => EDITOR_POWER_UPS.includes(option.id));
+
+/** No Testar, dois corações a mais: dá para conferir a fase toda sem recomeçar a cada tropeço. */
+const TEST_BONUS_HEARTS = 2;
 const RANGE_LIMITS = { min: 1, max: 12 } as const;
 
 const ZOOM_STEP = 0.25;
@@ -125,6 +181,14 @@ interface PaletteEntry {
  * "Salvar" guarda a fase no aparelho, em "Minhas fases". Entre um e outro, o
  * rascunho automático protege o trabalho se a aba for fechada.
  */
+/** Uma opção da aba Telas; `id` nulo é "quem joga escolhe". */
+interface ScreenChoice {
+  readonly id: ScreenMode | null;
+  readonly emoji: string;
+  readonly label: string;
+  readonly description: string;
+}
+
 @Component({
   selector: 'app-maker-editor-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -150,11 +214,25 @@ export class MakerEditorPage {
   private draftTimer: ReturnType<typeof setTimeout> | null = null;
 
   protected readonly tools = TOOLS;
-  protected readonly categories = EDITOR_CATEGORIES;
+  /** Abas da paleta em ordem de arco-íris, cada uma pintada com a sua cor; a aba Telas fica no fim. */
+  protected readonly categories = EDITOR_TABS;
+  protected readonly rainbowSwatches = RAINBOW_SWATCHES;
+  /** A aba Telas: "a de quem joga" e as seis telas, do NES ao 4K. */
+  protected readonly screenChoices: readonly ScreenChoice[] = [
+    { id: null, emoji: '⚙️', label: 'Quem joga escolhe', description: 'Cada um joga na tela dos próprios ajustes' },
+    ...SCREEN_MODES.map((id) => ({ id, emoji: SCREEN_LOOKS[id].emoji, label: SCREEN_LOOKS[id].label, description: SCREEN_LOOKS[id].description })),
+  ];
   protected readonly themes = EDITOR_THEMES.map((theme) => ({ id: theme, ...THEME_LABELS[theme] }));
-  protected readonly surpriseOptions = SURPRISE_OPTIONS;
-  protected readonly powerUpOptions = POWER_UP_OPTIONS;
+  protected readonly surpriseChoicesFor = surpriseChoicesFor;
+  protected readonly surpriseFillChoices = SURPRISE_FILL_CHOICES;
+  protected readonly surpriseChoiceOf = surpriseChoiceOf;
+  protected readonly doorPairColor = doorPairColor;
   protected readonly doorPairs = DOOR_PAIRS;
+  protected readonly fireBarLengths = [
+    { range: FIRE_BAR.shortLength, label: '🔥 Curto' },
+    { range: FIRE_BAR.longLength, label: '🔥🔥 Comprido' },
+  ] as const;
+  protected readonly testBonusHearts = TEST_BONUS_HEARTS;
   protected readonly rangeLimits = RANGE_LIMITS;
 
   protected readonly history = signal<EditorHistory>(createHistory(this.newLevel()));
@@ -164,7 +242,9 @@ export class MakerEditorPage {
 
   protected readonly mode = signal<EditorMode>('editar');
   protected readonly tool = signal<EditorTool>('pincel');
-  protected readonly category = signal<EditorCategoryId>('terreno');
+  /** Aba aberta na paleta: uma categoria de peças ou a aba Telas, que escolhe a tela da fase. */
+  protected readonly category = signal<EditorCategoryId | 'telas'>('terreno');
+  /** Começa na Grama, a peça mais usada, mesmo com a aba Terreno em ordem de arco-íris. */
   protected readonly piece = signal<EditorPiece>(EDITOR_PIECES[0]);
   protected readonly zoom = signal(1);
   protected readonly selected = signal<GridCell | null>(null);
@@ -186,9 +266,15 @@ export class MakerEditorPage {
   protected readonly palette = computed<readonly PaletteEntry[]>(() => {
     const theme = this.level().theme;
 
-    return EDITOR_PIECES.filter((piece) => piece.category === this.category()).map((piece) => ({
+    const category = this.category();
+
+    if (category === 'telas') {
+      return [];
+    }
+
+    return editorPiecesIn(category).map((piece) => ({
       piece,
-      icon: paintObjectIcon(piece, theme).toDataURL(),
+      icon: paintObjectIcon(piece, theme, SHARP_ICON_SCALE).toDataURL(),
     }));
   });
 
@@ -198,17 +284,20 @@ export class MakerEditorPage {
     return cell ? (objectAt(this.level(), cell.x, cell.y) ?? null) : null;
   });
 
-  /** Porta de madeira ou dourada: as duas escolhem a qual porta levam. */
+  /** As outras fases do Pedro: qualquer uma pode virar a fase secreta de uma porta dourada. */
+  protected readonly secretLevelChoices = computed(() => this.customLevels.levels().filter((level) => level.id !== this.currentId()));
+
+  /** Porta de madeira, dourada ou cano mágico: todos escolhem a letra do par a que levam. */
   protected readonly isSelectedDoor = computed(() => {
     const type = this.selectedObject()?.type;
 
-    return type === 'door' || type === 'golden-door';
+    return type === 'door' || type === 'golden-door' || type === 'warp-pipe';
   });
 
   protected readonly selectedLabel = computed(() => {
     const object = this.selectedObject();
 
-    return object ? (findEditorPiece(object)?.label ?? object.type) : '';
+    return object ? editorPieceLabel(object) : '';
   });
 
   protected readonly testStars = computed(() => {
@@ -220,6 +309,11 @@ export class MakerEditorPage {
   constructor() {
     // Com a sincronização ligada, a fase salva aqui sobe para os outros aparelhos em seguida.
     inject(LevelSyncService);
+
+    // A lista das fases alimenta a escolha da fase secreta da porta dourada.
+    void this.customLevels.load().catch((error: unknown) =>
+      console.error('Pedro Maker: não foi possível listar as fases para a porta dourada.', error),
+    );
 
     const customId = this.route.snapshot.paramMap.get('customId');
 
@@ -252,9 +346,14 @@ export class MakerEditorPage {
 
   /* Paleta e ferramentas --------------------------------------------------------------- */
 
-  protected chooseCategory(id: EditorCategoryId): void {
+  protected chooseCategory(id: EditorCategoryId | 'telas'): void {
     this.category.set(id);
-    const first = EDITOR_PIECES.find((piece) => piece.category === id);
+
+    if (id === 'telas') {
+      return;
+    }
+
+    const first = editorPiecesIn(id)[0];
 
     if (first) {
       this.piece.set(first);
@@ -310,6 +409,12 @@ export class MakerEditorPage {
       this.apply(placeMany(this.level(), drag.piece.type, [cell], () => createId('peca'), drag.piece.properties));
       this.tick();
     }
+  }
+
+  /** O navegador assumiu o toque para rolar a paleta: nada é colocado e a sombra da peça some. */
+  protected cancelPaletteDrag(): void {
+    this.paletteDrag = null;
+    this.ghost.set(null);
   }
 
   /* Grade ------------------------------------------------------------------------------ */
@@ -446,6 +551,12 @@ export class MakerEditorPage {
     }
 
     const object = objectAt(this.level(), cell.x, cell.y);
+
+    if (object && isRetiredPiece(object)) {
+      this.showNotice(`🚫 ${editorPieceLabel(object)} saiu do editor: não dá para copiar.`);
+      return;
+    }
+
     const piece = object ? findEditorPiece(object) : undefined;
 
     if (!piece) {
@@ -484,13 +595,39 @@ export class MakerEditorPage {
     this.updateSelected({ range });
   }
 
-  protected setContents(event: Event): void {
-    const contents = SURPRISE_OPTIONS.find((option) => option.id === (event.target as HTMLSelectElement).value)?.id;
+  protected setContents(choice: SurpriseChoice): void {
+    // Só a surpresa de poder guarda qual é o poder.
+    this.updateSelected({ contents: choice.contents, powerUp: choice.powerUp });
+  }
 
-    if (contents) {
-      // Só a surpresa de poder guarda qual é o poder.
-      this.updateSelected({ contents, powerUp: contents === 'power-up' ? 'super-jump' : undefined });
+  /** Esvazia todas as surpresas de "?" da fase, ou enche todas com o mesmo prêmio — um passo só no Desfazer. */
+  protected fillAllSurprises(choice: SurpriseChoice): void {
+    const level = this.level();
+    const total = level.objects.filter(isRefillableSurprise).length;
+
+    if (total === 0) {
+      this.showNotice('Coloque uma Surpresa na fase primeiro.');
+      return;
     }
+
+    this.apply(refillSurprises(level, choice.contents, choice.powerUp));
+
+    const count = total === 1 ? 'A surpresa' : `As ${total} surpresas`;
+    this.showNotice(
+      choice.contents === 'empty'
+        ? `💨 ${count} da fase ${total === 1 ? 'ficou vazia' : 'ficaram vazias'}!`
+        : `${choice.emoji} ${count} da fase agora ${total === 1 ? 'tem' : 'têm'} ${choice.label.toLowerCase()}!`,
+    );
+  }
+
+  /**
+   * Poderes da lista do inspetor: os do editor e, numa fase antiga, também o
+   * poder que a peça já tem, para a lista não mentir sobre ela.
+   */
+  protected powerUpChoices(current: PowerUpKind | undefined): readonly (typeof POWER_UP_OPTIONS)[number][] {
+    const legacy = POWER_UP_OPTIONS.find((option) => option.id === current && !EDITOR_POWER_UPS.includes(option.id));
+
+    return legacy ? [legacy, ...EDITOR_POWER_UP_OPTIONS] : EDITOR_POWER_UP_OPTIONS;
   }
 
   protected setPowerUp(event: Event): void {
@@ -501,8 +638,19 @@ export class MakerEditorPage {
     }
   }
 
+  /** Bastão de fogo curto (4 bolas) ou comprido (6): o tamanho vai no `range`. */
+  protected setFireBarLength(range: number): void {
+    this.updateSelected({ range });
+  }
+
   protected setPair(pair: string): void {
     this.updateSelected({ pair });
+  }
+
+  protected setSecretLevel(event: Event): void {
+    const secretLevel = (event.target as HTMLSelectElement).value;
+
+    this.updateSelected({ secretLevel: secretLevel === '' ? undefined : secretLevel });
   }
 
   /* Histórico, tamanho e aparência ------------------------------------------------------- */
@@ -537,6 +685,19 @@ export class MakerEditorPage {
       this.apply(changeTheme(this.level(), theme));
     }
   }
+  /** Aba Telas: a fase passa a abrir nessa tela; `null` deixa cada um jogar na dos próprios ajustes. */
+  protected chooseScreen(screen: ScreenMode | null): void {
+    const level = this.level();
+
+    if ((level.screen ?? null) === screen) {
+      return;
+    }
+
+    this.apply(changeScreen(level, screen));
+    this.audio.play('button');
+    this.showNotice(screen ? `${SCREEN_LOOKS[screen].emoji} A fase vai abrir na tela ${SCREEN_LOOKS[screen].label}.` : '⚙️ A fase vai abrir na tela de quem joga.');
+  }
+
 
   /** Fase surpresa: o gerador monta uma fase completável do tamanho e tema atuais. */
   protected surprise(): void {
@@ -716,6 +877,7 @@ export class MakerEditorPage {
       height: level.height,
       objects: level.objects,
       targetTimeSeconds: Math.round(level.width * 0.6),
+      ...(level.screen ? { screen: level.screen } : {}),
     };
   }
 
@@ -733,7 +895,16 @@ export class MakerEditorPage {
         return;
       }
 
-      this.history.set(createHistory({ name: level.name, theme: level.theme, width: level.width, height: level.height, objects: level.objects }));
+      this.history.set(
+        createHistory({
+          name: level.name,
+          theme: level.theme,
+          width: level.width,
+          height: level.height,
+          objects: level.objects,
+          ...(level.screen ? { screen: level.screen } : {}),
+        }),
+      );
       this.currentId.set(level.id);
       this.isDirty.set(false);
       this.restoreDraft(level.id);

@@ -1,0 +1,70 @@
+<h2 class="visually-hidden">Loja</h2>
+
+<div class="shop">
+  <section class="shop__panel shop__gift" aria-labelledby="titulo-presente">
+    <span class="shop__gift-emoji" aria-hidden="true">🎁</span>
+    <div class="shop__gift-text">
+      <h3 id="titulo-presente" class="shop__title">Presente do dia</h3>
+      <p>{{ giftText }}, de graça, uma vez por dia.</p>
+    </div>
+    @if (canClaimGift()) {
+      <button type="button" class="shop__button" (click)="claimGift()">Pegar presente</button>
+    } @else {
+      <span class="shop__done"><span aria-hidden="true">✔</span> Volte amanhã</span>
+    }
+  </section>
+
+  <section class="shop__panel" aria-labelledby="titulo-ofertas">
+    <h3 id="titulo-ofertas" class="shop__title">Ofertas</h3>
+    <ul class="offers">
+      @for (view of offers(); track view.offer.id) {
+        <li class="offer">
+          <span class="offer__emoji" aria-hidden="true">{{ view.offer.emoji }}</span>
+          <span class="offer__name">{{ view.offer.name }}</span>
+          @if (view.offer.doublesEachPurchase) {
+            <span class="offer__note">O preço dobra a cada compra do dia.</span>
+          }
+          <button
+            type="button"
+            class="shop__button"
+            (click)="buy(view.offer.id)"
+            [attr.aria-label]="view.priceLabel"
+          >
+            {{ view.priceText }}
+          </button>
+        </li>
+      }
+    </ul>
+  </section>
+
+  <section class="shop__panel shop__panel--money" aria-labelledby="titulo-joias">
+    <h3 id="titulo-joias" class="shop__title">Joias com dinheiro de verdade</h3>
+    <ul class="offers">
+      @for (view of gemPacks; track view.pack.id) {
+        <li class="offer">
+          <span class="offer__emoji" aria-hidden="true">{{ view.pack.emoji }}</span>
+          <span class="offer__name">{{ view.pack.name }}: {{ view.pack.gems }} joias</span>
+          <button
+            type="button"
+            class="shop__button shop__button--money"
+            (click)="askAdult(view.pack)"
+            [attr.aria-label]="'Comprar ' + view.pack.gems + ' joias por ' + view.priceInReais"
+          >
+            {{ view.priceInReais }}
+          </button>
+        </li>
+      }
+    </ul>
+    <p class="shop__note">
+      <span aria-hidden="true">💡</span>
+      Pagar em reais é com dinheiro de verdade: só um adulto, com a conta conectada. As joias também
+      aparecem jogando, nos geradores e nos eventos.
+    </p>
+  </section>
+</div>
+
+@if (packAwaitingAdult()) {
+  <app-harbor-adult-gate (passed)="openCheckout()" (cancelled)="packAwaitingAdult.set(null)" />
+}
+
+<app-pix-payment-dialog [(order)]="checkoutOrder" />

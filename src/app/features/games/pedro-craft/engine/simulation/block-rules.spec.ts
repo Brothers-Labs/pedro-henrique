@@ -34,6 +34,53 @@ describe('Regras de quebra do PedroCraft', () => {
     expect(canHarvest(catalog.block('gold-ore'), tool('iron-pickaxe'))).toBeTrue();
   });
 
+  it('tira o diamante só com picareta de ferro ou melhor, e a de diamante é mais rápida que a de ferro', () => {
+    const ore = catalog.block('diamond-ore');
+
+    expect(canHarvest(ore, tool('stone-pickaxe'))).toBeFalse();
+    expect(canHarvest(ore, tool('iron-pickaxe'))).toBeTrue();
+    expect(canHarvest(ore, tool('diamond-pickaxe'))).toBeTrue();
+    expect(rollLoot(catalog.lootTable(ore.drops ?? ''), () => 0)).toEqual([{ item: 'diamond', count: 1 }]);
+    expect(breakDurationMs(ore, tool('diamond-pickaxe')) ?? 0).toBeLessThan(breakDurationMs(ore, tool('iron-pickaxe')) ?? 0);
+  });
+
+  it('faz a picareta de ouro a mais rápida, mas a que gasta antes das outras de metal, sem passar do nível do diamante', () => {
+    const ore = catalog.block('gold-ore');
+    const durability = (id: string): number => catalog.item(id).durability ?? 0;
+
+    expect(tool('golden-pickaxe').tier).toBeGreaterThan(tool('iron-pickaxe').tier);
+    expect(tool('golden-pickaxe').tier).toBeLessThan(tool('diamond-pickaxe').tier);
+    expect(canHarvest(catalog.block('diamond-ore'), tool('golden-pickaxe'))).toBeTrue();
+    expect(breakDurationMs(ore, tool('golden-pickaxe')) ?? 0).toBeLessThan(breakDurationMs(ore, tool('diamond-pickaxe')) ?? 0);
+    expect(durability('golden-pickaxe')).toBeLessThan(durability('iron-pickaxe'));
+    expect(durability('golden-pickaxe')).toBeLessThan(durability('diamond-pickaxe'));
+  });
+
+  it('tira a obsidiana só com a picareta de diamante, e avisa qual picareta usar', () => {
+    const obsidian = catalog.block('obsidian');
+
+    expect(canHarvest(obsidian, tool('golden-pickaxe'))).toBeFalse();
+    expect(canHarvest(obsidian, tool('diamond-pickaxe'))).toBeTrue();
+    expect(obsidian.blastResistant).toBeTrue();
+    expect(missingToolHint(obsidian)).toBe('Para pegar obsidiana, use uma picareta de diamante.');
+  });
+
+  it('tira a esmeralda com picareta de ferro e o lápis-lazúli já com a de pedra', () => {
+    expect(canHarvest(catalog.block('emerald-ore'), tool('stone-pickaxe'))).toBeFalse();
+    expect(canHarvest(catalog.block('emerald-ore'), tool('iron-pickaxe'))).toBeTrue();
+    expect(canHarvest(catalog.block('lapis-ore'), tool('stone-pickaxe'))).toBeTrue();
+    expect(rollLoot(catalog.lootTable(catalog.block('emerald-ore').drops ?? ''), () => 0)).toEqual([{ item: 'emerald', count: 1 }]);
+    expect(rollLoot(catalog.lootTable(catalog.block('lapis-ore').drops ?? ''), () => 0)[0]?.item).toBe('lapis');
+  });
+
+  it('tira o bloco de ouro inteiro só com picareta de ferro ou melhor', () => {
+    const block = catalog.block('gold-block');
+
+    expect(canHarvest(block, tool('stone-pickaxe'))).toBeFalse();
+    expect(canHarvest(block, tool('iron-pickaxe'))).toBeTrue();
+    expect(rollLoot(catalog.lootTable(block.drops ?? ''), () => 0)).toEqual([{ item: 'gold-block', count: 1 }]);
+  });
+
   it('não deixa um machado fazer o papel da picareta', () => {
     expect(canHarvest(catalog.block('stone'), tool('golden-axe'))).toBeFalse();
   });

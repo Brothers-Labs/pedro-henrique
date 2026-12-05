@@ -14,7 +14,9 @@ import {
 } from '@angular/core';
 
 import { THEME_PALETTES } from '../../art/palettes';
-import { paintObjectIcon } from '../../art/texture-catalog';
+import { paintObjectIcon, SHARP_ICON_SCALE } from '../../art/texture-catalog';
+import { doorPairColor, OBJECT_BEHAVIOR } from '../../config/object-catalog';
+import { SKELETON_PLATFORM_CELLS, SKELETON_PLATFORM_SEGMENTS, SKELETON_SEGMENT_CELLS, skeletonWallColumn } from '../../levels/skeleton-platform';
 import type { LevelObject } from '../../models/level.model';
 import type { EditorLevel, GridCell } from '../editor-state';
 
@@ -23,6 +25,9 @@ export const EDITOR_CELL = 32;
 
 export const MIN_EDITOR_ZOOM = 0.4;
 export const MAX_EDITOR_ZOOM = 2;
+
+/** A plataforma móvel comum ocupa duas células. */
+const MOVING_PLATFORM_CELLS = 2;
 
 export type EditorTool = 'pincel' | 'retangulo' | 'apagar' | 'selecionar' | 'conta-gotas' | 'mover';
 
@@ -104,6 +109,8 @@ export class EditorCanvas {
   protected readonly cellSize = computed(() => Math.round(EDITOR_CELL * this.zoom()));
   protected readonly contentWidth = computed(() => this.level().width * this.cellSize());
   protected readonly contentHeight = computed(() => this.level().height * this.cellSize());
+  /** Onde cada plataforma de esqueleto vai parar: só muda quando a fase muda, não a cada quadro. */
+  private readonly skeletonWalls = computed(() => skeletonWallsOf(this.level()));
 
   constructor() {
     afterNextRender(() => {
@@ -353,7 +360,8 @@ export class EditorCanvas {
 
     this.keepZoomFocus(viewport);
 
-    const ratio = Math.min(2, window.devicePixelRatio || 1);
+    // Até 3x: telas 4K e celulares de alta densidade desenham a grade sem borrar.
+    const ratio = Math.min(3, window.devicePixelRatio || 1);
     const width = viewport.clientWidth;
     const height = viewport.clientHeight;
 
@@ -375,7 +383,7 @@ export class EditorCanvas {
     this.drawBackground(context, level, size, first, last);
 
     for (const object of level.objects) {
-      if (object.x >= first - 2 && object.x <= last) {
+      if (this.rightEdgeOf(object) >= first && object.x <= last) {
         this.drawObject(context, object, level, size);
       }
     }
@@ -449,31 +457,36 @@ export class EditorCanvas {
     const x = object.x * size;
     const y = object.y * size;
 
+    if (object.type === 'skeleton-platform') {
+      this.drawSkeletonPlatform(context, object, icon, size);
+      return;
+    }
+
     if (object.type === 'moving-platform') {
       this.drawMovingPath(context, object, size);
-      context.drawImage(icon, x, y, size * 2, size);
+      context.drawImage(icon, x, y, size * MOVING_PLATFORM_CELLS, size);
       return;
     }
 
     context.drawImage(icon, x, y, size, size);
 
-    if ((object.type === 'door' || object.type === 'golden-door') && object.properties?.pair) {
+    if ((object.type === 'door' || object.type === 'golden-door' || object.type === 'warp-pipe') && object.properties?.pair) {
       this.drawBadge(context, object.properties.pair, x, y, size);
     }
   }
 
-  /** Letra da porta no canto: mostra qual porta leva a qual. */
+  /** Letra da porta no canto, na cor do par: mostra qual porta leva a qual. */
   private drawBadge(context: CanvasRenderingContext2D, text: string, x: number, y: number, size: number): void {
     const radius = Math.max(7, size * 0.24);
 
-    context.fillStyle = '#ffcf3f';
+    context.fillStyle = doorPairColor(text);
     context.strokeStyle = '#2a2350';
     context.lineWidth = 2;
     context.beginPath();
     context.arc(x + size - radius, y + radius, radius, 0, Math.PI * 2);
     context.fill();
     context.stroke();
-    context.fillStyle = '#2a2350';
+    context.fillStyle = '#ffffff';
     context.font = `800 ${Math.round(radius * 1.3)}px "Baloo 2", sans-serif`;
     context.textAlign = 'center';
     context.textBaseline = 'middle';
@@ -487,15 +500,43 @@ export class EditorCanvas {
     const startX = object.x * size + size;
     const startY = object.y * size + size / 2;
 
+    this.drawDashedLine(context, startX, startY, isVertical ? startX : startX + range, isVertical ? startY - range : startY);
+  }
+
+  /** Os quatro esqueletos enfileirados e, na frente deles, a linha do caminho inteiro, até a parede onde a ponte para. */
+  private drawSkeletonPlatform(context: CanvasRenderingContext2D, object: LevelObject, icon: HTMLCanvasElement, size: number): void {
+    const front = object.x + SKELETON_PLATFORM_CELLS;
+    const wall = this.skeletonWalls().get(object) ?? front;
+    const middleY = object.y * size + size / 2;
+
+    if (wall > front) {
+      this.drawDashedLine(context, front * size, middleY, wall * size, middleY);
+    }
+
+    for (let segment = 0; segment < SKELETON_PLATFORM_SEGMENTS; segment += 1) {
+      context.drawImage(icon, (object.x + segment * SKELETON_SEGMENT_CELLS) * size, object.y * size, size * SKELETON_SEGMENT_CELLS, size);
+    }
+  }
+
+  private drawDashedLine(context: CanvasRenderingContext2D, fromX: number, fromY: number, toX: number, toY: number): void {
     context.save();
     context.setLineDash([6, 5]);
     context.strokeStyle = 'rgba(42, 35, 80, 0.55)';
     context.lineWidth = 2;
     context.beginPath();
-    context.moveTo(startX, startY);
-    context.lineTo(isVertical ? startX : startX + range, isVertical ? startY - range : startY);
+    context.moveTo(fromX, fromY);
+    context.lineTo(toX, toY);
     context.stroke();
     context.restore();
+  }
+
+  /** A última coluna que o desenho do objeto alcança: a ponte de esqueletos e a linha dela vão longe. */
+  private rightEdgeOf(object: LevelObject): number {
+    if (object.type !== 'skeleton-platform') {
+      return object.x + MOVING_PLATFORM_CELLS;
+    }
+
+    return Math.max(object.x + SKELETON_PLATFORM_CELLS, this.skeletonWalls().get(object) ?? 0);
   }
 
   private drawArea(context: CanvasRenderingContext2D, area: GridArea | null, size: number): void {
@@ -519,14 +560,16 @@ export class EditorCanvas {
   }
 
   private iconFor(object: LevelObject, level: EditorLevel): HTMLCanvasElement {
-    const key = `${level.theme}:${object.type}:${object.properties?.powerUp ?? ''}`;
+    // O texto entra na chave: duas placas com frases diferentes têm ícones diferentes.
+    // O conteúdo também: a surpresa mostra o que tem dentro, e o Lucky Block tem outra cara.
+    const key = `${level.theme}:${object.type}:${object.properties?.contents ?? ''}:${object.properties?.powerUp ?? ''}:${object.properties?.text ?? ''}`;
     const cached = this.icons.get(key);
 
     if (cached) {
       return cached;
     }
 
-    const icon = paintObjectIcon(object, level.theme);
+    const icon = paintObjectIcon(object, level.theme, SHARP_ICON_SCALE);
     this.icons.set(key, icon);
 
     return icon;
@@ -545,4 +588,20 @@ export class EditorCanvas {
 
 function sameCell(first: GridCell | null, second: GridCell | null): boolean {
   return first?.x === second?.x && first?.y === second?.y;
+}
+
+/** A coluna da parede de cada plataforma de esqueleto da fase, com a mesma regra do jogo. */
+function skeletonWallsOf(level: EditorLevel): ReadonlyMap<LevelObject, number> {
+  const platforms = level.objects.filter((object) => object.type === 'skeleton-platform');
+
+  if (platforms.length === 0) {
+    return new Map();
+  }
+
+  const keyOf = (x: number, y: number): number => y * level.width + x;
+  const walls = new Set(
+    level.objects.filter((object) => OBJECT_BEHAVIOR[object.type].surface === 'solid').map((object) => keyOf(object.x, object.y)),
+  );
+
+  return new Map(platforms.map((platform) => [platform, skeletonWallColumn(platform, level.width, (x, y) => walls.has(keyOf(x, y)))]));
 }

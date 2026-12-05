@@ -11,6 +11,8 @@ import type { CraftScreen } from './screens';
 export type SimulationEvent =
   | { readonly type: 'sound'; readonly cue: MakerSoundCue }
   | { readonly type: 'hint'; readonly text: string }
+  /** Uma criatura falou com o herói (a Verity): a tela mostra e lê em voz alta. */
+  | { readonly type: 'creature-speech'; readonly speaker: string; readonly text: string }
   | { readonly type: 'pickup'; readonly item: string; readonly count: number }
   | { readonly type: 'tool-broke'; readonly item: string }
   | { readonly type: 'goal-completed'; readonly goal: GoalDefinition }
@@ -29,4 +31,7 @@ export type VisualEvent =
   | { readonly type: 'season-changed' }
   /** Brilhinho: o adubo na planta, os corações do animal alimentado. Posição do centro. */
   | { readonly type: 'sparkle'; readonly x: number; readonly y: number; readonly z: number; readonly color: string }
-  | { readonly type: 'swing' };
+  /** Estouro da TNT ou do creeper, centrado em (`x`, `y`, `z`). */
+  | { readonly type: 'explosion'; readonly x: number; readonly y: number; readonly z: number; readonly radius: number }
+  /** `player`: 0 para o Jogador 1, 1 para o Jogador 2 — é a mão dele que balança. */
+  | { readonly type: 'swing'; readonly player: number };

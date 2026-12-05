@@ -1,5 +1,5 @@
 /**
- * Modelos da prancheta de desenho.
+ * Modelos dos desenhos do Pedro Paint.
  *
  * O desenho é guardado como uma lista de marcas — traços e carimbos — e não
  * como uma imagem pronta. É o que permite desfazer traço a traço, redesenhar
@@ -7,9 +7,7 @@
  * gastando alguns kilobytes em vez de alguns megabytes.
  */
 
-export type DrawingTool = 'pincel' | 'borracha' | 'carimbo';
-
-/** Ponto no sistema de coordenadas interno da prancheta, não da tela. */
+/** Ponto no sistema de coordenadas interno do quadro, não da tela. */
 export interface DrawingPoint {
   readonly x: number;
   readonly y: number;

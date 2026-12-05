@@ -26,14 +26,17 @@ export const routes: Routes = [
     loadComponent: () =>
       import('./features/communication/communication-page').then((m) => m.CommunicationPage),
   },
+  // A antiga prancheta virou o Pedro Paint: links e favoritos guardados continuam chegando no lugar certo.
+  { path: 'desenhos', redirectTo: 'pedro-paint' },
   {
-    path: 'desenhos',
-    title: 'Meus desenhos',
+    path: 'pedro-paint',
+    title: 'Pedro Paint',
     data: {
       description:
-        'A prancheta do Pedro Henrique: escolha as cores, desenhe no site e guarde os desenhos no aparelho.',
+        'Pedro Paint: o programa de pintura do Pedro Henrique, com pincel, spray, balde de tinta, formas, carimbos e modo espelho.',
     },
-    loadComponent: () => import('./features/drawings/drawings-page').then((m) => m.DrawingsPage),
+    loadComponent: () =>
+      import('./features/pedro-paint/pedro-paint-page').then((m) => m.PedroPaintPage),
   },
   {
     path: 'galeria',
@@ -92,6 +95,33 @@ export const routes: Routes = [
       import('./features/games/pedro-craft/pedro-craft.routes').then((m) => m.PEDRO_CRAFT_ROUTES),
   },
   {
+    path: 'jogos/pedro-sprunks',
+    data: {
+      description:
+        'Pedro Sprunks: monte uma banda de bonecos cantores, toque neles para ver as ações e crie os seus próprios personagens.',
+    },
+    loadChildren: () =>
+      import('./features/games/pedro-sprunks/pedro-sprunks.routes').then((m) => m.PEDRO_SPRUNKS_ROUTES),
+  },
+  {
+    path: 'jogos/pedro-pedrere',
+    data: {
+      description:
+        'Pedro Pedrerê: aventuras de plataforma, pula-pula, corrida contra os amigos, roupa do personagem e modo maker para criar fases.',
+    },
+    loadChildren: () =>
+      import('./features/games/pedro-pedrere/pedro-pedrere.routes').then((m) => m.PEDRO_PEDRERE_ROUTES),
+  },
+  {
+    path: 'jogos/pedro-harbor',
+    data: {
+      description:
+        'Pedro Harbor: junte itens iguais no porto, cozinhe os pedidos dos clientes, reforme o cais e participe dos eventos da semana.',
+    },
+    loadChildren: () =>
+      import('./features/games/pedro-harbor/pedro-harbor.routes').then((m) => m.PEDRO_HARBOR_ROUTES),
+  },
+  {
     path: 'jogos',
     title: 'Jogos',
     data: {
@@ -122,6 +152,14 @@ export const routes: Routes = [
     title: 'Vídeos',
     data: { description: 'Vídeos do Pedro Henrique em cards, com descrição e data de gravação.' },
     loadComponent: () => import('./features/videos/videos-page').then((m) => m.VideosPage),
+  },
+  {
+    path: 'pedro-tube',
+    data: {
+      description:
+        'PedroTube: o canal de vídeos do Pedro Henrique. Assista, crie o seu canal, faça vídeos de animação ou com a câmera e invente efeitos.',
+    },
+    loadChildren: () => import('./features/pedro-tube/pedro-tube.routes').then((m) => m.PEDRO_TUBE_ROUTES),
   },
   {
     path: 'planos',

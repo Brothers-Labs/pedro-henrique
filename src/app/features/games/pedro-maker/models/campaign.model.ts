@@ -1,6 +1,6 @@
-import type { BossDefinition, LevelBlueprint, LevelTheme } from './level.model';
+import type { BossDefinition, LevelBlueprint, LevelTheme, TerrainType } from './level.model';
 
-export type WorldId = 1 | 2 | 3 | 4 | 5;
+export type WorldId = 1 | 2 | 3 | 4 | 5 | 6;
 
 export interface World {
   readonly id: WorldId;
@@ -12,6 +12,14 @@ export interface World {
   /** Cor de destaque do mundo no mapa. */
   readonly color: string;
   readonly boss: BossDefinition;
+  /** O castelo próprio do chefão, na fase 10; sem ele, o castelo de pedra comum. */
+  readonly castle?: CastleLook;
+}
+
+/** Cenário e paredão da fase do castelo. */
+export interface CastleLook {
+  readonly theme: LevelTheme;
+  readonly wall: TerrainType;
 }
 
 export type CampaignLevelKind = 'normal' | 'boss' | 'secret';
@@ -20,7 +28,7 @@ export type CampaignLevelKind = 'normal' | 'boss' | 'secret';
  * Ficha de uma fase da campanha.
  *
  * A planta da fase é montada só quando alguém vai jogá-la: o mapa lista as
- * cinquenta fases sem pagar o custo de construir nenhuma.
+ * sessenta fases sem pagar o custo de construir nenhuma.
  */
 export interface CampaignLevel {
   readonly id: string;

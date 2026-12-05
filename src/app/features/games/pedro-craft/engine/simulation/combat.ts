@@ -1,7 +1,7 @@
 import { STEP_MS } from '../../config/craft-physics.config';
 import type { CraftCatalog } from '../../content/craft-catalog';
 import { HAND_ATTACK_COOLDOWN_MS, HAND_DAMAGE, HAND_KNOCKBACK } from '../../content/parsers/parse-items';
-import type { ItemDefinition, RangedStats } from '../../models/content.model';
+import type { ExplosionSpec, ItemDefinition, RangedStats } from '../../models/content.model';
 import type { PhysicsTerrain } from '../block-properties';
 import { rollLoot } from './block-rules';
 import type { Creature, Creatures } from './creatures';
@@ -9,6 +9,7 @@ import type { GoalEvent } from './goal-tracker';
 import type { HeroHealth } from './hero-health';
 import type { HeroMotion } from './hero-motion';
 import type { ItemDrops } from './item-drops';
+import type { PhysicsBody } from './physics-body';
 import type { Projectiles } from './projectiles';
 import type { SimulationEvent, VisualEvent } from './simulation-events';
 
@@ -22,6 +23,15 @@ const ARROW_KNOCKBACK = 3;
 /** A flecha sai um pouco à frente dos olhos, para não nascer dentro da cabeça. */
 const ARROW_MUZZLE = 0.4;
 
+/** A explosão alcança um pouco além do raio dos blocos: quem está na beirada do buraco também sente. */
+const BLAST_EDGE = 1;
+
+/** Empurrão da explosão nos bichos: mais forte que um golpe de espada. */
+const BLAST_KNOCKBACK = 8;
+
+/** O golem é forte: o inimigo que ele golpeia voa para longe. */
+const GUARDIAN_KNOCKBACK = 9;
+
 /** Os filhotes do slime nascem espalhados em volta de onde ele estava. */
 const SPLIT_SPREAD = 0.4;
 
@@ -32,6 +42,10 @@ export interface CombatContext {
   readonly catalog: CraftCatalog;
   readonly hero: HeroMotion;
   readonly health: HeroHealth;
+  /** Os corpos dos outros jogadores na tela, que as flechas também acertam. */
+  partners?(): readonly PhysicsBody[];
+  /** Faz `act` como o jogador dono do corpo (a flecha acertou o Jogador 2). */
+  asHeroOf?(body: PhysicsBody, act: () => void): void;
   readonly creatures: Creatures;
   readonly projectiles: Projectiles;
   readonly drops: ItemDrops;
@@ -64,7 +78,8 @@ export type HitSource = 'melee' | 'arrow';
  * testável, como as ações nos blocos.
  */
 export class Combat {
-  private attackCooldownMs = 0;
+  /** Espera até o próximo golpe do jogador da vez; a simulação troca ao trocar a vez. */
+  attackCooldownMs = 0;
 
   constructor(private readonly context: CombatContext) {}
 
@@ -74,14 +89,20 @@ export class Combat {
 
     this.attackCooldownMs = Math.max(0, this.attackCooldownMs - STEP_MS);
 
-    for (const hit of projectiles.step(terrain, hero.body, creatures.list)) {
+    for (const hit of projectiles.step(terrain, hero.body, creatures.list, this.context.partners?.() ?? [])) {
       const { projectile } = hit;
       const fromX = projectile.x - projectile.velocityX;
       const fromZ = projectile.z - projectile.velocityZ;
 
       if (hit.target === 'hero') {
-        this.hurtHero(projectile.damage, fromX, fromZ, 'arrow');
-      } else {
+        const hurt = (): void => this.hurtHero(projectile.damage, fromX, fromZ, 'arrow');
+
+        if (hit.body !== hero.body && this.context.asHeroOf) {
+          this.context.asHeroOf(hit.body, hurt);
+        } else {
+          hurt();
+        }
+      } else if (!hit.creature.isGuardian) {
         this.strike(hit.creature, projectile.damage, ARROW_KNOCKBACK, fromX, fromZ);
       }
     }
@@ -99,6 +120,12 @@ export class Combat {
     }
 
     if (!target) {
+      return;
+    }
+
+    // O golem não leva golpe do herói: um golpe sem querer não pode custar o amigo.
+    if (target.isGuardian) {
+      this.context.event({ type: 'hint', text: `🛡️ ${target.definition.name} é seu amigo e protege você dos monstros.` });
       return;
     }
 
@@ -158,6 +185,37 @@ export class Combat {
     if (health.isDepleted) {
       this.context.fainted();
     }
+  }
+
+  /**
+   * A explosão em (`x`, `y`, `z`) machuca e empurra quem está perto: o dano
+   * cai do centro para a beirada, e a beirada ainda tira um coração.
+   */
+  blast(x: number, y: number, z: number, explosion: ExplosionSpec): void {
+    const reach = explosion.radius + BLAST_EDGE;
+    const damageAt = (distance: number): number => Math.max(1, Math.ceil(explosion.damage * (1 - distance / reach)));
+    const distanceTo = (body: PhysicsBody): number => Math.hypot(body.x - x, body.y + body.height / 2 - y, body.z - z);
+    const heroDistance = distanceTo(this.context.hero.body);
+
+    if (heroDistance < reach) {
+      this.hurtHero(damageAt(heroDistance), x, z);
+    }
+
+    // Copia a lista: quem é derrotado sai dela (e o slime ainda se divide) no meio da volta.
+    for (const creature of [...this.context.creatures.list]) {
+      const distance = distanceTo(creature.body);
+
+      if (distance < reach) {
+        this.strike(creature, damageAt(distance), BLAST_KNOCKBACK, x, z);
+      }
+    }
+  }
+
+  /** O golem golpeia o inimigo que alcançou, com a força do JSON dele. */
+  defend(guardian: Creature, foe: Creature): void {
+    const body = guardian.body;
+
+    this.strike(foe, guardian.definition.damage, GUARDIAN_KNOCKBACK, body.x, body.z);
   }
 
   /** O inimigo foi embora numa nuvem de fumaça, sem soltar nada. */

@@ -1,37 +1,56 @@
 import { SeededRandom } from '../../../pedro-maker/levels/seeded-random';
+import type { HeroId } from '../../../pedro-maker/models/progress.model';
 import { STEP_MS } from '../../config/craft-physics.config';
 import { AIR, type CraftCatalog } from '../../content/craft-catalog';
-import type { BucketStats, ItemDefinition } from '../../models/content.model';
+import type { BlockDefinition, BucketStats, CreatureDefinition, ItemDefinition, VehicleStats } from '../../models/content.model';
 import type { CraftDifficulty } from '../../models/craft-settings.model';
 import type { GameMode } from '../../models/world-save.model';
 import type { SpawnPoint } from '../../world/world-generator';
 import { BlockChangeLog } from '../../world/block-change-log';
 import type { VoxelWorld } from '../../world/voxel-world';
 import { BlockProperties, type PhysicsTerrain, physicsTerrain } from '../block-properties';
-import type { CraftInputSnapshot } from '../input/craft-input';
+import { type CraftInputSnapshot, IDLE_CRAFT_INPUT } from '../input/craft-input';
 import type { LookDelta } from '../input/craft-input-reader';
 import { BlockActions } from './block-actions';
 import { breakDurationMs, canHarvest, missingToolHint, rollLoot } from './block-rules';
 import { Calendar } from './calendar';
-import { Combat } from './combat';
-import { type Creature, type CreatureDifficulty, Creatures } from './creatures';
+import { Circuits } from './circuits';
+import { Combat, type CombatContext } from './combat';
+import { CraftPlayer, type PlayerMining } from './craft-player';
+import { type Creature, type CreatureDifficulty, Creatures, GUARDIAN_CAP, TAME_CAP, yawTowards } from './creatures';
 import { DayClock } from './day-clock';
+import { Explosions } from './explosions';
 import { Farm } from './farm';
 import { FirstStepsGuide } from './first-steps';
 import { type GoalEvent, type GoalProgress, GoalTracker } from './goal-tracker';
-import { HeroEnergy } from './hero-energy';
-import { HeroHealth } from './hero-health';
-import { HeroMotion } from './hero-motion';
+import type { HeroEnergy } from './hero-energy';
+import type { HeroHealth } from './hero-health';
+import type { HeroMotion } from './hero-motion';
 import { tickFurnace } from './furnace';
 import { bestTools } from './infinite-supplies';
-import { HOTBAR_SIZE, Inventory, type ItemStack, type SlotClick, type SlotContent } from './inventory';
-import { type DropCollector, ItemDrops } from './item-drops';
+import { HOTBAR_SIZE, type Inventory, type ItemStack, type SlotClick, type SlotContent } from './inventory';
+import { ItemDrops } from './item-drops';
+import { PhysicsBody } from './physics-body';
+import { Portals } from './portals';
 import { Projectiles } from './projectiles';
 import { castRay, type RayHit } from './raycast';
 import { Weather } from './weather';
 import { type CraftScreen, ScreenController, type SlotRef } from './screens';
 import type { SimulationEvent, VisualEvent } from './simulation-events';
+import { TrainRide } from './train-ride';
 import { WaterFlow } from './water-flow';
+
+/** Onde o Jogador 2 (e o 3) tenta nascer, em blocos a partir do Jogador 1: primeiro do lado, depois na frente e atrás. */
+const PARTNER_SPAWN_OFFSETS: readonly (readonly [number, number])[] = [
+  [2, 0],
+  [-2, 0],
+  [0, 2],
+  [0, -2],
+  [2, 2],
+  [-2, -2],
+  [2, -2],
+  [-2, 2],
+];
 
 /** Folga entre dois blocos quebrados segurando o botão: dá para ver um sumir antes do outro. */
 const BREAK_COOLDOWN_MS = 150;
@@ -48,6 +67,16 @@ const FERTILIZER_HINT = 'Use o adubo numa planta que ainda está crescendo.';
 const HUNGRY_HINT = '🍎 Seu estômago roncou! Que tal comer alguma coisa?';
 const FULL_HINT = 'Você já está cheio de energia e de vida. Guarde a comida para depois.';
 const DUSK_HINT = '🌇 O sol está se pondo. Hora de acender tochas ou voltar para casa!';
+const TRAIN_BOARD_HINT = '🚂 Piuí! Nas encruzilhadas, olhe para o lado que quer seguir. Pule para descer.';
+const TNT_LIT_HINT = '🧨 A TNT foi acesa! Corra para longe antes de ela estourar.';
+const TRAIN_NEEDS_RAIL_HINT = 'O trem anda no trilho. Coloque trilhos no chão, com espaço livre em cima, e use o trem neles.';
+const GUARDIAN_NEEDS_ROOM_HINT = 'O golem é grandão: use num chão com espaço livre em cima.';
+const PORTAL_LIT_HINT = '🟣 Vuuum! O portal acendeu. Faça outro portal longe daqui e entre num deles para viajar.';
+const PORTAL_NEEDS_FRAME_HINT =
+  'O portal precisa de uma moldura de obsidiana em pé, com um buraco vazio de pelo menos 2 de largura e 3 de altura. Use o isqueiro na obsidiana de baixo, por dentro.';
+const PORTAL_ALONE_HINT = 'Este é o único portal aceso. Construa outro portal para viajar entre os dois!';
+const PORTAL_ARRIVED_HINT = '✨ Você atravessou o portal!';
+const PORTAL_COLOR = '#c58cff';
 
 /** No Fácil, os inimigos andam mais devagar e esperam mais entre um golpe e outro. */
 const DIFFICULTIES: Readonly<Record<CraftDifficulty, CreatureDifficulty>> = {
@@ -56,6 +85,13 @@ const DIFFICULTIES: Readonly<Record<CraftDifficulty, CreatureDifficulty>> = {
 };
 const FERTILIZER_COLOR = '#b6f56b';
 const LOVE_COLOR = '#ff7aa8';
+
+/** Espera até a criatura falar de novo: tempo de a frase inteira ser lida em voz alta. */
+const GREETING_COOLDOWN_MS = 4000;
+
+/** O pulinho de alegria de quem fala: baixo, só para mostrar que gostou. */
+const HAPPY_HOP_SPEED = 5;
+const GUARDIAN_COLOR = '#f2f4f7';
 
 export interface CraftSimulationOptions {
   readonly catalog: CraftCatalog;
@@ -74,16 +110,23 @@ export interface CraftSimulationOptions {
   /** Como o mundo se joga; sem ele, aventura. */
   readonly mode?: GameMode;
   readonly difficulty?: CraftDifficulty;
+  /** Herói do Pedro Maker do Jogador 1; sem ele, o Pedro. */
+  readonly hero?: HeroId;
+  /**
+   * Segunda criança na mesma tela: o herói dela e a mochila guardada (sem
+   * mochila, ela começa com o mesmo que o Jogador 1 começaria).
+   */
+  readonly partner?: { readonly hero: HeroId; readonly inventory?: readonly SlotContent[] };
+  /**
+   * Terceira criança na mesma tela, do mesmo jeito que a segunda. Só vale
+   * junto com `partner`: o Jogador 3 é sempre o terceiro da lista.
+   */
+  readonly third?: { readonly hero: HeroId; readonly inventory?: readonly SlotContent[] };
 }
 
+
 /** Bloco sendo quebrado e quanto já foi. */
-export interface MiningState {
-  readonly x: number;
-  readonly y: number;
-  readonly z: number;
-  elapsedMs: number;
-  readonly durationMs: number;
-}
+export type MiningState = PlayerMining;
 
 /**
  * O mundo em movimento, um passo fixo de cada vez.
@@ -99,8 +142,8 @@ export class CraftSimulation {
   readonly terrain: PhysicsTerrain;
   /** Os blocos que mudaram desde a geração: é o que vai para o save. */
   readonly changes: BlockChangeLog;
-  readonly hero: HeroMotion;
-  readonly inventory: Inventory;
+  /** Um jogador, ou dois ou três com a tela dividida. O primeiro é sempre o Jogador 1. */
+  readonly players: readonly CraftPlayer[];
   readonly drops = new ItemDrops();
   readonly goals: GoalTracker;
   readonly screens: ScreenController;
@@ -108,27 +151,27 @@ export class CraftSimulation {
   readonly farm: Farm;
   readonly creatures: Creatures;
   readonly projectiles = new Projectiles();
+  readonly explosions: Explosions;
+  readonly portals: Portals;
   readonly clock: DayClock;
   readonly calendar: Calendar;
   readonly weather: Weather;
-  readonly health: HeroHealth;
-  /** A energia do modo Sobrevivência gentil; `null` nos outros modos. */
-  readonly energy: HeroEnergy | null;
   readonly mode: GameMode;
   /** O guia do primeiro minuto; `null` quando não foi pedido. */
   readonly firstSteps: FirstStepsGuide | null;
 
-  /** Onde o herói volta depois de desmaiar: o começo do mundo, até a criança usar uma cama. */
-  respawnPoint: SpawnPoint;
-  selectedSlot = 0;
-  target: RayHit | null = null;
-  /** Animal na mira, mais perto que qualquer bloco: o botão de quebrar vira golpe e o de usar vale para ele. */
-  targetCreature: Creature | null = null;
-  mining: MiningState | null = null;
-
+  /**
+   * O jogador da vez. Tudo o que é de um jogador só (o herói, a mochila, a
+   * vida, a mira) é lido por ele: a simulação passa por um jogador de cada
+   * vez, e quem chama de fora sempre encontra o Jogador 1 — ou quem abriu a
+   * tela que está na frente.
+   */
+  private player: CraftPlayer;
+  /** Quem abriu a mochila (ou o baú, a mesa, a fornalha) que está na tela. */
+  private screenOwner: CraftPlayer | null = null;
   private readonly actions: BlockActions;
+  private readonly circuits: Circuits;
   private readonly combat: Combat;
-  private readonly collector: DropCollector;
   private readonly random: () => number;
   private readonly events: SimulationEvent[] = [];
   private readonly visualEvents: VisualEvent[] = [];
@@ -140,8 +183,6 @@ export class CraftSimulation {
   /** O que o HUD mostra do tempo (dia, parte do dia, clima): mudou, a tela redesenha. */
   private timeLabel = '';
   private readonly greenhouseBlock: number;
-  private breakCooldownMs = 0;
-  private hintedCell = -1;
   private version = 0;
 
   constructor(options: CraftSimulationOptions) {
@@ -150,20 +191,17 @@ export class CraftSimulation {
     this.properties = new BlockProperties(options.catalog);
     this.terrain = physicsTerrain(options.world, this.properties);
     this.changes = new BlockChangeLog(options.world);
-    this.hero = new HeroMotion(options.spawn.x, options.spawn.y, options.spawn.z, options.spawn.yaw);
     this.autoJump = options.autoJump;
     this.isPeaceful = options.peaceful ?? false;
     this.difficulty = options.difficulty ?? 'normal';
-    this.respawnPoint = options.spawn;
-    this.inventory = new Inventory(options.catalog);
     this.goals = new GoalTracker(options.catalog.goals, options.goals);
     this.clock = new DayClock(options.catalog.world.clock.dayMs, options.catalog.world.clock.nightMs);
     this.calendar = new Calendar(options.catalog.world.calendar);
     this.greenhouseBlock = options.catalog.blockNumber(options.catalog.world.calendar.greenhouseBlock);
     this.applySeasonDurations();
-    this.health = new HeroHealth(options.catalog.world.hero);
     this.mode = options.mode ?? 'adventure';
-    this.energy = this.mode === 'survival' ? new HeroEnergy(options.catalog.world.hero.energy) : null;
+    this.players = this.createPlayers(options);
+    this.player = this.players[0];
     this.firstSteps = options.guideFirstSteps ? new FirstStepsGuide() : null;
 
     const seeded = new SeededRandom(options.randomSeed);
@@ -171,22 +209,35 @@ export class CraftSimulation {
     this.weather = new Weather(this.random);
     this.water = new WaterFlow(this.world, this.catalog);
     this.farm = new Farm(this.world, this.catalog, this.properties, seeded, {
-      isOccupied: (minX, minY, minZ, maxX, maxY, maxZ) => this.hero.body.occupies(minX, minY, minZ, maxX, maxY, maxZ),
+      isOccupied: (minX, minY, minZ, maxX, maxY, maxZ) =>
+        this.players.some((player) => player.motion.body.occupies(minX, minY, minZ, maxX, maxY, maxZ)),
       grew: (x, y, z) => this.visualEvents.push({ type: 'crop-grew', x, y, z }),
       growthAt: (x, y, z) => this.growthAt(x, y, z),
       isRainingOn: (x, y, z) => this.weather.isRaining && this.isOpenSky(x, y, z),
     });
     this.creatures = new Creatures(this.world, this.catalog, this.properties, seeded, {
-      hero: () => this.hero.body,
+      hero: () => this.players[0].motion.body,
+      heroNear: (x, z) => this.nearestPlayer(x, z).motion.body,
       period: () => this.clock.period,
       allowsHostiles: () => this.allowsHostiles,
       difficulty: () => DIFFICULTIES[this.difficulty],
+      fuseLit: () => this.events.push({ type: 'sound', cue: 'fireball' }),
+      exploded: (creature, explosion) => {
+        const body = creature.body;
+
+        this.explosions.explode(body.x, body.y + body.height / 2, body.z, explosion);
+      },
+      defend: (guardian, foe) => this.combat.defend(guardian, foe),
       laid: (creature, item) => {
         const body = creature.body;
 
         this.drops.spawn(body.x, body.y + body.height / 2, body.z, { item, count: 1, durability: null }, this.random);
       },
-      strike: (creature) => this.combat.hurtHero(creature.definition.damage, creature.body.x, creature.body.z),
+      strike: (creature) => {
+        const { x, z } = creature.body;
+
+        this.withPlayer(this.nearestPlayer(x, z), () => this.combat.hurtHero(creature.definition.damage, x, z));
+      },
       shoot: (launch) => this.projectiles.launch(launch),
       vanished: (creature) => this.combat.vanish(creature),
       born: (baby) => {
@@ -197,10 +248,24 @@ export class CraftSimulation {
         this.events.push({ type: 'sound', cue: 'powerup' });
       },
     });
-    this.combat = new Combat({
+    // O herói e a vida são lidos na hora do golpe: valem os do jogador da vez.
+    const simulation = this;
+    const combatContext: CombatContext = {
       catalog: this.catalog,
-      hero: this.hero,
-      health: this.health,
+      get hero(): HeroMotion {
+        return simulation.hero;
+      },
+      get health(): HeroHealth {
+        return simulation.health;
+      },
+      partners: () => this.players.filter((player) => player !== this.player).map((player) => player.motion.body),
+      asHeroOf: (body, act) => {
+        const owner = this.players.find((player) => player.motion.body === body);
+
+        if (owner) {
+          this.withPlayer(owner, act);
+        }
+      },
       creatures: this.creatures,
       projectiles: this.projectiles,
       drops: this.drops,
@@ -226,12 +291,18 @@ export class CraftSimulation {
       isInvulnerable: () => this.mode === 'creative',
       blocksArrow: () => this.blockWithShield(),
       absorbWithArmor: () => this.absorbWithArmor(),
-    });
+    };
 
-    if (options.inventory) {
-      options.inventory.forEach((slot, index) => (this.inventory.slots[index] = slot));
-    } else {
-      options.catalog.world.hero.startingInventory.forEach((entry) => this.inventory.add(entry.item, entry.count));
+    this.combat = new Combat(combatContext);
+
+    this.fillInventory(this.players[0], options.inventory);
+
+    if (this.players[1]) {
+      this.fillInventory(this.players[1], options.partner?.inventory);
+    }
+
+    if (this.players[2]) {
+      this.fillInventory(this.players[2], options.third?.inventory);
     }
 
     this.actions = new BlockActions({
@@ -241,11 +312,16 @@ export class CraftSimulation {
       drops: this.drops,
       random: this.random,
       visual: (event) => this.visualEvents.push(event),
-      placed: (block) => this.recordGoal({ trigger: 'place', target: block.id, count: 1 }),
-      removed: (x, y, z) => {
+      placed: (block, x, y, z) => {
+        this.recordGoal({ trigger: 'place', target: block.id, count: 1 });
+        this.circuits.placed(block, x, y, z);
+      },
+      removed: (x, y, z, block) => {
         for (const stack of this.screens.remove(this.world.indexOf(x, y, z))) {
           this.drops.spawn(x + 0.5, y + 0.5, z + 0.5, stack, this.random);
         }
+
+        this.circuits.removed(block, x, y, z);
       },
       harvest: (x, y, z) => {
         const harvest = this.farm.harvestAt(x, y, z);
@@ -256,43 +332,148 @@ export class CraftSimulation {
 
         return harvest?.loot ?? null;
       },
-      bodies: () => [this.hero.body, ...this.creatures.list.map((creature) => creature.body)],
+      bodies: () => [...this.players.map((player) => player.motion.body), ...this.creatures.list.map((creature) => creature.body)],
     });
+    this.explosions = new Explosions({
+      catalog: this.catalog,
+      world: this.world,
+      actions: this.actions,
+      combat: this.combat,
+      event: (event) => this.events.push(event),
+      visual: (event) => this.visualEvents.push(event),
+    });
+    this.circuits = new Circuits({
+      catalog: this.catalog,
+      world: this.world,
+      switchInto: (x, y, z, blockId) => this.actions.switchInto(x, y, z, blockId),
+      ignite: (x, y, z) => this.lightFuse(x, y, z),
+    });
+
+    this.portals = new Portals(this.world, this.catalog);
 
     this.screens = new ScreenController({
       catalog: this.catalog,
       infinite: this.mode === 'infinite',
-      inventory: this.inventory,
+      // A mochila da tela é a de quem abriu: o Jogador 2 também guarda e fabrica.
+      get inventory(): Inventory {
+        return simulation.inventory;
+      },
       receive: (stack) => this.receive(stack),
       dropNearHero: (stack) => this.dropNearHero(stack),
     });
 
     if (this.mode === 'infinite' && !options.inventory) {
-      for (const tool of bestTools(this.catalog)) {
-        this.inventory.add(tool.id, 1);
-      }
       this.addSupplyChest(options.spawn);
     }
 
-    const body = this.hero.body;
-
-    // O ímã puxa para a altura da cintura do herói, não para os pés.
-    this.collector = {
-      get x(): number {
-        return body.x;
-      },
-      get y(): number {
-        return body.y + body.height / 2;
-      },
-      get z(): number {
-        return body.z;
-      },
-      roomFor: (item) => this.inventory.roomFor(item),
-      collect: (stack) => this.collect(stack),
-    };
+    for (const player of this.players) {
+      player.collector = this.collectorFor(player);
+    }
   }
 
   /** Muda sempre que algo do HUD muda (barra, item escolhido, missão): a tela só redesenha quando precisa. */
+  get hero(): HeroMotion {
+    return this.player.motion;
+  }
+
+  get inventory(): Inventory {
+    return this.player.inventory;
+  }
+
+  get health(): HeroHealth {
+    return this.player.health;
+  }
+
+  /** A energia do modo Sobrevivência gentil; `null` nos outros modos. */
+  get energy(): HeroEnergy | null {
+    return this.player.energy;
+  }
+
+  /** Onde o herói volta depois de desmaiar: o começo do mundo, até a criança usar uma cama. */
+  get respawnPoint(): SpawnPoint {
+    return this.player.respawnPoint;
+  }
+
+  set respawnPoint(point: SpawnPoint) {
+    this.player.respawnPoint = point;
+  }
+
+  get selectedSlot(): number {
+    return this.player.selectedSlot;
+  }
+
+  set selectedSlot(slot: number) {
+    this.player.selectedSlot = slot;
+  }
+
+  get target(): RayHit | null {
+    return this.player.target;
+  }
+
+  set target(hit: RayHit | null) {
+    this.player.target = hit;
+  }
+
+  /** Animal na mira, mais perto que qualquer bloco: o botão de quebrar vira golpe e o de usar vale para ele. */
+  get targetCreature(): Creature | null {
+    return this.player.targetCreature;
+  }
+
+  set targetCreature(creature: Creature | null) {
+    this.player.targetCreature = creature;
+  }
+
+  get mining(): MiningState | null {
+    return this.player.mining;
+  }
+
+  set mining(state: MiningState | null) {
+    this.player.mining = state;
+  }
+
+  /** O jogador da vez: o Jogador 1, ou quem abriu a tela que está na frente. */
+  get activePlayer(): CraftPlayer {
+    return this.player;
+  }
+
+  private get ride(): TrainRide | null {
+    return this.player.ride;
+  }
+
+  private set ride(ride: TrainRide | null) {
+    this.player.ride = ride;
+  }
+
+  private get breakCooldownMs(): number {
+    return this.player.breakCooldownMs;
+  }
+
+  private set breakCooldownMs(ms: number) {
+    this.player.breakCooldownMs = ms;
+  }
+
+  private get hintedCell(): number {
+    return this.player.hintedCell;
+  }
+
+  private set hintedCell(cell: number) {
+    this.player.hintedCell = cell;
+  }
+
+  /**
+   * Faz `action` como o jogador de número `index` (0, 1 ou 2) e volta para
+   * quem era a vez. É assim que a tela lê a mochila e a vida dos Jogadores 2 e 3.
+   */
+  asPlayer<T>(index: number, action: () => T): T {
+    const player = this.players[index];
+
+    if (!player) {
+      throw new Error(`Jogador ${index + 1} não está no jogo`);
+    }
+
+    return this.withPlayer(player, action);
+  }
+
   get hudVersion(): number {
     return this.version;
   }
@@ -306,6 +487,11 @@ export class CraftSimulation {
   /** Quanto do bloco mirado já foi quebrado, de 0 a 1. */
   get miningProgress(): number {
     return this.mining ? Math.min(1, this.mining.elapsedMs / this.mining.durationMs) : 0;
+  }
+
+  /** O trem em que o herói está andando; `null` a pé. */
+  get train(): TrainRide | null {
+    return this.ride;
   }
 
   /** Os olhos estão dentro da água? Muda a cor e a névoa da tela. */
@@ -370,6 +556,11 @@ export class CraftSimulation {
     this.noteFirstStep(this.firstSteps?.look(Math.abs(delta.yaw) + Math.abs(delta.pitch)) ?? false);
   }
 
+  /** O olhar do Jogador 2 (ou do 3, com `index` 2); sem esse jogador, nada acontece. */
+  lookPartner(delta: LookDelta, index: 1 | 2 = 1): void {
+    this.players[index]?.motion.look(delta.yaw, delta.pitch);
+  }
+
   /** "Pular guia": a criança já sabe jogar. */
   skipFirstSteps(): void {
     if (this.firstSteps && !this.firstSteps.isDone) {
@@ -378,14 +569,48 @@ export class CraftSimulation {
     }
   }
 
-  step(input: CraftInputSnapshot): void {
+  /**
+   * `partnerInput` é o que o Jogador 2 apertou, e `thirdInput` o do Jogador 3;
+   * sem esse jogador, a entrada dele não é lida.
+   */
+  step(input: CraftInputSnapshot, partnerInput: CraftInputSnapshot = IDLE_CRAFT_INPUT, thirdInput: CraftInputSnapshot = IDLE_CRAFT_INPUT): void {
     // Com uma tela aberta o mundo espera a criança; quem para o relógio é a sessão.
     if (this.screens.screen) {
       return;
     }
 
+    const inputs = [input, partnerInput, thirdInput];
+
+    for (const [index, player] of this.players.entries()) {
+      // Quem abriu a mochila no meio do passo segura o mundo: os outros esperam ela fechar.
+      if (this.screens.screen) {
+        break;
+      }
+
+      this.withPlayer(player, () => this.stepPlayer(inputs[index] ?? IDLE_CRAFT_INPUT));
+    }
+
+    if (this.screens.screen) {
+      // Quem abriu a mochila continua sendo a vez até a tela fechar.
+      return;
+    }
+
+    this.passTime();
+    this.drops.step(this.terrain, this.players.flatMap((player) => (player.collector ? [player.collector] : [])));
+    this.creatures.step(this.terrain);
+    this.restOtherPlayers();
+    this.combat.step(this.terrain);
+    this.explosions.step(STEP_MS);
+    this.water.step(STEP_MS);
+    this.farm.step(STEP_MS);
+    this.tickFurnaces(STEP_MS);
+  }
+
+  /** A parte do passo que é de um jogador só: andar, mirar, quebrar, bater, usar e abrir a mochila. */
+  private stepPlayer(input: CraftInputSnapshot): void {
     this.applySelection(input);
-    this.hero.step(this.terrain, input, this.autoJump, this.mode === 'creative');
+    this.moveHero(input);
+    this.travelThroughPortal();
     this.observeFirstSteps(input);
     this.target = this.findTarget();
     this.targetCreature = this.findCreature(this.target?.distance ?? this.catalog.world.hero.reach);
@@ -397,7 +622,7 @@ export class CraftSimulation {
     this.updateMining(input);
 
     if (input.primaryPressed) {
-      this.visualEvents.push({ type: 'swing' });
+      this.visualEvents.push({ type: 'swing', player: this.player.index });
       this.combat.swing(this.selectedItem, this.targetCreature);
     }
 
@@ -405,17 +630,46 @@ export class CraftSimulation {
       this.use();
     }
 
-    this.passTime();
-    this.drops.step(this.terrain, this.collector);
-    this.creatures.step(this.terrain);
-    this.combat.step(this.terrain);
-    this.water.step(STEP_MS);
-    this.farm.step(STEP_MS);
-    this.tickFurnaces(STEP_MS);
-
-    if (input.inventoryPressed) {
+    if (input.inventoryPressed && !this.screens.screen) {
       this.openScreen('inventory');
     }
+  }
+
+  /** De trem, o herói vai aonde o trilho leva; pular desce do trem e já sai pulando. */
+  private moveHero(input: CraftInputSnapshot): void {
+    const ride = this.ride;
+
+    if (ride && !input.jumpHeld && ride.step(STEP_MS, this.hero.yaw)) {
+      this.hero.carry(ride.x, ride.seatY, ride.z);
+      return;
+    }
+
+    this.ride = null;
+    this.hero.step(this.terrain, input, this.autoJump, this.mode === 'creative');
+  }
+
+  /** Parado um instante dentro do portal, o herói aparece no portal mais perto. De trem, o portal não leva. */
+  private travelThroughPortal(): void {
+    if (this.ride) {
+      return;
+    }
+
+    const body = this.hero.body;
+    const trip = this.player.portalWalk.step(body.x, body.y, body.z, STEP_MS);
+
+    if (trip?.type === 'alone') {
+      this.events.push({ type: 'hint', text: PORTAL_ALONE_HINT });
+    }
+
+    if (trip?.type !== 'travel') {
+      return;
+    }
+
+    this.hero.teleport(trip.x, trip.y, trip.z);
+    this.mining = null;
+    this.events.push({ type: 'sound', cue: 'secret' });
+    this.events.push({ type: 'hint', text: PORTAL_ARRIVED_HINT });
+    this.visualEvents.push({ type: 'sparkle', x: trip.x, y: trip.y + 1, z: trip.z, color: PORTAL_COLOR });
   }
 
   /** As fornalhas assam mesmo com a tela delas aberta: a criança gosta de ver o pão ficar pronto. */
@@ -440,6 +694,7 @@ export class CraftSimulation {
    */
   openScreen(kind: CraftScreen, options: { readonly cell?: number; readonly announce?: boolean } = {}): void {
     this.screens.open(kind, options.cell ?? -1);
+    this.screenOwner = this.player;
     this.mining = null;
 
     if (options.announce ?? true) {
@@ -470,6 +725,8 @@ export class CraftSimulation {
   /** Fecha a tela: a grade e a mão voltam à mochila, e o que não couber cai no chão. */
   closeScreen(): void {
     this.screens.close();
+    this.screenOwner = null;
+    this.switchTo(this.players[0]);
     this.version += 1;
   }
 
@@ -519,12 +776,22 @@ export class CraftSimulation {
 
     this.weather.step(STEP_MS);
 
-    const hasEnergyChanged = this.drainEnergy();
+    // Fome e vida que volta aos poucos são de cada jogador.
+    const hasHeroChanged = this.players
+      .map((player) =>
+        this.withPlayer(player, () => {
+          const hasEnergyChanged = this.drainEnergy();
+          const hasHealthChanged = this.health.step(STEP_MS, !this.energy?.isEmpty);
+
+          return hasEnergyChanged || hasHealthChanged;
+        }),
+      )
+      .some(Boolean);
 
     this.watchNightfall();
     const timeLabel = `${this.calendar.day}|${this.clock.partOfDay}|${this.weather.current}`;
 
-    if (this.health.step(STEP_MS, !this.energy?.isEmpty) || hasEnergyChanged || timeLabel !== this.timeLabel) {
+    if (hasHeroChanged || timeLabel !== this.timeLabel) {
       this.timeLabel = timeLabel;
       this.version += 1;
     }
@@ -673,6 +940,7 @@ export class CraftSimulation {
   private faint(): void {
     const point = this.respawnPoint;
 
+    this.ride = null;
     this.hero.teleport(point.x, point.y, point.z);
     this.hero.yaw = point.yaw;
     this.health.restore();
@@ -729,7 +997,7 @@ export class CraftSimulation {
     }
 
     this.events.push({ type: 'sound', cue: 'crystal' });
-    this.visualEvents.push({ type: 'swing' });
+    this.visualEvents.push({ type: 'swing', player: this.player.index });
     this.version += 1;
   }
 
@@ -741,11 +1009,11 @@ export class CraftSimulation {
     }
   }
 
-  /** A mira atravessa a água: dá para quebrar e construir no fundo do lago. */
+  /** A mira atravessa a água e o portal: dá para construir no fundo do lago e mirar a moldura por dentro. */
   private findTarget(): RayHit | null {
     const properties = this.properties;
 
-    return this.castFromEyes((block) => block !== AIR && properties.isLiquid[block] === 0);
+    return this.castFromEyes((block) => properties.isTargetable[block] === 1);
   }
 
   /** Animal na mira até `reach`: quem passa na frente do bloco mirado ganha a mira. */
@@ -800,7 +1068,8 @@ export class CraftSimulation {
     const tool = this.selectedItem?.tool ?? null;
     const naturalMs = block ? breakDurationMs(block, tool) : null;
     // No Criativo, tudo que quebra quebra na hora.
-    const durationMs = naturalMs !== null && this.mode === 'creative' ? CREATIVE_BREAK_MS : naturalMs;
+    const breaksInCreative = naturalMs !== null || (block !== null && this.isPlacedBedrock(block, target.y));
+    const durationMs = this.mode === 'creative' && breaksInCreative ? CREATIVE_BREAK_MS : naturalMs;
 
     if (!block || durationMs === null) {
       return null;
@@ -815,6 +1084,14 @@ export class CraftSimulation {
     }
 
     return { x: target.x, y: target.y, z: target.z, elapsedMs: 0, durationMs };
+  }
+
+  /**
+   * A rocha-mãe que o herói colocou com a mochila do Criativo: ali ela sai,
+   * para ninguém ficar preso. A do fundo do mundo segura o chão e nunca quebra.
+   */
+  private isPlacedBedrock(block: BlockDefinition, y: number): boolean {
+    return block.id === this.catalog.world.blocks.bedrock && y > 0;
   }
 
   private finishMining(mining: MiningState): void {
@@ -873,7 +1150,10 @@ export class CraftSimulation {
     const interaction = held ? creature.definition.interactions.find((entry) => entry.item === held.id) : undefined;
 
     if (!held || !interaction) {
-      if (held?.heal) {
+      // Quem fala responde ao toque antes de o herói comer o que tem na mão: tocar na Verity é para ouvir a Verity.
+      if (creature.definition.greeting) {
+        this.greet(creature, creature.definition.greeting);
+      } else if (held?.heal) {
         this.eat(held, held.heal);
       }
       return;
@@ -899,6 +1179,27 @@ export class CraftSimulation {
     }
 
     this.confirmUse();
+  }
+
+  /** A criatura olha para o herói, dá um pulinho de alegria, brilha e fala. Tocar de novo antes da espera não repete. */
+  private greet(creature: Creature, greeting: string): void {
+    if (creature.greetLeftMs > 0) {
+      return;
+    }
+
+    const { body, definition } = creature;
+
+    creature.greetLeftMs = GREETING_COOLDOWN_MS;
+    creature.yaw = yawTowards(body, this.hero.body);
+
+    if (body.isOnGround) {
+      body.velocityY = HAPPY_HOP_SPEED;
+    }
+
+    this.visualEvents.push({ type: 'sparkle', x: body.x, y: body.y + body.height, z: body.z, color: definition.colors[0] ?? LOVE_COLOR });
+    this.events.push({ type: 'sound', cue: 'coin' });
+    this.events.push({ type: 'creature-speech', speaker: definition.name, text: greeting });
+    this.version += 1;
   }
 
   /** A comida do animal: ele fica apaixonado e, com outro igual por perto, nasce um filhote. */
@@ -938,7 +1239,10 @@ export class CraftSimulation {
     }
   }
 
-  /** Botão de usar: vale para o bicho mirado; usa a cama; abre a mesa, o baú ou a fornalha; abre a porta; senão, usa o item da mão. */
+  /**
+   * Botão de usar: vale para o bicho mirado; usa a cama; abre a mesa, o baú ou
+   * a fornalha; acende a TNT com a tocha; abre a porta; senão, usa o item da mão.
+   */
   private use(): void {
     if (this.targetCreature) {
       this.useOnCreature(this.targetCreature);
@@ -957,8 +1261,13 @@ export class CraftSimulation {
       return;
     }
 
+    if (target && (this.ignite(target) || this.lightPortal(target))) {
+      return;
+    }
+
     if (target && this.actions.toggle(target.x, target.y, target.z)) {
       this.events.push({ type: 'sound', cue: 'button' });
+      this.circuits.toggled(target.x, target.y, target.z);
       return;
     }
 
@@ -967,6 +1276,68 @@ export class CraftSimulation {
     if (held) {
       this.useHeld(held, target);
     }
+  }
+
+  /**
+   * A tocha ou o isqueiro na mão acende a TNT mirada, em vez de virar mais uma
+   * tocha em cima dela — também quando a TNT já está acesa. Devolve se o botão
+   * foi para a TNT.
+   */
+  private ignite(target: RayHit): boolean {
+    const explosive = this.catalog.blockAt(this.world.get(target.x, target.y, target.z))?.explosive ?? null;
+    const held = this.selectedItem;
+
+    if (!explosive || !held || !explosive.igniters.includes(held.id)) {
+      return false;
+    }
+
+    // Só o pavio que acendeu de verdade gasta o isqueiro: a TNT já acesa não come uso.
+    if (this.lightFuse(target.x, target.y, target.z) && held.durability !== null) {
+      this.wearSelected(held);
+    }
+
+    return true;
+  }
+
+  /** Acende o pavio da TNT da célula, pela mão ou pelo circuito, com o aviso de correr. Devolve se acendeu agora. */
+  private lightFuse(x: number, y: number, z: number): boolean {
+    if (!this.explosions.ignite(x, y, z)) {
+      return false;
+    }
+
+    this.events.push({ type: 'sound', cue: 'fireball' });
+    this.events.push({ type: 'hint', text: TNT_LIT_HINT });
+
+    return true;
+  }
+
+  /**
+   * O isqueiro na moldura de obsidiana acende o portal. Devolve se o botão foi
+   * para a moldura — também quando ela ainda não está pronta, com a dica de
+   * como montar.
+   */
+  private lightPortal(target: RayHit): boolean {
+    const held = this.selectedItem;
+    const lighting = held ? this.portals.light(target, held.id) : null;
+
+    if (!held || !lighting) {
+      return false;
+    }
+
+    if (lighting.type === 'no-frame') {
+      this.events.push({ type: 'hint', text: PORTAL_NEEDS_FRAME_HINT });
+      return true;
+    }
+
+    this.events.push({ type: 'sound', cue: 'secret' });
+    this.events.push({ type: 'hint', text: PORTAL_LIT_HINT });
+    this.recordGoal({ trigger: 'place', target: lighting.portal.id, count: 1 });
+
+    if (held.durability !== null) {
+      this.wearSelected(held);
+    }
+
+    return true;
   }
 
   /**
@@ -986,6 +1357,16 @@ export class CraftSimulation {
     }
 
     if (!target) {
+      return;
+    }
+
+    if (held.vehicle) {
+      this.boardTrain(held.vehicle, target);
+      return;
+    }
+
+    if (held.summons) {
+      this.summonCreature(held.summons, target);
       return;
     }
 
@@ -1011,6 +1392,82 @@ export class CraftSimulation {
       this.useUpSelected();
       this.confirmUse();
     }
+  }
+
+  /** O trem usado num trilho: o herói sobe e o trem sai andando. O trem nunca é gasto. */
+  private boardTrain(vehicle: VehicleStats, target: RayHit): void {
+    if (this.ride) {
+      return;
+    }
+
+    const ride = TrainRide.board(this.world, this.properties, target, vehicle.speed, this.hero.yaw);
+
+    if (!ride) {
+      this.events.push({ type: 'hint', text: TRAIN_NEEDS_RAIL_HINT });
+      return;
+    }
+
+    this.ride = ride;
+    this.mining = null;
+    this.hero.teleport(ride.x, ride.seatY, ride.z);
+    this.events.push({ type: 'hint', text: TRAIN_BOARD_HINT });
+    this.confirmUse();
+  }
+
+  /**
+   * O item que chama uma criatura, usado na face mirada: ela nasce ali, de
+   * frente para o herói, se couber. O golem vem como amigo que protege; as
+   * outras (só pela mochila do Criativo) vêm mansas, para brincar. O item é
+   * gasto, menos no Criativo.
+   */
+  private summonCreature(creatureId: string, target: RayHit): void {
+    const definition = this.catalog.creature(creatureId);
+    const isGuardian = definition.temperament === 'guardian';
+    const refusal = this.summonRefusal(definition, isGuardian);
+
+    if (refusal) {
+      this.events.push({ type: 'hint', text: refusal });
+      return;
+    }
+
+    const x = target.x + target.normalX + 0.5;
+    const y = target.y + target.normalY;
+    const z = target.z + target.normalZ + 0.5;
+    const probe = new PhysicsBody(x, y, z, definition.width / 2, definition.height);
+
+    if (target.normalY < 0 || probe.collidesAt(this.terrain, 0, 0, 0)) {
+      this.events.push({ type: 'hint', text: isGuardian ? GUARDIAN_NEEDS_ROOM_HINT : `${definition.name} precisa de um chão com espaço livre em cima.` });
+      return;
+    }
+
+    const creature = this.creatures.spawn(definition, x, y, z);
+
+    creature.yaw = yawTowards(creature.body, this.hero.body);
+    creature.isTame = !isGuardian;
+    this.useUpSelected();
+    this.visualEvents.push({ type: 'sparkle', x, y: y + definition.height, z, color: isGuardian ? GUARDIAN_COLOR : (definition.colors[0] ?? GUARDIAN_COLOR) });
+    this.events.push({ type: 'sound', cue: 'powerup' });
+    this.events.push({
+      type: 'hint',
+      text: isGuardian
+        ? `🛡️ ${definition.name} chegou! Agora você tem um amigo contra os monstros.`
+        : `✨ ${definition.name} chegou para brincar com você!`,
+    });
+    this.confirmUse();
+  }
+
+  /** Por que a criatura não pode vir agora; `null` quando pode. */
+  private summonRefusal(definition: CreatureDefinition, isGuardian: boolean): string | null {
+    if (isGuardian) {
+      return this.creatures.hasRoomForGuardian ? null : `${definition.name}: você já tem ${GUARDIAN_CAP}, e eles já protegem você!`;
+    }
+
+    // O conteúdo só deixa esse item existir na mochila do Criativo; a trava aqui é a segunda linha de defesa.
+    if (this.mode !== 'creative') {
+      return `${definition.name} só vem pela mochila do modo Criativo.`;
+    }
+
+    return this.creatures.hasRoomForTame(definition) ? null : `${definition.name}: já tem ${TAME_CAP} por aqui. Brinque com eles!`;
   }
 
   /** O balde vazio pega a nascente mirada; o cheio despeja na face mirada. */
@@ -1084,7 +1541,7 @@ export class CraftSimulation {
 
   private confirmUse(): void {
     this.events.push({ type: 'sound', cue: 'button' });
-    this.visualEvents.push({ type: 'swing' });
+    this.visualEvents.push({ type: 'swing', player: this.player.index });
     this.version += 1;
   }
 
@@ -1111,6 +1568,153 @@ export class CraftSimulation {
   }
 
   /** Recolhe uma pilha do chão: guarda, avisa a tela e conta para a missão. */
+  private createPlayers(options: CraftSimulationOptions): CraftPlayer[] {
+    const hasEnergy = this.mode === 'survival';
+    const first = new CraftPlayer(0, options.hero ?? 'pedro', options.spawn, this.catalog, this.world, hasEnergy);
+
+    if (!options.partner) {
+      return [first];
+    }
+
+    const partnerSpawn = this.partnerSpawn(options.spawn, []);
+    const partner = new CraftPlayer(1, options.partner.hero, partnerSpawn, this.catalog, this.world, hasEnergy);
+
+    if (!options.third) {
+      return [first, partner];
+    }
+
+    // O Jogador 3 procura outro lugar livre: no lugar do Jogador 2, um nasceria dentro do outro.
+    const thirdSpawn = this.partnerSpawn(options.spawn, [partnerSpawn]);
+
+    return [first, partner, new CraftPlayer(2, options.third.hero, thirdSpawn, this.catalog, this.world, hasEnergy)];
+  }
+
+  /**
+   * O Jogador 2 nasce de frente para o Jogador 1, uns passos à frente dele,
+   * num lugar livre com chão firme embaixo e sem água: as duas crianças se
+   * veem logo ao entrar. No mesmo ponto, cada câmera ficaria dentro do corpo
+   * do outro. Sem lugar livre por perto, os dois dividem o ponto do começo.
+   *
+   * `taken`: onde outro jogador já vai nascer. O Jogador 3 pula esses
+   * lugares e os vizinhos deles, e fica no próximo livre da lista: colado no
+   * Jogador 2, um tamparia a vista do outro logo ao entrar.
+   */
+  private partnerSpawn(spawn: SpawnPoint, taken: readonly SpawnPoint[]): SpawnPoint {
+    // A câmera olha para -z quando o ângulo é 0: "à frente" é (-sen, -cos).
+    const ahead: readonly [number, number] = [Math.round(-Math.sin(spawn.yaw) * 3), Math.round(-Math.cos(spawn.yaw) * 3)];
+    const feetY = Math.floor(spawn.y);
+    const isFree = (x: number, z: number): boolean =>
+      x >= 0 && z >= 0 && x < this.world.width && z < this.world.depth &&
+      this.terrain.collisionHeight(x, feetY, z) === 0 &&
+      this.terrain.collisionHeight(x, feetY + 1, z) === 0 &&
+      this.terrain.collisionHeight(x, feetY - 1, z) >= 1 &&
+      !this.terrain.isLiquid(x, feetY, z);
+
+    const isTaken = (x: number, z: number): boolean =>
+      taken.some((point) => Math.abs(Math.floor(point.x) - x) <= 1 && Math.abs(Math.floor(point.z) - z) <= 1);
+
+    for (const [offsetX, offsetZ] of [ahead, ...PARTNER_SPAWN_OFFSETS]) {
+      const x = Math.floor(spawn.x) + offsetX;
+      const z = Math.floor(spawn.z) + offsetZ;
+
+      if (isFree(x, z) && !isTaken(x, z)) {
+        // Virado para o Jogador 1: o ângulo que faz "à frente" apontar para ele.
+        return { x: x + 0.5, y: spawn.y, z: z + 0.5, yaw: Math.atan2(-(spawn.x - x - 0.5), -(spawn.z - z - 0.5)) };
+      }
+    }
+
+    return spawn;
+  }
+
+  /** Mochila guardada, ou a do começo do mundo (com as melhores ferramentas no modo Infinito). */
+  private fillInventory(player: CraftPlayer, saved: readonly SlotContent[] | undefined): void {
+    if (saved) {
+      saved.forEach((slot, index) => (player.inventory.slots[index] = slot));
+      return;
+    }
+
+    this.catalog.world.hero.startingInventory.forEach((entry) => player.inventory.add(entry.item, entry.count));
+
+    if (this.mode === 'infinite') {
+      for (const tool of bestTools(this.catalog)) {
+        player.inventory.add(tool.id, 1);
+      }
+    }
+  }
+
+  /** O ímã dos itens caídos puxa para a cintura do jogador, não para os pés, e guarda na mochila dele. */
+  private collectorFor(player: CraftPlayer): NonNullable<CraftPlayer['collector']> {
+    const body = player.motion.body;
+
+    return {
+      get x(): number {
+        return body.x;
+      },
+      get y(): number {
+        return body.y + body.height / 2;
+      },
+      get z(): number {
+        return body.z;
+      },
+      roomFor: (item) => player.inventory.roomFor(item),
+      collect: (stack) => this.withPlayer(player, () => this.collect(stack)),
+    };
+  }
+
+  /** O jogador mais perto de um ponto: é dele que o bicho foge, é atrás dele que o inimigo vai. */
+  private nearestPlayer(x: number, z: number): CraftPlayer {
+    let nearest = this.players[0];
+    let nearestDistance = Number.POSITIVE_INFINITY;
+
+    for (const player of this.players) {
+      const body = player.motion.body;
+      const distance = Math.hypot(body.x - x, body.z - z);
+
+      if (distance < nearestDistance) {
+        nearest = player;
+        nearestDistance = distance;
+      }
+    }
+
+    return nearest;
+  }
+
+  /**
+   * Faz `action` com `player` na vez e devolve a vez a quem tinha — ou a quem
+   * abriu a tela que ficou na frente durante a ação.
+   */
+  private withPlayer<T>(player: CraftPlayer, action: () => T): T {
+    const previous = this.player;
+
+    this.switchTo(player);
+
+    try {
+      return action();
+    } finally {
+      this.switchTo(this.screenOwner ?? previous);
+    }
+  }
+
+  /** Troca a vez, guardando a espera do golpe de quem sai e trazendo a de quem entra. */
+  private switchTo(player: CraftPlayer): void {
+    if (player === this.player) {
+      return;
+    }
+
+    this.player.attackCooldownMs = this.combat.attackCooldownMs;
+    this.player = player;
+    this.combat.attackCooldownMs = player.attackCooldownMs;
+  }
+
+  /** A espera do golpe de quem não está na vez também passa (a de quem está, o combate conta). */
+  private restOtherPlayers(): void {
+    for (const player of this.players) {
+      if (player !== this.player) {
+        player.attackCooldownMs = Math.max(0, player.attackCooldownMs - STEP_MS);
+      }
+    }
+  }
+
   private collect(stack: ItemStack): number {
     const left = this.receive(stack);
     const stored = stack.count - left;

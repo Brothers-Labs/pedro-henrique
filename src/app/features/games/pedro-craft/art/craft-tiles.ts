@@ -1,6 +1,6 @@
 import { darken, lighten, mix, textureNoise } from '../../pedro-maker/art/canvas';
 import { crack, fill, frame, planks, type SetPixel, speckle, VOXEL_TILE_SIZE } from '../../pedro-maker/art/voxel-tiles';
-import type { TextureDetail, TextureSpec } from '../models/content.model';
+import { isMazeFigure, type MazeFigure, type TextureDetail, type TextureSpec } from '../models/content.model';
 
 /**
  * Faces dos blocos do PedroCraft, pintadas a partir do JSON.
@@ -11,7 +11,7 @@ import type { TextureDetail, TextureSpec } from '../models/content.model';
  * pintor e no README dos dados.
  *
  * Pixel transparente (`null`) só existe nos blocos vazados: folhas, vidro,
- * plantas, tocha e porta aberta.
+ * plantas, tocha, alavanca, trilho, linha e porta aberta.
  */
 
 export const TILE_SIZE = VOXEL_TILE_SIZE;
@@ -26,6 +26,7 @@ interface PainterContext {
   readonly random: () => number;
   readonly colors: readonly string[];
   readonly detail: TextureDetail | null;
+  readonly label: string | null;
   /** Crescimento de 0 a 1, usado só pelas plantações. */
   readonly growth: number;
 }
@@ -188,6 +189,21 @@ const PAINTERS: Readonly<Record<TextureSpec['pattern'], (context: PainterContext
   },
 
   /** [água, onda] */
+  /** [roxo, brilho, roxo escuro] — redemoinho com furinhos, para ver o outro lado. */
+  portal: ({ set, random, colors }) => {
+    const glow = at(colors, 1, lighten(colors[0], 0.3));
+    const deep = at(colors, 2, darken(colors[0], 0.3));
+    const center = LAST / 2;
+
+    for (let y = 0; y < TILE_SIZE; y += 1) {
+      for (let x = 0; x < TILE_SIZE; x += 1) {
+        const swirl = Math.sin(Math.hypot(x - center, y - center) * 1.3 + Math.atan2(y - center, x - center) * 2);
+
+        set(x, y, random() < 0.2 ? null : swirl > 0.45 ? glow : swirl < -0.45 ? deep : colors[0]);
+      }
+    }
+  },
+
   water: ({ solid, random, colors }) => {
     const wave = at(colors, 1, lighten(colors[0], 0.35));
 
@@ -266,8 +282,11 @@ const PAINTERS: Readonly<Record<TextureSpec['pattern'], (context: PainterContext
     }
   },
 
-  /** [cabo, chama] — desenhada no meio, que é a parte usada pela tocha fina. */
-  torch: ({ set, colors }) => {
+  /**
+   * [cabo, chama] — desenhada no meio, que é a parte usada pela tocha fina.
+   * Com o detalhe `lever` é a alavanca: [cabo, bolinha], a bolinha da cor do jeito dela.
+   */
+  torch: ({ set, colors, detail }) => {
     clear(set);
 
     const flame = at(colors, 1, '#ffcc33');
@@ -275,6 +294,14 @@ const PAINTERS: Readonly<Record<TextureSpec['pattern'], (context: PainterContext
     for (let y = 6; y < TILE_SIZE; y += 1) {
       set(7, y, colors[0]);
       set(8, y, darken(colors[0], 0.15));
+    }
+
+    if (detail === 'lever') {
+      for (let y = 2; y < 6; y += 1) {
+        set(7, y, y === 2 ? lighten(flame, 0.35) : flame);
+        set(8, y, darken(flame, 0.2));
+      }
+      return;
     }
 
     for (const [x, y, color] of [
@@ -289,8 +316,47 @@ const PAINTERS: Readonly<Record<TextureSpec['pattern'], (context: PainterContext
     }
   },
 
-  /** [fundo, moldura, detalhe] — mesa, fornalha, baú, cama e porta. */
-  panel: ({ set, solid, random, colors, detail }) => {
+  /**
+   * [trilho, dormente] — dois trilhos de cima a baixo sobre dormentes de
+   * madeira, com o fundo vazado. Simétrico em cima e embaixo: meio trilho
+   * (da curva) mostra a mesma coisa venha de que lado vier.
+   */
+  rail: ({ set, random, colors }) => {
+    clear(set);
+
+    const metal = colors[0];
+    const wood = at(colors, 1, '#8a5a32');
+
+    for (const top of [1, 5, 9, 13]) {
+      for (let x = 1; x < LAST; x += 1) {
+        set(x, top, random() < 0.2 ? darken(wood, 0.12) : wood);
+        set(x, top + 1, darken(wood, 0.2));
+      }
+    }
+
+    for (const left of [3, 11]) {
+      verticalLine(set, left, 0, LAST, lighten(metal, 0.25));
+      verticalLine(set, left + 1, 0, LAST, darken(metal, 0.2));
+    }
+  },
+
+  /**
+   * [fio, sombra do fio] — um fio de cima a baixo no meio, com o fundo vazado.
+   * Simétrico como o trilho: meia linha mostra a mesma coisa venha de que lado vier.
+   */
+  wire: ({ set, colors }) => {
+    clear(set);
+
+    const shadow = at(colors, 1, darken(colors[0], 0.3));
+
+    verticalLine(set, 6, 0, LAST, shadow);
+    verticalLine(set, 7, 0, LAST, lighten(colors[0], 0.2));
+    verticalLine(set, 8, 0, LAST, colors[0]);
+    verticalLine(set, 9, 0, LAST, shadow);
+  },
+
+  /** [fundo, moldura, detalhe, marca] — mesa, fornalha, baú, cama, porta e os personagens da Maze Maker. */
+  panel: ({ set, solid, random, colors, detail, label }) => {
     const [base, border] = [colors[0], at(colors, 1, darken(colors[0], 0.35))];
     const accent = at(colors, 2, border);
 
@@ -303,7 +369,7 @@ const PAINTERS: Readonly<Record<TextureSpec['pattern'], (context: PainterContext
 
     speckle(solid, random, base, [darken(base, 0.06), lighten(base, 0.05)], 0.25);
     frame(solid, border, 0);
-    paintPanelDetail(solid, random, detail, base, border, accent);
+    paintPanelDetail(solid, random, detail, label, base, border, accent, at(colors, 3, border));
   },
 };
 
@@ -311,9 +377,11 @@ function paintPanelDetail(
   solid: SetPixel,
   random: () => number,
   detail: TextureDetail | null,
+  label: string | null,
   base: string,
   border: string,
   accent: string,
+  mark: string,
 ): void {
   switch (detail) {
     case 'grid':
@@ -361,14 +429,313 @@ function paintPanelDetail(
       solid(11, 8, accent);
       solid(11, 7, accent);
       return;
+    case 'band':
+      if (label) {
+        paintLabeledBand(solid, label, border, accent);
+        return;
+      }
+      // A faixa clara no meio, com três marquinhas escuras: a cara de TNT, sem precisar escrever.
+      paintBand(solid, 6, 10, accent);
+      for (const left of [3, 7, 11]) {
+        for (let y = 7; y < 9; y += 1) {
+          solid(left, y, border);
+          solid(left + 1, y, border);
+        }
+      }
+      return;
+    case 'radiation':
+      paintRadiation(solid, accent);
+      return;
+    case 'letter':
+      if (label) {
+        paintLetter(solid, label, accent);
+      }
+      return;
+    case 'figure':
+      if (label && isMazeFigure(label)) {
+        paintFigure(solid, label, accent, mark);
+      }
+      return;
     case 'plain':
     case null:
     case 'sapling':
     case 'flower':
     case 'grass':
     case 'door-open':
+    case 'lever':
       return;
   }
+}
+
+/** Algarismos de 3 × 5 pixels, linha por linha: `#` é pixel pintado. */
+const DIGITS: Readonly<Record<string, readonly string[]>> = {
+  '0': ['###', '#.#', '#.#', '#.#', '###'],
+  '1': ['.#.', '##.', '.#.', '.#.', '###'],
+  '2': ['###', '..#', '###', '#..', '###'],
+  '3': ['###', '..#', '.##', '..#', '###'],
+  '4': ['#.#', '#.#', '###', '..#', '..#'],
+  '5': ['###', '#..', '###', '..#', '###'],
+  '6': ['###', '#..', '###', '#.#', '###'],
+  '7': ['###', '..#', '.#.', '.#.', '.#.'],
+  '8': ['###', '#.#', '###', '#.#', '###'],
+  '9': ['###', '#.#', '###', '..#', '###'],
+};
+
+const DIGIT_WIDTH = 3;
+const DIGIT_TOP = 6;
+
+function paintBand(solid: SetPixel, top: number, bottom: number, color: string): void {
+  for (let y = top; y < bottom; y += 1) {
+    for (let x = 1; x < LAST; x += 1) {
+      solid(x, y, color);
+    }
+  }
+}
+
+/** A faixa mais larga, com o número no meio: "5", "50", "500" — a força escrita na própria TNT. */
+function paintLabeledBand(solid: SetPixel, label: string, ink: string, band: string): void {
+  const width = label.length * (DIGIT_WIDTH + 1) - 1;
+  const left = Math.floor((TILE_SIZE - width) / 2);
+
+  paintBand(solid, DIGIT_TOP - 1, DIGIT_TOP + 6, band);
+  [...label].forEach((digit, index) => {
+    DIGITS[digit].forEach((row, rowIndex) => {
+      [...row].forEach((pixel, column) => {
+        if (pixel === '#') {
+          solid(left + index * (DIGIT_WIDTH + 1) + column, DIGIT_TOP + rowIndex, ink);
+        }
+      });
+    });
+  });
+}
+
+/** Letras de 5 × 7 pixels, linha por linha: `#` é pixel pintado. */
+const LETTERS: Readonly<Record<string, readonly string[]>> = {
+  A: ['.###.', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
+  B: ['####.', '#...#', '#...#', '####.', '#...#', '#...#', '####.'],
+  C: ['.###.', '#...#', '#....', '#....', '#....', '#...#', '.###.'],
+  D: ['####.', '#...#', '#...#', '#...#', '#...#', '#...#', '####.'],
+  E: ['#####', '#....', '#....', '####.', '#....', '#....', '#####'],
+  F: ['#####', '#....', '#....', '####.', '#....', '#....', '#....'],
+  G: ['.###.', '#...#', '#....', '#.###', '#...#', '#...#', '.###.'],
+  H: ['#...#', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
+  I: ['#####', '..#..', '..#..', '..#..', '..#..', '..#..', '#####'],
+  J: ['..###', '...#.', '...#.', '...#.', '#..#.', '#..#.', '.##..'],
+  K: ['#...#', '#..#.', '#.#..', '##...', '#.#..', '#..#.', '#...#'],
+  L: ['#....', '#....', '#....', '#....', '#....', '#....', '#####'],
+  M: ['#...#', '##.##', '#.#.#', '#.#.#', '#...#', '#...#', '#...#'],
+  N: ['#...#', '##..#', '#.#.#', '#.#.#', '#..##', '#...#', '#...#'],
+  O: ['.###.', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.'],
+  P: ['####.', '#...#', '#...#', '####.', '#....', '#....', '#....'],
+  Q: ['.###.', '#...#', '#...#', '#...#', '#.#.#', '#..#.', '.##.#'],
+  R: ['####.', '#...#', '#...#', '####.', '#.#..', '#..#.', '#...#'],
+  S: ['.####', '#....', '#....', '.###.', '....#', '....#', '####.'],
+  T: ['#####', '..#..', '..#..', '..#..', '..#..', '..#..', '..#..'],
+  U: ['#...#', '#...#', '#...#', '#...#', '#...#', '#...#', '.###.'],
+  V: ['#...#', '#...#', '#...#', '#...#', '#...#', '.#.#.', '..#..'],
+  W: ['#...#', '#...#', '#...#', '#.#.#', '#.#.#', '##.##', '#...#'],
+  X: ['#...#', '#...#', '.#.#.', '..#..', '.#.#.', '#...#', '#...#'],
+  Y: ['#...#', '#...#', '.#.#.', '..#..', '..#..', '..#..', '..#..'],
+  Z: ['#####', '....#', '...#.', '..#..', '.#...', '#....', '#####'],
+};
+
+/** Cada pixel da letra vira um quadradinho de 2 × 2: a letra ocupa o bloco todo, para ler de longe. */
+const LETTER_SCALE = 2;
+
+/** A letra grande do bloco do alfabeto, centralizada dentro da moldura. */
+function paintLetter(solid: SetPixel, letter: string, ink: string): void {
+  const rows = LETTERS[letter];
+  const left = Math.floor((TILE_SIZE - rows[0].length * LETTER_SCALE) / 2);
+  const top = Math.floor((TILE_SIZE - rows.length * LETTER_SCALE) / 2);
+
+  rows.forEach((row, rowIndex) => {
+    [...row].forEach((pixel, column) => {
+      if (pixel !== '#') {
+        return;
+      }
+
+      for (let dy = 0; dy < LETTER_SCALE; dy += 1) {
+        for (let dx = 0; dx < LETTER_SCALE; dx += 1) {
+          solid(left + column * LETTER_SCALE + dx, top + rowIndex * LETTER_SCALE + dy, ink);
+        }
+      }
+    });
+  });
+}
+
+/**
+ * Os personagens da Maze Maker em 14 × 14 pixels, dentro da moldura, copiados
+ * dos desenhos do Pedro: `o` é o corpo (a cor do detalhe), `#` é o número, as
+ * letras e a carinha (a cor da marca) e `.` deixa o fundo escuro aparecer.
+ */
+const FIGURES: Readonly<Record<MazeFigure, readonly string[]>> = {
+  'half-heart': [
+    '..............',
+    '.....ooo......',
+    '...oooooo.....',
+    '..ooooooooo...',
+    '..ooooo#ooo...',
+    '..oooo##ooo...',
+    '...oooo#ooo...',
+    '...oooo#ooo...',
+    '....ooo#ooo...',
+    '....oo###oo...',
+    '.....oooooo...',
+    '......ooooo...',
+    '........ooo...',
+    '..........o...',
+  ],
+  'blue-triangle': [
+    'oooooooooooooo',
+    '.oooooooo#oooo',
+    '..oooooo##oooo',
+    '...oooooo#oooo',
+    '....ooooo#oooo',
+    '.....oooo#oooo',
+    '......oo###ooo',
+    '.......ooooooo',
+    '........o#oo#o',
+    '.........o##oo',
+    '..........oooo',
+    '...........ooo',
+    '............oo',
+    '.............o',
+  ],
+  'sky-triangle': [
+    'oooooooooooooo',
+    '.oooo#ooo#oooo',
+    '..ooo#ooo#oooo',
+    '...ooo#o#ooooo',
+    '....ooo#oooooo',
+    '.....ooooooooo',
+    '......oooooooo',
+    '.......o#o#o#o',
+    '........o#o#oo',
+    '.........ooooo',
+    '..........oooo',
+    '...........ooo',
+    '............oo',
+    '.............o',
+  ],
+  'yellow-nose-square': [
+    '..............',
+    'oooooooooo....',
+    'oo####oooo....',
+    'oooooo#ooo....',
+    'oooooo#ooo....',
+    'ooo###oooooooo',
+    'oooooo#ooooooo',
+    'oooooo#ooooooo',
+    'oo####oooo....',
+    'oooooooooo....',
+    'oo#oooo#oo....',
+    'ooo####ooo....',
+    'oooooooooo....',
+    '..............',
+  ],
+  'green-nose-square': [
+    '..............',
+    '..............',
+    '....oooooooooo',
+    '....oooo###ooo',
+    '....ooo#ooo#oo',
+    'ooooooooooo#oo',
+    'oooooooooo#ooo',
+    'ooooooooo#oooo',
+    '....oooo#ooooo',
+    '....ooo#####oo',
+    '....oooooooooo',
+    '....oooooooooo',
+    '..............',
+    '..............',
+  ],
+  'yellow-triangle': [
+    '..............',
+    'ooooooooooooo.',
+    '.oooooo#ooooo.',
+    '..oooo##ooooo.',
+    '...oooo#ooooo.',
+    '....ooo#ooooo.',
+    '.....o###oooo.',
+    '......ooooooo.',
+    '.......o#oo#o.',
+    '........o##oo.',
+    '.........oooo.',
+    '..........ooo.',
+    '...........oo.',
+    '............o.',
+  ],
+  heart: [
+    '..............',
+    '..............',
+    '..oooo..oooo..',
+    '.oooooooooooo.',
+    'ooooooo#oooooo',
+    'oooooo##oooooo',
+    'ooooooo#oooooo',
+    '.oooooo#ooooo.',
+    '..ooooo#oooo..',
+    '...ooo###ooo..',
+    '....oooooo....',
+    '.....oooo.....',
+    '......oo......',
+    '..............',
+  ],
+  'pink-triangle': [
+    '..............',
+    '##############',
+    '.#ooo#####ooo#',
+    '..#oooo#ooooo#',
+    '...#ooo#ooooo#',
+    '....#oo#ooooo#',
+    '.....#ooooooo#',
+    '......#o#oo#o#',
+    '.......#o##oo#',
+    '........#oooo#',
+    '.........#ooo#',
+    '..........#oo#',
+    '...........#o#',
+    '............##',
+  ],
+};
+
+/** O personagem ocupa o miolo do bloco, logo dentro da moldura de 1 pixel. */
+function paintFigure(solid: SetPixel, figure: MazeFigure, body: string, mark: string): void {
+  FIGURES[figure].forEach((row, rowIndex) => {
+    [...row].forEach((pixel, column) => {
+      if (pixel === 'o' || pixel === '#') {
+        solid(column + 1, rowIndex + 1, pixel === 'o' ? body : mark);
+      }
+    });
+  });
+}
+
+/** O símbolo de radiação: a bolinha no meio e três pás, uma para cima e duas para baixo. */
+function paintRadiation(solid: SetPixel, ink: string): void {
+  const center = (TILE_SIZE - 1) / 2;
+  const bladeAngles = [-90, 30, 150];
+
+  for (let y = 1; y < LAST; y += 1) {
+    for (let x = 1; x < LAST; x += 1) {
+      const distance = Math.hypot(x - center, y - center);
+      const angle = (Math.atan2(y - center, x - center) * 180) / Math.PI;
+      const isOnBlade = bladeAngles.some((blade) => Math.abs(((angle - blade + 540) % 360) - 180) <= 30);
+
+      if (distance <= 1.6 || (distance >= 2.6 && distance <= 6.4 && isOnBlade)) {
+        solid(x, y, ink);
+      }
+    }
+  }
+}
+
+/**
+ * A chave de uma face: duas faces com a mesma chave são pintadas iguais e
+ * dividem o mesmo lugar no atlas.
+ */
+export function textureKey(spec: TextureSpec): string {
+  const key = `${spec.pattern}|${spec.colors.join()}|${spec.detail ?? ''}`;
+
+  return spec.label === null ? key : `${key}|${spec.label}`;
 }
 
 /**
@@ -396,11 +763,11 @@ export function paintTile(
     context.fillRect(originX + x, originY + y, 1, 1);
   };
 
-  PAINTERS[spec.pattern]({ set, solid: set, random, colors: spec.colors, detail: spec.detail, growth });
+  PAINTERS[spec.pattern]({ set, solid: set, random, colors: spec.colors, detail: spec.detail, label: spec.label, growth });
 }
 
 function seedOf(spec: TextureSpec): number {
-  const text = `${spec.pattern}|${spec.colors.join()}|${spec.detail ?? ''}`;
+  const text = textureKey(spec);
   let hash = 2166136261;
 
   for (let index = 0; index < text.length; index += 1) {

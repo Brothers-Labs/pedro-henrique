@@ -1,0 +1,72 @@
+<div class="port">
+  <section class="port__play" aria-labelledby="titulo-tabuleiro">
+    <h2 id="titulo-tabuleiro" class="visually-hidden">Tabuleiro do porto</h2>
+
+    <div class="generators" role="group" aria-label="Geradores">
+      @for (view of generators(); track view.generator.chainId) {
+        <button
+          type="button"
+          class="generator"
+          [disabled]="!view.isUnlocked"
+          (click)="useGenerator(view.generator.chainId)"
+        >
+          <span class="generator__emoji" aria-hidden="true">{{ view.generator.emoji }}</span>
+          <span class="generator__name">{{ view.generator.name }}</span>
+          <span class="generator__cost">
+            @if (view.isUnlocked) {
+              <span aria-hidden="true">⚡</span> {{ energyCost }}
+            } @else {
+              <span aria-hidden="true">🔒</span> Nível {{ view.generator.unlockLevel }}
+            }
+          </span>
+        </button>
+      }
+    </div>
+
+    <div
+      class="board"
+      role="group"
+      aria-label="Tabuleiro"
+      (pointerup)="release($event)"
+      (pointercancel)="cancelPress()"
+    >
+      @for (cell of cells(); track cell.index) {
+        <button
+          type="button"
+          class="board__cell"
+          [class.board__cell--selected]="cell.isSelected"
+          [class.board__cell--match]="cell.isMatch"
+          [attr.data-cell]="cell.index"
+          [attr.aria-label]="cell.label"
+          [attr.aria-pressed]="cell.isSelected"
+          (pointerdown)="press(cell.index)"
+          (click)="handleKeyboardClick(cell.index, $event)"
+        >
+          <span class="board__emoji" aria-hidden="true">{{ cell.emoji }}</span>
+        </button>
+      }
+    </div>
+
+    <div class="selection" aria-live="polite">
+      @if (selection(); as chosen) {
+        <span class="selection__emoji" aria-hidden="true">{{ chosen.emoji }}</span>
+        <div class="selection__text">
+          <strong>{{ chosen.name }}</strong>
+          <span>{{ chosen.levelText }}</span>
+          <span>{{ chosen.nextText }}</span>
+        </div>
+        @if (chosen.reward; as reward) {
+          <button type="button" class="selection__collect" (click)="collect(chosen.index)">
+            Coletar {{ describeReward(reward) }}
+          </button>
+        }
+      } @else {
+        <p class="selection__hint">
+          Toque num gerador para ganhar itens. Junte dois iguais para fazer um melhor!
+        </p>
+      }
+    </div>
+  </section>
+
+  <app-harbor-kitchen class="port__kitchen" />
+</div>

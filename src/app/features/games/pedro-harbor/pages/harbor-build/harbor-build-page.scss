@@ -1,0 +1,90 @@
+@use 'mixins' as *;
+@use '../../harbor' as harbor;
+
+.areas {
+  display: grid;
+  gap: var(--space-4);
+
+  @include from($breakpoint-md) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.area {
+  @include harbor.panel;
+
+  display: grid;
+  align-content: start;
+  gap: var(--space-3);
+}
+
+.area--locked {
+  filter: grayscale(0.6);
+  opacity: 0.8;
+}
+
+.area__header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.area__emoji {
+  font-size: 2.6rem;
+}
+
+.area__name {
+  @include harbor.section-title;
+}
+
+.area__description,
+.area__locked {
+  @include harbor.muted;
+
+  margin: 0;
+}
+
+.area__progress {
+  @include harbor.progress-bar;
+}
+
+.area__tasks {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.task {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.task__emoji {
+  font-size: 1.6rem;
+}
+
+.task__name {
+  flex: 1;
+  font-weight: 700;
+}
+
+.task--built .task__name {
+  color: var(--text-soft);
+}
+
+.task__done {
+  font-weight: 800;
+  color: var(--color-mint);
+}
+
+.task__build {
+  @include harbor.button;
+}
+
+// Sem moedas o botão continua tocável: o aviso explica onde ganhar mais.
+.task__build--short {
+  filter: grayscale(0.6);
+}

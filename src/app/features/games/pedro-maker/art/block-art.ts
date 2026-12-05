@@ -1,5 +1,5 @@
 import { TILE_SIZE } from '../config/physics.config';
-import type { TerrainType } from '../models/level.model';
+import type { PowerUpKind, SurpriseContent, TerrainType } from '../models/level.model';
 import {
   circle,
   darken,
@@ -12,10 +12,14 @@ import {
   star,
   textureNoise,
 } from './canvas';
+import { paintPowerUp, POWER_UP_SIZE } from './item-art';
 import type { ThemePalette } from './palettes';
+import { paintSignText } from './sign-text-art';
 
 /** Semente das manchas da terra: o ícone sai sempre igual. */
 const SOIL_NOISE_SEED = 304;
+/** O poder em miniatura cobre o selo inteiro, um pouco além do círculo branco, para ficar legível. */
+const POWER_UP_BADGE_SIZE = 22;
 
 /** Bloco de terreno solto, com o topo e os dois lados à mostra, como no editor. */
 export function paintTerrainTile(context: CanvasRenderingContext2D, material: TerrainType, palette: ThemePalette): void {
@@ -33,6 +37,27 @@ export function paintTerrainTile(context: CanvasRenderingContext2D, material: Te
 
   paintTopLayer(context, material, palette);
   paintEdges(context);
+}
+
+/** Opacidade da grama invisível no editor: o criador vê onde pôs, mas percebe que é diferente. */
+const INVISIBLE_GRASS_OPACITY = 0.35;
+
+/**
+ * Grama invisível no editor: a grama de sempre, apagadinha e com contorno
+ * tracejado. Na partida ela não aparece até o herói encostar.
+ */
+export function paintInvisibleGrass(context: CanvasRenderingContext2D, palette: ThemePalette): void {
+  context.save();
+  context.globalAlpha = INVISIBLE_GRASS_OPACITY;
+  paintTerrainTile(context, 'ground', palette);
+  context.restore();
+
+  context.save();
+  context.setLineDash([6, 4]);
+  context.lineWidth = 2.5;
+  context.strokeStyle = '#ffffff';
+  context.strokeRect(2, 2, TILE_SIZE - 4, TILE_SIZE - 4);
+  context.restore();
 }
 
 function paintSoil(context: CanvasRenderingContext2D, palette: ThemePalette): void {
@@ -203,6 +228,74 @@ export function paintSurprise(context: CanvasRenderingContext2D): void {
   context.fillText('?', 24, 26);
 }
 
+/**
+ * Selo do canto da surpresa no editor: mostra o que sai dela sem precisar
+ * abrir a peça. Desenhado com formas, e não com emoji, para sair igual em
+ * qualquer aparelho. A vazia fica apagada, com o selo cinza. A de poder traz
+ * o próprio poder em miniatura: a Flor de Fogo não se confunde com a Estrela.
+ */
+export function paintSurpriseBadge(
+  context: CanvasRenderingContext2D,
+  contents: Exclude<SurpriseContent, 'lucky' | 'multi-coins'>,
+  powerUp: PowerUpKind,
+): void {
+  const x = 37;
+  const y = 37;
+
+  if (contents === 'empty') {
+    context.fillStyle = 'rgba(255, 255, 255, 0.55)';
+    roundedRect(context, 1.5, 1.5, 45, 45, 6);
+    context.fill();
+  }
+
+  circle(context, x, y, 9.5);
+  fillAndOutline(context, contents === 'empty' ? '#c9d2dc' : '#ffffff', 2.5);
+
+  switch (contents) {
+    case 'coins':
+      circle(context, x, y, 5.5);
+      fillAndOutline(context, '#ffc629', 1.8);
+      context.fillStyle = darken('#ffc629', 0.3);
+      context.fillRect(x - 1, y - 3, 2, 6);
+      return;
+    case 'crystal':
+      context.beginPath();
+      context.moveTo(x, y - 6.5);
+      context.lineTo(x + 5, y - 1);
+      context.lineTo(x, y + 6.5);
+      context.lineTo(x - 5, y - 1);
+      context.closePath();
+      fillAndOutline(context, '#3fd0ff', 1.8);
+      return;
+    case 'heart':
+      context.beginPath();
+      context.moveTo(x, y + 5.5);
+      context.bezierCurveTo(x - 8, y, x - 4.5, y - 7, x, y - 2.5);
+      context.bezierCurveTo(x + 4.5, y - 7, x + 8, y, x, y + 5.5);
+      context.closePath();
+      fillAndOutline(context, '#ff4d6d', 1.8);
+      return;
+    case 'power-up': {
+      const scale = POWER_UP_BADGE_SIZE / POWER_UP_SIZE;
+
+      context.save();
+      context.translate(x - POWER_UP_BADGE_SIZE / 2, y - POWER_UP_BADGE_SIZE / 2);
+      context.scale(scale, scale);
+      paintPowerUp(context, powerUp);
+      context.restore();
+      return;
+    }
+    case 'empty':
+      context.strokeStyle = OUTLINE;
+      context.lineWidth = 2;
+      context.beginPath();
+      context.moveTo(x - 4, y + 4);
+      context.lineTo(x + 4, y - 4);
+      context.stroke();
+      return;
+  }
+}
+
 /** Mola esticada, pronta para lançar. */
 export function paintSpring(context: CanvasRenderingContext2D): void {
   const top = 10;
@@ -227,6 +320,15 @@ export function paintSpring(context: CanvasRenderingContext2D): void {
   fillAndOutline(context, '#ff5a8a', 3);
   roundedRect(context, 8, 40, 32, 7, 3);
   fillAndOutline(context, '#4b4470', 3);
+}
+
+/** A mesma mola, virada: presa no teto, com o pino para baixo. */
+export function paintCeilingSpring(context: CanvasRenderingContext2D): void {
+  context.save();
+  context.translate(0, TILE_SIZE);
+  context.scale(1, -1);
+  paintSpring(context);
+  context.restore();
 }
 
 /** Escorregador de parquinho: escada à esquerda e a rampa vermelha descendo para a direita. */
@@ -311,6 +413,26 @@ export function paintMovingPlatform(context: CanvasRenderingContext2D): void {
   context.fill();
   circle(context, 88, 12, 2);
   context.fill();
+}
+
+/** Plataforma de ossos: uma caveirinha na frente e as costelas atrás, do tamanho da plataforma móvel. */
+export function paintSkeletonPlatform(context: CanvasRenderingContext2D): void {
+  roundedRect(context, 1.5, 3, 93, 18, 8);
+  fillAndOutline(context, '#efe6d2', 3);
+  context.fillStyle = '#b9ab8e';
+
+  for (let rib = 0; rib < 6; rib += 1) {
+    context.fillRect(30 + rib * 10, 6, 4, 12);
+  }
+
+  circle(context, 14, 12, 10);
+  fillAndOutline(context, '#f8f3e6', 3);
+  context.fillStyle = OUTLINE;
+  circle(context, 10, 10, 2.5);
+  context.fill();
+  circle(context, 18, 10, 2.5);
+  context.fill();
+  context.fillRect(12, 16, 4, 2);
 }
 
 /** Lava ondulando, com bolhas claras. */
@@ -400,6 +522,31 @@ export function paintCheckpoint(context: CanvasRenderingContext2D): void {
   context.fill();
 }
 
+/** Bandeira final: base de pedra, mastro branco com a bola dourada e o pano xadrez preto e branco. */
+export function paintGoalFlag(context: CanvasRenderingContext2D): void {
+  roundedRect(context, 12, 84, 24, 11, 3);
+  fillAndOutline(context, '#6b6f80', 3);
+  roundedRect(context, 22, 9, 5, 77, 2.5);
+  fillAndOutline(context, '#e6e8f0', 2.5);
+  circle(context, 24.5, 8, 5.5);
+  fillAndOutline(context, '#ffd23f', 2.5);
+
+  const left = 2;
+  const top = 15;
+  const cell = 5;
+
+  for (let row = 0; row < 4; row += 1) {
+    for (let column = 0; column < 4; column += 1) {
+      context.fillStyle = (row + column) % 2 === 0 ? '#1a1a2e' : '#ffffff';
+      context.fillRect(left + column * cell, top + row * cell, cell, cell);
+    }
+  }
+
+  context.strokeStyle = '#1a1a2e';
+  context.lineWidth = 2;
+  context.strokeRect(left, top, cell * 4, cell * 4);
+}
+
 export function paintDoor(context: CanvasRenderingContext2D): void {
   const wood = '#9a5f33';
 
@@ -424,6 +571,30 @@ export function paintDoor(context: CanvasRenderingContext2D): void {
   context.fillStyle = '#ffd23f';
   circle(context, 36, 60, 3);
   context.fill();
+}
+
+export const COIN_CHEST_SIZE = 48;
+
+/** Baú de moedas: madeira com friso dourado e a tampa aberta transbordando moedas. */
+export function paintCoinChest(context: CanvasRenderingContext2D): void {
+  const wood = '#a8662f';
+  const gold = '#ffc629';
+
+  for (const [x, y] of [[16, 14], [26, 10], [34, 15], [22, 19]] as const) {
+    circle(context, x, y, 6);
+    fillAndOutline(context, gold, 2);
+  }
+
+  roundedRect(context, 4, 18, 40, 10, 4);
+  fillAndOutline(context, darken(wood, 0.1), 3);
+  roundedRect(context, 4, 26, 40, 20, 3);
+  fillAndOutline(context, wood, 3);
+
+  context.fillStyle = gold;
+  context.fillRect(4, 30, 40, 4);
+  roundedRect(context, 20, 28, 8, 10, 2);
+  fillAndOutline(context, gold, 2);
+  shine(context, 12, 38, 3, 4);
 }
 
 /** Porta dourada: tábuas de ouro com um diamante no alto — leva a outra porta e dá moedas. */
@@ -506,6 +677,50 @@ export function paintPortalFrame(context: CanvasRenderingContext2D): void {
   }
 }
 
+/**
+ * Castelo final no editor: duas torres com ameias, a bandeira no alto e o
+ * portão em arco, onde o redemoinho é pintado por cima.
+ */
+export function paintCastleFrame(context: CanvasRenderingContext2D): void {
+  const wall = '#9aa3b5';
+  const roof = '#e8343a';
+
+  context.fillStyle = darken(wall, 0.15);
+
+  for (const x of [4, 80] as const) {
+    context.fillRect(x, 30, 28, 98);
+    context.strokeStyle = OUTLINE;
+    context.lineWidth = 3;
+    context.strokeRect(x, 30, 28, 98);
+
+    for (const offset of [0, 18] as const) {
+      context.fillRect(x + offset, 20, 10, 10);
+      context.strokeRect(x + offset, 20, 10, 10);
+    }
+  }
+
+  context.beginPath();
+  context.moveTo(32, 128);
+  context.lineTo(32, 40);
+  context.lineTo(80, 40);
+  context.lineTo(80, 128);
+  context.lineTo(74, 128);
+  context.lineTo(74, 72);
+  context.quadraticCurveTo(56, 40, 38, 72);
+  context.lineTo(38, 128);
+  context.closePath();
+  fillAndOutline(context, wall, 3);
+
+  context.fillStyle = OUTLINE;
+  context.fillRect(55, 0, 3, 40);
+  context.beginPath();
+  context.moveTo(58, 2);
+  context.lineTo(76, 9);
+  context.lineTo(58, 16);
+  context.closePath();
+  fillAndOutline(context, roof, 2);
+}
+
 export const PORTAL_SWIRL_SIZE = 96;
 
 export function paintPortalSwirl(context: CanvasRenderingContext2D): void {
@@ -542,7 +757,14 @@ export function paintPortalSwirl(context: CanvasRenderingContext2D): void {
   }
 }
 
-export function paintSign(context: CanvasRenderingContext2D): void {
+/** Menor letra no ícone da placa: abaixo disto, o texto vira borrão na grade do editor. */
+const SIGN_ICON_MIN_FONT = 5;
+
+/**
+ * Placa de madeira com o texto escrito nela. Sem texto, duas riscas fazem as
+ * vezes das letras, para a peça continuar parecendo uma placa.
+ */
+export function paintSign(context: CanvasRenderingContext2D, text = ''): void {
   const wood = '#c98a4b';
 
   context.fillStyle = darken(wood, 0.3);
@@ -552,6 +774,12 @@ export function paintSign(context: CanvasRenderingContext2D): void {
   context.strokeRect(21, 26, 6, 22);
   roundedRect(context, 4, 6, 40, 24, 4);
   fillAndOutline(context, wood, 3);
+
+  if (text.trim()) {
+    paintSignText(context, text, { x: 7, y: 8, width: 34, height: 20 }, SIGN_ICON_MIN_FONT);
+    return;
+  }
+
   context.strokeStyle = darken(wood, 0.3);
   context.lineWidth = 2;
   context.beginPath();

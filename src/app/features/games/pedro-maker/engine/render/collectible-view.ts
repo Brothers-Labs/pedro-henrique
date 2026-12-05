@@ -17,9 +17,20 @@ import {
 } from 'three';
 
 import { context2d, createCanvas, paint } from '../../art/canvas';
-import { BIG_COIN_SIZE, HUGE_COIN_SIZE, paintNumberedCoin } from '../../art/item-art';
+import { BIG_COIN_SIZE, COIN_MULTIPLIER_COLORS, HUGE_COIN_SIZE, paintNumberedCoin } from '../../art/item-art';
 import { POWER_UP_LABELS } from '../../config/object-catalog';
-import type { PowerUpKind } from '../../models/level.model';
+import {
+  COIN_MULTIPLIER_KINDS,
+  type CoinMultiplierKind,
+  coinMultiplierLabel,
+  formatCoinValue,
+  type GiantCoinType,
+  giantCoinValue,
+  isCoinMultiplier,
+  isGiantCoinType,
+  perGiantCoin,
+  type PowerUpKind,
+} from '../../models/level.model';
 import type { Collectible, CollectibleSystem } from '../simulation/collectibles';
 import { disposeTree } from './dispose';
 import { backOut } from './easing';
@@ -41,9 +52,32 @@ const POWER_UP_COLORS: Readonly<Record<PowerUpKind, string>> = {
   'ice-flower': '#5cc8ff',
   star: '#ffd23f',
   'one-up': '#2fb84a',
+  'cat-mushroom': '#ff9f1a',
+  'leaf-mushroom': '#7cc242',
+  'raccoon-leaf': '#e8892b',
+  'giga-mushroom': '#d6336c',
+  'turbo-mushroom': '#1fa2ff',
+  'swap-mushroom': '#9b5de5',
+  'magnet-mushroom': '#e63946',
+  'tall-mushroom': '#9d4edd',
+  'reverse-mushroom': '#20c997',
+  'mini-mushroom': '#4361ee',
+  'pedrere-mushroom': '#ffb92e',
+  'extra-life-mushroom': '#3ddc6b',
+  'bubble-flower': '#3fc5f0',
+  'propeller-mushroom': '#339af0',
+  boot: '#40c057',
+  'wing-cap': '#e8343a',
+  hammer: '#adb5bd',
+  'penguin-suit': '#364fc7',
+  'double-cherry': '#e03131',
+  ...COIN_MULTIPLIER_COLORS,
 };
 
-type NumberedCoinKind = 'big-coin' | 'huge-coin' | 'coin-25' | 'coin-100' | 'coin-250' | 'coin-500' | 'coin-1000';
+/** O Giga Cogumelo flutua maior que os outros: dá para ver de longe que ele é especial. */
+const GIGA_ITEM_SCALE = 1.3;
+
+type NumberedCoinKind = 'big-coin' | 'huge-coin' | 'mega-coin' | GiantCoinType | CoinMultiplierKind;
 
 interface NumberedCoinLook {
   /** Raio do disco, em blocos. */
@@ -51,17 +85,23 @@ interface NumberedCoinLook {
   /** Lado do desenho do ícone, que vira a estampa das faces. */
   readonly iconSize: number;
   readonly value: string;
+  /** Cor da estampa; sem ela, o ouro das moedas comuns. */
+  readonly color?: string;
 }
 
 /** As moedas gigantes mostram o quanto valem, como no ícone do editor. */
 const NUMBERED_COINS: Readonly<Record<NumberedCoinKind, NumberedCoinLook>> = {
   'big-coin': { radius: 0.5, iconSize: BIG_COIN_SIZE, value: '10' },
-  'coin-25': { radius: 0.72, iconSize: HUGE_COIN_SIZE, value: '25' },
-  'coin-100': { radius: 0.72, iconSize: HUGE_COIN_SIZE, value: '100' },
-  'coin-250': { radius: 0.72, iconSize: HUGE_COIN_SIZE, value: '250' },
-  'coin-500': { radius: 0.72, iconSize: HUGE_COIN_SIZE, value: '500' },
-  'coin-1000': { radius: 0.72, iconSize: HUGE_COIN_SIZE, value: '1000' },
+  ...perGiantCoin((type) => ({ radius: 0.72, iconSize: HUGE_COIN_SIZE, value: formatCoinValue(giantCoinValue(type)) })),
   'huge-coin': { radius: 0.72, iconSize: HUGE_COIN_SIZE, value: '50' },
+  // Dois blocos de diâmetro, com a estrela no lugar do número: ela vale uma chuva de moedas.
+  'mega-coin': { radius: 1, iconSize: HUGE_COIN_SIZE, value: '★' },
+  ...(Object.fromEntries(
+    COIN_MULTIPLIER_KINDS.map((kind) => [
+      kind,
+      { radius: 0.5, iconSize: BIG_COIN_SIZE, value: coinMultiplierLabel(kind), color: COIN_MULTIPLIER_COLORS[kind] },
+    ]),
+  ) as Record<CoinMultiplierKind, NumberedCoinLook>),
 };
 
 const COIN_FACE_RESOLUTION = 128;
@@ -85,6 +125,9 @@ export class CollectibleView {
 
   private readonly coins: InstancedMesh;
   private readonly coinSlots = new Map<number, number>();
+  /** Vagas da malha de moedas sem moeda nenhuma, para as que aparecem no meio da partida. */
+  private readonly freeCoinSlots: number[] = [];
+  private now = 0;
   private readonly fountainCoins: InstancedMesh;
   private readonly fountains: Fountain[] = [];
   private readonly others = new Map<number, Object3D>();
@@ -118,17 +161,28 @@ export class CollectibleView {
   constructor(
     private readonly system: CollectibleSystem,
     private readonly space: WorldSpace,
+    /** Moedas que podem aparecer durante a partida: as dos tijolos do botão P e as da chuva da Moeda Gigantesca. */
+    spareCoins = 0,
   ) {
     this.root.name = 'itens';
 
     const coinGeometry = new CylinderGeometry(0.3, 0.3, 0.08, 20).rotateX(Math.PI / 2);
     const initialCoins = system.items.filter((item) => item.kind === 'coin');
 
-    this.coins = new InstancedMesh(coinGeometry, this.coinMaterial, Math.max(1, initialCoins.length));
-    this.coins.count = initialCoins.length;
+    const capacity = initialCoins.length + spareCoins;
+
+    this.coins = new InstancedMesh(coinGeometry, this.coinMaterial, Math.max(1, capacity));
+    this.coins.count = capacity;
     this.coins.castShadow = true;
     this.coins.frustumCulled = false;
     initialCoins.forEach((coin, index) => this.coinSlots.set(coin.id, index));
+
+    // As vagas de sobra começam vazias: escala zero até uma moeda ocupar.
+    for (let slot = capacity - 1; slot >= initialCoins.length; slot -= 1) {
+      this.matrix.makeScale(0, 0, 0);
+      this.coins.setMatrixAt(slot, this.matrix);
+      this.freeCoinSlots.push(slot);
+    }
 
     this.fountainCoins = new InstancedMesh(coinGeometry.clone(), this.coinMaterial, FOUNTAIN_POOL);
     this.fountainCoins.frustumCulled = false;
@@ -143,6 +197,7 @@ export class CollectibleView {
   }
 
   update(now: number): void {
+    this.now = now;
     const spin = now / 260;
     const bob = Math.sin(now / 350) * 0.05;
     const present = this.present;
@@ -187,16 +242,30 @@ export class CollectibleView {
   }
 
   private placeCoin(item: Collectible, bob: number): void {
-    const slot = this.coinSlots.get(item.id);
+    const slot = this.coinSlots.get(item.id) ?? this.takeFreeCoinSlot(item.id);
 
     if (slot === undefined) {
       return;
     }
 
+    // Saída de um tijolo do botão P, a moeda cresce com um pulinho, como os itens das surpresas.
+    const pop = item.spawnedAt === null ? 1 : backOut(Math.min(1, (this.now - item.spawnedAt) / POP_MS));
+
     this.position.set(this.space.x(item.x), this.space.y(item.y) + bob, 0);
-    this.scale.set(1, 1, 1);
+    this.scale.setScalar(pop);
     this.matrix.compose(this.position, this.rotation, this.scale);
     this.coins.setMatrixAt(slot, this.matrix);
+  }
+
+  /** Moeda nova (ou que voltou de tijolo): ocupa uma vaga livre, se houver. */
+  private takeFreeCoinSlot(id: number): number | undefined {
+    const slot = this.freeCoinSlots.pop();
+
+    if (slot !== undefined) {
+      this.coinSlots.set(id, slot);
+    }
+
+    return slot;
   }
 
   private hideCollectedCoins(present: ReadonlySet<number>): void {
@@ -205,6 +274,7 @@ export class CollectibleView {
         this.matrix.makeScale(0, 0, 0);
         this.coins.setMatrixAt(slot, this.matrix);
         this.coinSlots.delete(id);
+        this.freeCoinSlots.push(slot);
       }
     }
   }
@@ -237,6 +307,10 @@ export class CollectibleView {
   }
 
   private createModel(item: Collectible): Object3D {
+    if (isGiantCoinType(item.kind)) {
+      return this.numberedCoin(item.kind);
+    }
+
     switch (item.kind) {
       case 'crystal': {
         const crystal = new Mesh(new OctahedronGeometry(0.27).scale(1, 1.45, 1), this.crystalMaterial);
@@ -255,12 +329,8 @@ export class CollectibleView {
       case 'power-up':
         return this.powerUpModel(item.powerUp ?? 'super-jump');
       case 'big-coin':
-      case 'coin-25':
-      case 'coin-100':
-      case 'coin-250':
-      case 'coin-500':
-      case 'coin-1000':
       case 'huge-coin':
+      case 'mega-coin':
         return this.numberedCoin(item.kind);
       case 'coin':
         return new Group();
@@ -296,10 +366,10 @@ export class CollectibleView {
       return cached;
     }
 
-    const { iconSize, value } = NUMBERED_COINS[kind];
+    const { iconSize, value, color } = NUMBERED_COINS[kind];
     const canvas = paint(COIN_FACE_RESOLUTION, COIN_FACE_RESOLUTION, (context) => {
       context.scale(COIN_FACE_RESOLUTION / iconSize, COIN_FACE_RESOLUTION / iconSize);
-      paintNumberedCoin(context, iconSize, value);
+      paintNumberedCoin(context, iconSize, value, color);
     });
     const texture = new CanvasTexture(canvas);
 
@@ -319,8 +389,12 @@ export class CollectibleView {
     return material;
   }
 
-  /** Os poderes clássicos têm forma própria; os outros, a caixa com o emoji. */
-  private powerUpModel(kind: PowerUpKind): Mesh {
+  /** Os poderes clássicos têm forma própria; as moedas de multiplicação, a de moeda; os outros, a caixa com o emoji. */
+  private powerUpModel(kind: PowerUpKind): Object3D {
+    if (isCoinMultiplier(kind)) {
+      return this.numberedCoin(kind);
+    }
+
     const parts = classicPowerUpParts(kind);
 
     if (!parts) {
@@ -443,20 +517,71 @@ function classicPowerUpParts(kind: PowerUpKind): readonly VoxelBox[] | null {
       return flowerParts('#3fb8ff', '#e6f6ff');
     case 'star':
       return starParts();
+    case 'cat-mushroom':
+      return [...mushroomParts(POWER_UP_COLORS['cat-mushroom']), ...catEarParts(POWER_UP_COLORS['cat-mushroom'])];
+    case 'leaf-mushroom':
+      return [...mushroomParts(POWER_UP_COLORS['leaf-mushroom']), ...leafParts()];
+    case 'raccoon-leaf':
+      return raccoonLeafParts(POWER_UP_COLORS['raccoon-leaf']);
+    case 'giga-mushroom':
+      return scaleParts(mushroomParts(POWER_UP_COLORS['giga-mushroom']), GIGA_ITEM_SCALE);
+    case 'turbo-mushroom':
+      return [...mushroomParts(POWER_UP_COLORS['turbo-mushroom']), ...speedStreakParts()];
+    case 'swap-mushroom':
+      return [...mushroomParts(POWER_UP_COLORS['swap-mushroom'], 'question'), ...swapArrowParts()];
+    case 'magnet-mushroom':
+      return [...mushroomParts(POWER_UP_COLORS['magnet-mushroom']), ...magnetHatParts()];
+    case 'tall-mushroom':
+      return tallMushroomParts(POWER_UP_COLORS['tall-mushroom']);
+    case 'reverse-mushroom':
+      return upsideDownParts(mushroomParts(POWER_UP_COLORS['reverse-mushroom']));
+    case 'mini-mushroom':
+      return scaleParts(mushroomParts(POWER_UP_COLORS['mini-mushroom']), 0.6);
+    case 'pedrere-mushroom':
+      return [...mushroomParts(POWER_UP_COLORS['pedrere-mushroom']), ...pedrereCapParts()];
+    case 'extra-life-mushroom':
+      return [...mushroomParts(POWER_UP_COLORS['extra-life-mushroom']), ...plusSignParts()];
+    case 'bubble-flower':
+      return [...flowerParts(POWER_UP_COLORS['bubble-flower'], '#e0fbff'), ...bubbleParts()];
+    case 'propeller-mushroom':
+      return [...mushroomParts(POWER_UP_COLORS['propeller-mushroom']), ...propellerParts()];
+    case 'boot':
+      return bootParts(POWER_UP_COLORS.boot);
+    case 'wing-cap':
+      return wingCapParts(POWER_UP_COLORS['wing-cap']);
+    case 'hammer':
+      return hammerParts(POWER_UP_COLORS.hammer);
+    case 'penguin-suit':
+      return penguinHoodParts(POWER_UP_COLORS['penguin-suit']);
+    case 'double-cherry':
+      return [...mushroomParts(POWER_UP_COLORS['double-cherry']), ...cherryParts()];
     default:
       return null;
   }
 }
 
-function mushroomParts(cap: string): readonly VoxelBox[] {
+/** O que vai na frente do pé do cogumelo: os olhinhos, ou um "?" no lugar deles. */
+type MushroomFace = 'eyes' | 'question';
+
+/** Lado de cada quadradinho do "?" de cubos, em blocos. */
+const QUESTION_PIXEL = 0.04;
+
+/**
+ * O "?" desenhado em cubinhos, linha por linha de cima para baixo: cinco
+ * linhas de três colunas, com o pingo separado embaixo.
+ */
+const QUESTION_ROWS = ['###', '..#', '.#.', '...', '.#.'] as const;
+
+function mushroomParts(cap: string, face: MushroomFace = 'eyes'): readonly VoxelBox[] {
   const stem = '#fff1d6';
   const eye = '#2a2350';
   const spot = '#ffffff';
 
   return [
     box(0, -0.13, 0, 0.3, 0.26, 0.3, stem),
-    box(-0.06, -0.11, 0.151, 0.04, 0.09, 0.01, eye),
-    box(0.06, -0.11, 0.151, 0.04, 0.09, 0.01, eye),
+    ...(face === 'eyes'
+      ? [box(-0.06, -0.11, 0.151, 0.04, 0.09, 0.01, eye), box(0.06, -0.11, 0.151, 0.04, 0.09, 0.01, eye)]
+      : questionMarkParts(eye)),
     box(0, 0.08, 0, 0.6, 0.16, 0.6, cap),
     box(0, 0.2, 0, 0.44, 0.1, 0.44, cap),
     box(0, 0.12, 0.301, 0.16, 0.1, 0.01, spot),
@@ -464,6 +589,201 @@ function mushroomParts(cap: string): readonly VoxelBox[] {
     box(0.22, 0.06, 0.301, 0.08, 0.08, 0.01, spot),
     box(0, 0.251, 0, 0.14, 0.01, 0.14, spot),
   ];
+}
+
+/** Duas orelhas de gato em cima do chapéu do cogumelo, com o rosado por dentro. */
+function catEarParts(color: string): readonly VoxelBox[] {
+  return [-1, 1].flatMap((side) => [
+    box(side * 0.17, 0.31, 0, 0.14, 0.14, 0.12, color),
+    box(side * 0.19, 0.41, 0, 0.08, 0.08, 0.1, color),
+    box(side * 0.17, 0.32, 0.061, 0.07, 0.08, 0.01, '#ffb3cf'),
+  ]);
+}
+
+/** Folha verde deitada em cima do chapéu, com a nervura clara. */
+function leafParts(): readonly VoxelBox[] {
+  return [
+    box(0.08, 0.3, 0, 0.34, 0.05, 0.18, '#2f9e44'),
+    box(0.08, 0.326, 0, 0.3, 0.01, 0.03, '#b2f2bb'),
+    box(-0.12, 0.3, 0, 0.08, 0.04, 0.04, '#2b8a3e'),
+  ];
+}
+
+/** Riscos amarelos de velocidade atrás do cogumelo, como se ele já estivesse correndo. */
+function speedStreakParts(): readonly VoxelBox[] {
+  const streak = '#ffd23f';
+
+  return [
+    box(-0.42, 0.12, -0.05, 0.22, 0.05, 0.05, streak),
+    box(-0.46, 0, -0.05, 0.3, 0.05, 0.05, streak),
+    box(-0.42, -0.12, -0.05, 0.22, 0.05, 0.05, streak),
+  ];
+}
+
+/** Ímã de ferradura azul em cima do chapéu, com as pontas prateadas. */
+function magnetHatParts(): readonly VoxelBox[] {
+  const magnet = '#3f8cff';
+  const tip = '#e8eef7';
+
+  return [
+    box(0, 0.42, 0, 0.26, 0.06, 0.08, magnet),
+    box(-0.1, 0.34, 0, 0.06, 0.12, 0.08, magnet),
+    box(0.1, 0.34, 0, 0.06, 0.12, 0.08, magnet),
+    box(-0.1, 0.27, 0, 0.06, 0.04, 0.08, tip),
+    box(0.1, 0.27, 0, 0.06, 0.04, 0.08, tip),
+  ];
+}
+
+/** Cogumelo de pé comprido e chapéu pequeno: dá para ver de longe que ele estica. */
+function tallMushroomParts(cap: string): readonly VoxelBox[] {
+  const stem = '#fff1d6';
+  const eye = '#2a2350';
+  const spot = '#ffffff';
+
+  return [
+    box(0, -0.12, 0, 0.18, 0.5, 0.18, stem),
+    box(-0.04, -0.02, 0.091, 0.03, 0.08, 0.01, eye),
+    box(0.04, -0.02, 0.091, 0.03, 0.08, 0.01, eye),
+    box(0, 0.2, 0, 0.42, 0.14, 0.42, cap),
+    box(0, 0.3, 0, 0.28, 0.08, 0.28, cap),
+    box(0, 0.22, 0.211, 0.12, 0.08, 0.01, spot),
+  ];
+}
+
+/** O "?" na frente do pé do cogumelo, centralizado onde ficavam os olhos. */
+function questionMarkParts(color: string): readonly VoxelBox[] {
+  const top = -0.03;
+
+  return QUESTION_ROWS.flatMap((row, line) =>
+    [...row].flatMap((cell, column) =>
+      cell === '#' ? [box((column - 1) * QUESTION_PIXEL, top - line * QUESTION_PIXEL, 0.151, QUESTION_PIXEL, QUESTION_PIXEL, 0.01, color)] : [],
+    ),
+  );
+}
+
+/** O boné vermelho do Pedro Pedrerê em cima do chapéu, com a aba para a frente. */
+function pedrereCapParts(): readonly VoxelBox[] {
+  const cap = '#e8433f';
+
+  return [
+    box(0, 0.31, 0, 0.3, 0.12, 0.28, cap),
+    box(0, 0.28, 0.2, 0.28, 0.04, 0.14, cap),
+    box(0, 0.39, 0, 0.06, 0.02, 0.06, '#ff9c99'),
+  ];
+}
+
+/** Um "+" dourado flutuando em cima do chapéu: o Cogumelo 1UP dá uma vida a mais. */
+function plusSignParts(): readonly VoxelBox[] {
+  const gold = '#ffd23f';
+
+  return [box(0, 0.42, 0, 0.22, 0.07, 0.07, gold), box(0, 0.42, 0, 0.07, 0.22, 0.07, gold)];
+}
+
+/** Bolhinhas transparentes de cubo em volta da Flor de Bolha. */
+function bubbleParts(): readonly VoxelBox[] {
+  const bubble = '#c9f6ff';
+
+  return [box(0.3, 0.3, 0, 0.12, 0.12, 0.12, bubble), box(0.38, 0.12, 0, 0.08, 0.08, 0.08, bubble), box(-0.32, 0.24, 0, 0.09, 0.09, 0.09, bubble)];
+}
+
+/** Hélice de duas pás amarelas num eixo curto, em cima do chapéu. */
+function propellerParts(): readonly VoxelBox[] {
+  return [box(0, 0.3, 0, 0.05, 0.12, 0.05, '#2a2350'), box(0, 0.37, 0, 0.66, 0.03, 0.12, '#ffd43b')];
+}
+
+/** Bota de cano alto, com o bico para a frente, a sola escura e a borda clara em cima. */
+function bootParts(color: string): readonly VoxelBox[] {
+  return [
+    box(-0.07, 0.07, 0, 0.26, 0.36, 0.28, color),
+    box(0.06, -0.17, 0, 0.48, 0.16, 0.3, color),
+    box(0.06, -0.27, 0, 0.52, 0.05, 0.32, '#1e5128'),
+    box(-0.07, 0.27, 0, 0.3, 0.05, 0.32, '#b2f2bb'),
+  ];
+}
+
+/** Boné com uma asinha branca de cada lado e o emblema branco na frente. */
+function wingCapParts(color: string): readonly VoxelBox[] {
+  return [
+    box(0, 0, 0, 0.44, 0.22, 0.44, color),
+    box(0, 0.14, 0, 0.3, 0.08, 0.3, color),
+    box(0, -0.09, 0.2, 0.44, 0.04, 0.2, color),
+    box(0, 0.03, 0.221, 0.1, 0.1, 0.01, '#ffffff'),
+    ...[-1, 1].flatMap((side) => [
+      box(side * 0.32, 0.06, 0, 0.22, 0.14, 0.04, '#ffffff'),
+      box(side * 0.44, 0.14, 0, 0.14, 0.1, 0.04, '#e7f5ff'),
+    ]),
+  ];
+}
+
+/** Martelo de pé: o cabo de madeira e a cabeça de ferro, larga, com uma faixa no meio. */
+function hammerParts(color: string): readonly VoxelBox[] {
+  return [
+    box(0, -0.12, 0, 0.07, 0.46, 0.07, '#a0642d'),
+    box(0, 0.17, 0, 0.52, 0.22, 0.26, color),
+    box(0, 0.17, 0.131, 0.08, 0.22, 0.01, '#868e96'),
+  ];
+}
+
+/** Capuz de pinguim: a cabeça escura, o rosto branco com olhinhos e o bico laranja. */
+function penguinHoodParts(color: string): readonly VoxelBox[] {
+  const eye = '#2a2350';
+
+  return [
+    box(0, 0, 0, 0.44, 0.44, 0.36, color),
+    box(0, -0.03, 0.181, 0.3, 0.28, 0.01, '#ffffff'),
+    box(-0.07, 0.03, 0.186, 0.04, 0.06, 0.01, eye),
+    box(0.07, 0.03, 0.186, 0.04, 0.06, 0.01, eye),
+    box(0, -0.08, 0.21, 0.08, 0.06, 0.06, '#ff922b'),
+  ];
+}
+
+/** Duas cerejas num cabinho só, penduradas em cima do chapéu do cogumelo. */
+function cherryParts(): readonly VoxelBox[] {
+  return [
+    box(0.13, 0.4, 0, 0.03, 0.14, 0.03, '#2b8a3e'),
+    box(0.06, 0.32, 0, 0.12, 0.12, 0.12, '#c92a2a'),
+    box(0.2, 0.32, 0, 0.12, 0.12, 0.12, '#c92a2a'),
+  ];
+}
+
+/** Duas setinhas douradas, uma de cada lado do chapéu, apontando em sentidos opostos: troca. */
+function swapArrowParts(): readonly VoxelBox[] {
+  const arrow = '#ffd23f';
+
+  return [
+    box(-0.4, 0.22, 0, 0.16, 0.05, 0.05, arrow),
+    box(-0.34, 0.27, 0, 0.05, 0.1, 0.05, arrow),
+    box(0.4, -0.06, 0, 0.16, 0.05, 0.05, arrow),
+    box(0.34, -0.11, 0, 0.05, 0.1, 0.05, arrow),
+  ];
+}
+
+/** Folha de outono em pé, com a nervura escura e o rabo listrado de guaxinim aparecendo atrás. */
+function raccoonLeafParts(color: string): readonly VoxelBox[] {
+  const vein = '#9c4f12';
+
+  return [
+    box(0.2, -0.16, -0.04, 0.12, 0.12, 0.12, '#8a7f72'),
+    box(0.3, -0.08, -0.04, 0.1, 0.1, 0.1, '#3d3530'),
+    box(0.36, 0.02, -0.04, 0.08, 0.1, 0.08, '#8a7f72'),
+    box(0, 0, 0, 0.4, 0.34, 0.06, color),
+    box(0, 0.22, 0, 0.24, 0.12, 0.06, color),
+    box(0, -0.22, 0, 0.18, 0.1, 0.06, color),
+    box(0, 0.02, 0.031, 0.04, 0.5, 0.01, vein),
+    box(0, 0.04, 0.031, 0.3, 0.03, 0.01, vein),
+  ];
+}
+
+/** Vira as peças de ponta-cabeça: o Cogumelo Reverso flutua com o chapéu para baixo. */
+function upsideDownParts(parts: readonly VoxelBox[]): readonly VoxelBox[] {
+  return parts.map((part) => box(part.x, -part.y, part.z, part.width, part.height, part.depth, part.color));
+}
+
+/** As mesmas peças, maiores (ou menores, abaixo de 1) a partir do centro do item. */
+function scaleParts(parts: readonly VoxelBox[], factor: number): readonly VoxelBox[] {
+  return parts.map((part) =>
+    box(part.x * factor, part.y * factor, part.z * factor, part.width * factor, part.height * factor, part.depth * factor, part.color),
+  );
 }
 
 function flowerParts(petals: string, ring: string): readonly VoxelBox[] {

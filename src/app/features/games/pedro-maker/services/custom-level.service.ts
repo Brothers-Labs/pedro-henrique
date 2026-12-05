@@ -3,6 +3,7 @@ import { computed, inject, Injectable, signal } from '@angular/core';
 import { IndexedDbService, MAKER_LEVEL_STORE } from '../../../../core/services/indexed-db.service';
 import { createId } from '../../../../core/utils/format';
 import { EDITOR_THEMES } from '../config/object-catalog';
+import { isScreenMode, type ScreenMode } from '../config/screen.config';
 import { LEVEL_LIMITS, sanitizeLevelObject } from '../levels/level-validation';
 import type { CustomLevel, LevelBlueprint, LevelObject } from '../models/level.model';
 import { SyncOutbox } from '../sync/sync-outbox';
@@ -17,6 +18,8 @@ export interface CustomLevelDraft {
   readonly width: number;
   readonly height: number;
   readonly objects: readonly LevelObject[];
+  /** Tela da aba Telas; sem ela, a fase usa a tela dos ajustes de quem joga. */
+  readonly screen?: ScreenMode;
 }
 
 const MAX_NAME_LENGTH = 40;
@@ -69,9 +72,12 @@ export class CustomLevelService {
       width: draft.width,
       height: draft.height,
       objects: draft.objects,
+      ...(draft.screen ? { screen: draft.screen } : {}),
       // Mudar a fase exige vencê-la de novo para valer como concluída.
       completed: false,
       bestStars: 0,
+      // Editar uma fase secreta já achada não a tranca de novo.
+      secretUnlocked: existing?.secretUnlocked ?? false,
     };
 
     await this.database.put(MAKER_LEVEL_STORE, level);
@@ -116,6 +122,26 @@ export class CustomLevelService {
     await this.database.put(MAKER_LEVEL_STORE, updated);
     this.upsert(updated);
     this.outbox.enqueue({ kind: 'upsert', id, at: updated.updatedAt });
+  }
+
+  /**
+   * Destranca a fase secreta: a porta dourada de outra fase levou até ela.
+   * Devolve `true` só na primeira vez, para a tela comemorar uma vez.
+   */
+  async unlockSecret(id: string): Promise<boolean> {
+    const level = await this.find(id);
+
+    if (!level || level.secretUnlocked) {
+      return false;
+    }
+
+    const updated: CustomLevel = { ...level, secretUnlocked: true, updatedAt: new Date().toISOString() };
+
+    await this.database.put(MAKER_LEVEL_STORE, updated);
+    this.upsert(updated);
+    this.outbox.enqueue({ kind: 'upsert', id, at: updated.updatedAt });
+
+    return true;
   }
 
   /**
@@ -188,7 +214,25 @@ export function customLevelBlueprint(level: CustomLevel): LevelBlueprint {
     height: level.height,
     objects: level.objects,
     targetTimeSeconds: Math.round(level.width * 0.6),
+    ...(level.screen ? { screen: level.screen } : {}),
   };
+}
+
+/**
+ * Fases secretas ainda trancadas: as escolhidas pela porta dourada de outra
+ * fase e que o Pedro ainda não destrancou passando por ela.
+ */
+export function lockedSecretLevelIds(levels: readonly CustomLevel[]): ReadonlySet<string> {
+  const targets = new Set(
+    levels.flatMap((level) =>
+      level.objects
+        .filter((object) => object.type === 'golden-door' && object.properties?.secretLevel !== undefined)
+        .map((object) => object.properties?.secretLevel)
+        .filter((target): target is string => target !== undefined && target !== level.id),
+    ),
+  );
+
+  return new Set(levels.filter((level) => targets.has(level.id) && !level.secretUnlocked).map((level) => level.id));
 }
 
 /**
@@ -236,9 +280,12 @@ export function sanitizeCustomLevel(value: unknown): CustomLevel | null {
     width,
     height,
     objects,
+    // Tela desconhecida (de uma versão futura, por exemplo) vira "a dos ajustes", sem perder a fase.
+    ...(isScreenMode(stored.screen) ? { screen: stored.screen } : {}),
     completed: stored.completed === true,
     bestStars:
       typeof stored.bestStars === 'number' ? Math.min(3, Math.max(0, Math.trunc(stored.bestStars))) : 0,
+    secretUnlocked: stored.secretUnlocked === true,
   };
 }
 

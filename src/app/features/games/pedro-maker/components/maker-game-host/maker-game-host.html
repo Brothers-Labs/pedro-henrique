@@ -33,6 +33,7 @@
   @default {
     <app-maker-hud
       [hud]="hud()"
+      [heroes]="heroes()"
       [label]="label()"
       [subtitle]="blueprint().name"
       [boss]="boss()"
@@ -69,7 +70,9 @@
   <app-maker-pause-menu
     [exitLabel]="exitLabel()"
     [isFullscreen]="isFullscreen()"
+    [screen]="screen()"
     (chosen)="choosePause($event)"
+    (screenChosen)="chooseScreen($event)"
     (fullscreenToggled)="toggleFullscreen()"
   />
 }
@@ -77,12 +80,23 @@
 @if (phase() === 'defeated') {
   <div class="overlay">
     <div class="card" role="dialog" aria-modal="true" aria-labelledby="quase-titulo">
-      <p class="card__emoji" aria-hidden="true">💪</p>
-      <h2 id="quase-titulo" class="card__title">QUASE!</h2>
-      <p class="card__text">Vamos tentar novamente?</p>
-      <button type="button" class="card__button" data-tone="green" (click)="retry()">
-        <span aria-hidden="true">🔄</span> Tentar de novo
-      </button>
+      @if (isGameOver()) {
+        <p class="card__emoji" aria-hidden="true">🌈</p>
+        <h2 id="quase-titulo" class="card__title">FIM DE JOGO!</h2>
+        <p class="card__text">As vidas acabaram. Vamos começar a fase de novo, com {{ startingLives }} vidas?</p>
+        <button type="button" class="card__button" data-tone="green" (click)="startOver()">
+          <span aria-hidden="true">🔁</span> Começar de novo
+        </button>
+      } @else {
+        <p class="card__emoji" aria-hidden="true">💪</p>
+        <h2 id="quase-titulo" class="card__title">QUASE!</h2>
+        <p class="card__text">
+          {{ hud().lives === 1 ? 'Ainda tem 1 vida.' : 'Ainda tem ' + hud().lives + ' vidas.' }} Vamos tentar novamente?
+        </p>
+        <button type="button" class="card__button" data-tone="green" (click)="retry()">
+          <span aria-hidden="true">🔄</span> Tentar de novo
+        </button>
+      }
       <button type="button" class="card__button" data-tone="orange" (click)="exit()">
         <span aria-hidden="true">🗺</span> {{ exitLabel() }}
       </button>

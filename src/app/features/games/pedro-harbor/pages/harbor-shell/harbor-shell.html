@@ -1,0 +1,63 @@
+<div class="harbor">
+  <header class="harbor__header">
+    <a class="harbor__back" routerLink="/jogos"><span aria-hidden="true">←</span> Jogos</a>
+    <h1 class="harbor__title">PEDRO HARBOR</h1>
+
+    <div class="harbor__player">
+      <span class="harbor__avatar" aria-hidden="true">{{ profile().avatar }}</span>
+      <span class="harbor__player-name">{{ profile().name }}</span>
+      <span class="harbor__level">Nível {{ level().level }}</span>
+      <progress
+        class="harbor__xp"
+        [max]="level().xpNeeded"
+        [value]="level().xpInLevel"
+        [attr.aria-label]="'Experiência: ' + level().xpInLevel + ' de ' + level().xpNeeded"
+      ></progress>
+    </div>
+
+    <ul class="harbor__resources" aria-label="Recursos">
+      <li class="harbor__resource">
+        <span aria-hidden="true">🪙</span> {{ formatNumber(wallet().coins) }}
+        <span class="visually-hidden">moedas</span>
+      </li>
+      <li class="harbor__resource">
+        <span aria-hidden="true">⚡</span> {{ formatNumber(wallet().energy) }}/{{ maxEnergy }}
+        <span class="visually-hidden">de energia</span>
+        @if (energyCountdown()) {
+          <span class="harbor__countdown">+1 em {{ energyCountdown() }}</span>
+        }
+      </li>
+      <li class="harbor__resource">
+        <span aria-hidden="true">💎</span> {{ formatNumber(wallet().gems) }}
+        <span class="visually-hidden">joias</span>
+      </li>
+    </ul>
+  </header>
+
+  <nav class="harbor__tabs" aria-label="Partes do porto">
+    @for (tab of tabs; track tab.path) {
+      <a
+        class="harbor__tab"
+        [routerLink]="tab.path"
+        routerLinkActive="harbor__tab--active"
+        [routerLinkActiveOptions]="{ exact: true }"
+        ariaCurrentWhenActive="page"
+      >
+        <span aria-hidden="true">{{ tab.emoji }}</span> {{ tab.label }}
+      </a>
+    }
+  </nav>
+
+  <div class="harbor__message" aria-live="polite">
+    @if (message(); as current) {
+      <p class="harbor__toast" [class.harbor__toast--warning]="current.tone === 'warning'">
+        {{ current.text }}
+        <button type="button" class="harbor__toast-close" (click)="dismissMessage()" aria-label="Fechar aviso">✕</button>
+      </p>
+    }
+  </div>
+
+  <div class="harbor__content">
+    <router-outlet />
+  </div>
+</div>

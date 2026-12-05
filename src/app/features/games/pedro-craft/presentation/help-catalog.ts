@@ -13,6 +13,9 @@ import type { CraftingStation, CreatureInteraction, ItemAmount, ItemDefinition, 
 const LIST = new Intl.ListFormat('pt-BR', { type: 'conjunction' });
 const ALTERNATIVES = new Intl.ListFormat('pt-BR', { type: 'disjunction' });
 
+/** No Criativo a mochila tem todos os itens: é o caminho de quem não sai de receita, drop nem colheita. */
+const CREATIVE_ONLY_OBTAIN = 'Pegue na mochila do modo Criativo.';
+
 /** Quantos usos de um material a ajuda cita; mais que isso vira "e outras coisas". */
 const MAX_USES_LISTED = 4;
 
@@ -113,7 +116,7 @@ function kindSentence(item: ItemDefinition, catalog: CraftCatalog): string {
   }
 
   if (item.tool) {
-    return `${TOOL_PURPOSE[item.tool.type]}${item.durability ? ` Aguenta ${item.durability} usos.` : ''}`;
+    return `${TOOL_PURPOSE[item.tool.type]}${usesSentence(item)}`;
   }
 
   if (item.bucket?.collects) {
@@ -122,6 +125,16 @@ function kindSentence(item: ItemDefinition, catalog: CraftCatalog): string {
 
   if (item.bucket?.places) {
     return `Despeja ${catalog.block(item.bucket.places).name.toLowerCase()} onde você quiser.`;
+  }
+
+  if (item.vehicle) {
+    return 'Use em cima de um trilho para passear. Pule para descer.';
+  }
+
+  if (item.summons) {
+    return catalog.creature(item.summons).temperament === 'guardian'
+      ? 'Use no chão para chamar um amigo que enfrenta os monstros com você.'
+      : `Use no chão no modo Criativo: ${catalog.creature(item.summons).name} chega mansinho para brincar.`;
   }
 
   if (item.plants) {
@@ -135,7 +148,29 @@ function kindSentence(item: ItemDefinition, catalog: CraftCatalog): string {
     return blockSentence(item.places, catalog);
   }
 
+  const lights = igniterSentences(item, catalog);
+
+  if (lights.length > 0) {
+    return `${lights.join(' ')}${usesSentence(item)}`;
+  }
+
   return item.kind === 'ammo' ? 'Munição do arco.' : 'Material para fabricar.';
+}
+
+/** "Acende o pavio de TNT.", "Acende o Portal do Nether numa moldura de obsidiana.": o que o item acende, direto do conteúdo. */
+function igniterSentences(item: ItemDefinition, catalog: CraftCatalog): readonly string[] {
+  const blocks = catalog.content.blocks;
+  const fuses = blocks.filter((block) => block.explosive?.igniters.includes(item.id)).map((block) => block.name);
+  const portals = blocks.flatMap((block) =>
+    block.portal?.igniters.includes(item.id) ? [`Acende o ${block.name} numa moldura de ${catalog.block(block.portal.frame).name.toLowerCase()}.`] : [],
+  );
+
+  return [...(fuses.length > 0 ? [`Acende o pavio de ${LIST.format(fuses)}.`] : []), ...portals];
+}
+
+/** " Aguenta 64 usos.", com o espaço da frase anterior; vazio para o que não gasta. */
+function usesSentence(item: ItemDefinition): string {
+  return item.durability ? ` Aguenta ${item.durability} usos.` : '';
 }
 
 /** "Use em ovelha para ganhar lã": o que o item faz nos bichos, direto das interações do conteúdo. */
@@ -173,8 +208,58 @@ function blockSentence(blockId: string, catalog: CraftCatalog): string {
       break;
   }
 
+  if (block.circuit?.role === 'source' && block.toggleInto === null) {
+    return 'Está sempre ligado: encostado na linha, numa porta, numa lâmpada ou numa TNT, dá o comando sem precisar de alavanca.';
+  }
+
+  if (block.circuit?.role === 'source') {
+    return 'Coloque no chão e use para ligar e desligar. Ligada, ela abre a porta e acende a TNT encostadas nela ou na linha.';
+  }
+
+  if (block.circuit?.role === 'wire') {
+    return 'Coloque no chão ou na parede, em fila, da alavanca até uma porta, uma lâmpada ou uma TNT. A linha leva o comando e fica amarela quando está ligada.';
+  }
+
+  if (block.circuit?.role === 'receiver' && block.toggleInto === null) {
+    return 'Coloque encostada na linha ou na alavanca: quando o comando chega, ela acende e ilumina a noite.';
+  }
+
   if (block.light > 0) {
     return 'Ilumina a noite e espanta os inimigos.';
+  }
+
+  if (block.shape === 'half') {
+    return 'Meio bloco: coloque para fazer degraus baixinhos; dois, um em cima do outro, fecham um bloco inteiro.';
+  }
+
+  if (block.shape === 'chair') {
+    return 'Cadeira para enfeitar a casa: o encosto fica virado para o norte, e dá para subir no assento.';
+  }
+
+  if (block.textures.side.detail === 'letter') {
+    return 'Bloco com letra: coloque um do lado do outro para escrever palavras, como o seu nome.';
+  }
+
+  if (block.textures.side.detail === 'figure') {
+    return 'Personagem da Maze Maker: coloque no mundo para enfeitar e montar a turma toda.';
+  }
+
+  if (block.shape === 'carpet') {
+    return 'Enfeita o chão: coloque em cima de um bloco firme e ande por cima.';
+  }
+
+  if (block.explosive) {
+    const igniters = ALTERNATIVES.format(block.explosive.igniters.map((igniter) => catalog.item(igniter).name.toLowerCase()));
+
+    return `Coloque no chão e, para acender, use nela o item ${igniters}. Depois, corra para longe!`;
+  }
+
+  if (block.hardness === null) {
+    return 'Nada quebra este bloco: nem picareta, nem TNT. Só no modo Criativo dá para tirar o que você colocou.';
+  }
+
+  if (block.blastResistant) {
+    return 'Bloco para construir que aguenta explosão.';
   }
 
   return block.toggleInto ? 'Coloque e use para abrir e fechar.' : 'Bloco para construir.';
@@ -232,5 +317,5 @@ function describeObtain(item: ItemDefinition, catalog: CraftCatalog): string {
     ways.push(`usando ${ALTERNATIVES.format(buckets.map((bucket) => bucket.name.toLowerCase()))} na água parada`);
   }
 
-  return ways.length > 0 ? `Consiga ${ALTERNATIVES.format(ways)}.` : '';
+  return ways.length > 0 ? `Consiga ${ALTERNATIVES.format(ways)}.` : CREATIVE_ONLY_OBTAIN;
 }

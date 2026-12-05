@@ -19,12 +19,12 @@ export const SITE_SECTIONS: readonly SiteSection[] = [
     color: 'purple',
   },
   {
-    id: 'desenhos',
-    label: 'Desenhos',
-    route: '/desenhos',
-    emoji: '🎨',
-    description: 'A minha prancheta: escolho as cores e desenho o que eu quiser.',
-    color: 'orange',
+    id: 'pedro-paint',
+    label: 'Pedro Paint',
+    route: '/pedro-paint',
+    emoji: '🖌️',
+    description: 'Meu programa de pintura: pincel, spray, balde de tinta, formas, carimbos e espelho.',
+    color: 'pink',
   },
   {
     id: 'galeria',
@@ -99,12 +99,44 @@ export const SITE_SECTIONS: readonly SiteSection[] = [
     color: 'mint',
   },
   {
+    id: 'pedro-sprunks',
+    label: 'Pedro Sprunks',
+    route: '/jogos/pedro-sprunks',
+    emoji: '🎵',
+    description: 'Minha banda de bonecos: toco neles, cada um canta um som e eu crio os meus personagens.',
+    color: 'pink',
+  },
+  {
+    id: 'pedro-pedrere',
+    label: 'Pedro Pedrerê',
+    route: '/jogos/pedro-pedrere',
+    emoji: '🤸',
+    description: 'Meu jogo de pular: aventuras, pula-pula, corrida com os amigos, a minha roupa e as fases que eu crio.',
+    color: 'yellow',
+  },
+  {
+    id: 'pedro-harbor',
+    label: 'Pedro Harbor',
+    route: '/jogos/pedro-harbor',
+    emoji: '⚓',
+    description: 'Meu porto: junto itens iguais, cozinho os pedidos dos clientes e reformo o cais, o mercado e o farol.',
+    color: 'blue',
+  },
+  {
     id: 'mascote',
     label: 'Mascote',
     route: '/mascote',
     emoji: '🐣',
     description: 'Meu companheiro de aventuras: ele cresce e evolui junto comigo.',
     color: 'purple',
+  },
+  {
+    id: 'pedro-tube',
+    label: 'PedroTube',
+    route: '/pedro-tube',
+    emoji: '📺',
+    description: 'Meu canal de vídeos: assisto, crio canais, faço vídeos e invento efeitos.',
+    color: 'pink',
   },
   {
     id: 'videos',
@@ -125,11 +157,11 @@ export const EXPLORABLE_SECTIONS: readonly SiteSection[] = SITE_SECTIONS.filter(
  * Destinos fixos da barra inferior do celular.
  *
  * São os quatro lugares que o Pedro Henrique usa no dia a dia: a prancha de
- * falar, a prancheta de desenho e os jogos. O resto do site — inclusive a
+ * falar, o Pedro Paint e os jogos. O resto do site — inclusive a
  * galeria de fotos — continua a um toque de distância, no menu lateral que o
  * botão "Mais" abre.
  */
-export const PRIMARY_SECTIONS: readonly SiteSection[] = ['inicio', 'falar', 'desenhos', 'jogos'].map(
+export const PRIMARY_SECTIONS: readonly SiteSection[] = ['inicio', 'falar', 'pedro-paint', 'jogos'].map(
   findSection,
 );
 
@@ -141,11 +173,11 @@ export const PRIMARY_SECTIONS: readonly SiteSection[] = ['inicio', 'falar', 'des
  */
 export const NAVIGATION_GROUPS: readonly NavigationGroup[] = [
   { id: 'comecar', label: 'Começar', sections: ['inicio', 'falar'].map(findSection) },
-  { id: 'criar', label: 'Criar', sections: ['desenhos', 'ideias'].map(findSection) },
+  { id: 'criar', label: 'Criar', sections: ['pedro-paint', 'pedro-tube', 'ideias'].map(findSection) },
   {
     id: 'brincar',
     label: 'Brincar',
-    sections: ['aventura', 'jogos', 'pedro-maker', 'pedro-kart', 'pedro-flash', 'pedro-craft', 'mascote'].map(findSection),
+    sections: ['aventura', 'jogos', 'pedro-maker', 'pedro-kart', 'pedro-flash', 'pedro-craft', 'pedro-sprunks', 'pedro-pedrere', 'pedro-harbor', 'mascote'].map(findSection),
   },
   { id: 'memorias', label: 'Memórias', sections: ['galeria', 'historia', 'videos'].map(findSection) },
 ];

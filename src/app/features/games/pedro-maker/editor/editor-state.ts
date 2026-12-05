@@ -1,7 +1,8 @@
 import { OBJECT_BEHAVIOR } from '../config/object-catalog';
 import { DEFAULT_LEVEL_HEIGHT } from '../config/physics.config';
 import { LEVEL_LIMITS } from '../levels/level-validation';
-import type { LevelObject, LevelObjectProperties, LevelObjectType, LevelTheme } from '../models/level.model';
+import type { ScreenMode } from '../config/screen.config';
+import type { LevelObject, LevelObjectProperties, LevelObjectType, LevelTheme, PowerUpKind, SurpriseContent } from '../models/level.model';
 
 /**
  * Estado do editor de fases, sem Angular e sem tela.
@@ -17,6 +18,8 @@ export interface EditorLevel {
   readonly width: number;
   readonly height: number;
   readonly objects: readonly LevelObject[];
+  /** Tela da aba Telas; sem ela, a fase usa a tela dos ajustes de quem joga. */
+  readonly screen?: ScreenMode;
 }
 
 export interface EditorHistory {
@@ -210,6 +213,46 @@ export function updatePropertiesAt(level: EditorLevel, x: number, y: number, pro
 }
 
 /**
+ * Surpresa de "?" que os botões de "todas as surpresas" alcançam. O Lucky
+ * Block e o Bloco de Moedas ficam de fora: são peças com cara própria, e
+ * trocar o que têm dentro mudaria o desenho delas na fase.
+ */
+export function isRefillableSurprise(object: LevelObject): boolean {
+  const contents = object.properties?.contents;
+
+  return object.type === 'surprise' && contents !== 'lucky' && contents !== 'multi-coins';
+}
+
+/**
+ * Troca de uma vez o que sai de todas as surpresas de "?" da fase: esvazia
+ * todas ou enche todas de moedas, cristais ou um poder. Só o poder guarda qual
+ * é o poder; as outras propriedades da peça ficam como estavam. Sem nada para
+ * mudar, devolve a mesma fase — o desfazer não ganha um passo vazio.
+ */
+export function refillSurprises(level: EditorLevel, contents: SurpriseContent, powerUp?: PowerUpKind): EditorLevel {
+  const nextPowerUp = contents === 'power-up' ? (powerUp ?? 'mushroom') : undefined;
+  let changed = false;
+
+  const objects = level.objects.map((object) => {
+    const current = object.properties ?? {};
+
+    if (!isRefillableSurprise(object) || ((current.contents ?? 'coins') === contents && current.powerUp === nextPowerUp)) {
+      return object;
+    }
+
+    // Sem poder, a chave sai de vez, em vez de ficar guardada vazia.
+    const properties = Object.fromEntries(
+      Object.entries({ ...current, contents, powerUp: nextPowerUp }).filter(([, value]) => value !== undefined),
+    ) as LevelObjectProperties;
+
+    changed = true;
+    return { ...object, properties };
+  });
+
+  return changed ? { ...level, objects } : level;
+}
+
+/**
  * Células no caminho reto entre duas, com as pontas incluídas.
  *
  * O dedo corre mais rápido que a tela avisa: sem isso, um risco ligeiro
@@ -300,6 +343,21 @@ export function renameLevel(level: EditorLevel, name: string): EditorLevel {
 
 export function changeTheme(level: EditorLevel, theme: LevelTheme): EditorLevel {
   return theme === level.theme ? level : { ...level, theme };
+}
+
+/** Escolhe a tela da fase; `null` volta a usar a tela dos ajustes de quem joga. */
+export function changeScreen(level: EditorLevel, screen: ScreenMode | null): EditorLevel {
+  if ((level.screen ?? null) === screen) {
+    return level;
+  }
+
+  if (screen === null) {
+    const { screen: _removed, ...rest } = level;
+
+    return rest;
+  }
+
+  return { ...level, screen };
 }
 
 function isInside(level: EditorLevel, x: number, y: number): boolean {

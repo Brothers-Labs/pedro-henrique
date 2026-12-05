@@ -1,7 +1,7 @@
 import type { SeededRandom } from '../../../pedro-maker/levels/seeded-random';
 import { HERO_PHYSICS, STEP_MS } from '../../config/craft-physics.config';
 import type { CraftCatalog } from '../../content/craft-catalog';
-import type { CreatureDefinition, CreatureInteraction, SpawnPeriod, Temperament } from '../../models/content.model';
+import type { CreatureDefinition, CreatureInteraction, ExplosionSpec, SpawnPeriod, Temperament } from '../../models/content.model';
 import type { VoxelWorld } from '../../world/voxel-world';
 import type { BlockProperties, PhysicsTerrain } from '../block-properties';
 import { CreatureSpawner } from './creature-spawner';
@@ -41,6 +41,23 @@ const ARCHER_ARROW_SPEED = 16;
 /** A flecha cai assim, em blocos por segundo ao quadrado: o esqueleto mira um pouco acima para compensar. */
 const ARROW_GRAVITY = 12;
 
+/** Perto assim, o creeper para e começa a chiar; longe assim, o herói escapou e o pavio apaga. */
+const FUSE_START_RANGE = 2.5;
+const FUSE_ESCAPE_RANGE = 5;
+
+/** Perto assim do golem, um inimigo vira alvo dele. */
+const GUARD_RANGE = 12;
+
+/** Longe assim do herói, o golem vai atrás dele; perto assim, para e fica de guarda. */
+const FOLLOW_START_RANGE = 8;
+const FOLLOW_STOP_RANGE = 3;
+
+/** Amigos chamados de uma vez: golem demais lotaria a casa e esconderia os inimigos. */
+export const GUARDIAN_CAP = 3;
+
+/** Bichos mansos de cada tipo chamados pela mochila do Criativo: no Criativo o item não acaba, e o mundo não pode lotar. */
+export const TAME_CAP = 5;
+
 /** Quanto da velocidade desejada é alcançada por passo: o bicho acelera e freia macio. */
 const GRIP = 0.3;
 
@@ -68,7 +85,8 @@ const BREED_REST_MS = 5 * 60 * 1000;
 /** Teto de animais com os filhotes: o dobro do que nasce sozinho, para o mundo não lotar. */
 const BREED_CAP_FACTOR = 2;
 
-export type CreatureMood = 'idle' | 'wander' | 'flee' | 'chase';
+/** `follow` é o golem indo atrás do herói; `chase` é ir atrás de quem se quer golpear. */
+export type CreatureMood = 'idle' | 'wander' | 'flee' | 'chase' | 'follow';
 
 /** Um bicho no mundo: corpo, vida, humor e o que ele ainda está esperando para repetir. */
 export class Creature {
@@ -92,6 +110,19 @@ export class Creature {
   loveLeftMs = 0;
   /** Descanso depois de ter um filhote. */
   breedRestMs = 0;
+  /** Pavio aceso do creeper: quanto falta para estourar; `null` apagado. */
+  fuseLeftMs: number | null = null;
+  /** Duração do pavio aceso agora, para o desenho saber quanto já queimou. */
+  fuseTotalMs = 0;
+  /** O inimigo que o golem está enfrentando; `null` sem nenhum por perto. */
+  foe: Creature | null = null;
+  /**
+   * Chamada pela mochila do Criativo: mesmo a Falsity e o Cruelty passeiam
+   * como amigos, sem ir atrás do herói nem voltar para casa com o sol.
+   */
+  isTame = false;
+  /** Tempo até a criatura poder falar de novo: tocar sem parar não vira um coro. */
+  greetLeftMs = 0;
 
   /** Espera de cada interação, pelo item usado (a lã crescendo de volta). */
   private readonly cooldowns = new Map<string, number>();
@@ -114,7 +145,12 @@ export class Creature {
   }
 
   get isHostile(): boolean {
-    return this.definition.temperament === 'hostile';
+    return this.definition.temperament === 'hostile' && !this.isTame;
+  }
+
+  /** O amigo chamado pela criança: protege o herói e não leva golpe dele. */
+  get isGuardian(): boolean {
+    return this.definition.temperament === 'guardian';
   }
 
   get isBaby(): boolean {
@@ -124,6 +160,11 @@ export class Creature {
   /** Pode comer para ter filhote agora? Precisa ser adulto, sem estar descansando nem já apaixonado. */
   get canBreed(): boolean {
     return this.definition.breedsWith !== null && !this.isBaby && this.loveLeftMs === 0 && this.breedRestMs === 0;
+  }
+
+  /** Quanto do pavio já queimou, de 0 a 1; 0 com o pavio apagado. */
+  get fuseProgress(): number {
+    return this.fuseLeftMs === null || this.fuseTotalMs === 0 ? 0 : 1 - this.fuseLeftMs / this.fuseTotalMs;
   }
 
   /** Alguma interação ainda está esperando: a ovelha tosquiada fica sem lã até lá. */
@@ -157,6 +198,7 @@ export class Creature {
     this.growLeftMs = Math.max(0, this.growLeftMs - elapsedMs);
     this.loveLeftMs = Math.max(0, this.loveLeftMs - elapsedMs);
     this.breedRestMs = Math.max(0, this.breedRestMs - elapsedMs);
+    this.greetLeftMs = Math.max(0, this.greetLeftMs - elapsedMs);
 
     for (const [item, leftMs] of this.cooldowns) {
       if (leftMs <= elapsedMs) {
@@ -180,8 +222,10 @@ export interface CreatureDifficulty {
 }
 
 export interface CreaturesHost {
-  /** O corpo do herói: os bichos nascem longe dele, fogem dele ou vão atrás dele. */
+  /** O corpo do herói (o Jogador 1): os bichos nascem longe dele e o visitante chega perto dele. */
   hero(): PhysicsBody;
+  /** O jogador mais perto de um ponto, de quem o bicho foge ou atrás de quem vai; sem isto, o herói. */
+  heroNear?(x: number, z: number): PhysicsBody;
   /** Hora do dia para o sorteio de quem nasce. */
   period(): SpawnPeriod;
   /** Inimigos podem existir agora? Falso com o Modo Paz ligado. */
@@ -198,6 +242,12 @@ export interface CreaturesHost {
   born(baby: Creature): void;
   /** No Fácil, os inimigos são mais lentos e atacam menos. */
   difficulty(): CreatureDifficulty;
+  /** O creeper chegou perto e acendeu o pavio. */
+  fuseLit(creature: Creature): void;
+  /** O pavio acabou: o creeper já saiu da lista e o estouro acontece onde ele estava. */
+  exploded(creature: Creature, explosion: ExplosionSpec): void;
+  /** O golem alcançou um inimigo e deu um golpe nele. */
+  defend(guardian: Creature, foe: Creature): void;
 }
 
 /**
@@ -211,6 +261,9 @@ export interface CreaturesHost {
  * Novos bichos nascem de tempos em tempos fora da vista do herói: os animais
  * de dia, os inimigos só à noite, longe das tochas, e nunca no Modo Paz. Ao
  * amanhecer os inimigos "voltam para casa" numa nuvem.
+ *
+ * O golem não nasce sozinho: a criança o chama. Ele acompanha o herói e vai
+ * atrás do inimigo mais perto, de dia e de noite.
  */
 export class Creatures {
   private readonly creatures: Creature[] = [];
@@ -231,6 +284,16 @@ export class Creatures {
 
   get list(): readonly Creature[] {
     return this.creatures;
+  }
+
+  /** Ainda cabe mais um golem? */
+  get hasRoomForGuardian(): boolean {
+    return this.creatures.filter((creature) => creature.isGuardian).length < GUARDIAN_CAP;
+  }
+
+  /** Ainda cabe mais um bicho manso deste tipo? */
+  hasRoomForTame(definition: CreatureDefinition): boolean {
+    return this.creatures.filter((creature) => creature.isTame && creature.definition.id === definition.id).length < TAME_CAP;
   }
 
   spawn(definition: CreatureDefinition, x: number, y: number, z: number): Creature {
@@ -302,14 +365,26 @@ export class Creatures {
       this.spawnGroup();
     }
 
-    const hero = this.host.hero();
+    // Cópia, do último ao primeiro: o golpe do golem e o estouro do creeper tiram bichos da lista no meio da volta.
+    for (const creature of [...this.creatures].reverse()) {
+      if (!this.creatures.includes(creature)) {
+        continue;
+      }
 
-    for (let index = this.creatures.length - 1; index >= 0; index -= 1) {
-      const creature = this.creatures[index];
       const body = creature.body;
+      const hero = this.host.heroNear?.(body.x, body.z) ?? this.host.hero();
 
       this.think(creature, hero);
       this.move(terrain, creature, hero);
+
+      const explosion = this.burnFuse(creature, hero);
+
+      if (explosion) {
+        this.remove(creature);
+        this.host.exploded(creature, explosion);
+        continue;
+      }
+
       this.attack(creature, hero);
       this.layEgg(creature);
       creature.tickCooldowns(STEP_MS);
@@ -317,15 +392,15 @@ export class Creatures {
       const isLost = creature.isHostile && Math.hypot(body.x - hero.x, body.z - hero.z) > LEASH_RANGE;
 
       if (body.y < FALLOUT_Y || isLost) {
-        this.creatures.splice(index, 1);
+        this.remove(creature);
       }
     }
   }
 
   /**
    * Um golpe: tira vida e empurra para longe de quem bateu. O animal foge; o
-   * inimigo fica bravo e vem atrás. Devolve se o bicho foi derrotado — quem
-   * bate cuida do que ele solta.
+   * inimigo fica bravo e vem atrás; o golem só é empurrado e segue na guarda.
+   * Devolve se o bicho foi derrotado — quem bate cuida do que ele solta.
    */
   hit(creature: Creature, damage: number, knockback: number, fromX: number, fromZ: number): boolean {
     const body = creature.body;
@@ -343,6 +418,10 @@ export class Creatures {
     body.velocityX = (awayX / length) * knockback;
     body.velocityZ = (awayZ / length) * knockback;
     body.velocityY = KNOCKBACK_LIFT;
+
+    if (creature.isGuardian) {
+      return false;
+    }
 
     if (creature.isHostile) {
       creature.mood = 'chase';
@@ -404,13 +483,17 @@ export class Creatures {
   }
 
   private think(creature: Creature, hero: PhysicsBody): void {
+    if (creature.isGuardian && this.guard(creature, hero)) {
+      return;
+    }
+
     if (creature.isHostile && distanceBetween(creature.body, hero) < CHASE_RANGE) {
       creature.mood = 'chase';
       creature.yaw = yawTowards(creature.body, hero);
       return;
     }
 
-    if (creature.mood === 'chase') {
+    if (creature.mood === 'chase' || creature.mood === 'follow') {
       this.startIdle(creature);
     }
 
@@ -432,6 +515,49 @@ export class Creatures {
     }
   }
 
+  /**
+   * O golem vai atrás do inimigo mais perto dele; sem inimigo, volta para
+   * perto do herói. Devolve se decidiu para onde ir — senão, passeia por ali
+   * como os animais.
+   */
+  private guard(guardian: Creature, hero: PhysicsBody): boolean {
+    guardian.foe = this.nearestFoe(guardian);
+
+    if (guardian.foe) {
+      guardian.mood = 'chase';
+      guardian.yaw = yawTowards(guardian.body, guardian.foe.body);
+      return true;
+    }
+
+    const distance = distanceBetween(guardian.body, hero);
+    const isFollowing = guardian.mood === 'follow' ? distance > FOLLOW_STOP_RANGE : distance > FOLLOW_START_RANGE;
+
+    if (!isFollowing) {
+      return false;
+    }
+
+    guardian.mood = 'follow';
+    guardian.yaw = yawTowards(guardian.body, hero);
+
+    return true;
+  }
+
+  private nearestFoe(guardian: Creature): Creature | null {
+    let nearest: Creature | null = null;
+    let nearestDistance = GUARD_RANGE;
+
+    for (const other of this.creatures) {
+      const distance = other.isHostile ? distanceBetween(guardian.body, other.body) : Infinity;
+
+      if (distance < nearestDistance) {
+        nearest = other;
+        nearestDistance = distance;
+      }
+    }
+
+    return nearest;
+  }
+
   private startIdle(creature: Creature): void {
     creature.mood = 'idle';
     creature.moodLeftMs = this.random.integer(IDLE_MS.min, IDLE_MS.max);
@@ -441,12 +567,17 @@ export class Creatures {
   private walkSpeed(creature: Creature, hero: PhysicsBody): number {
     const speed = creature.definition.speed * (creature.isHostile ? this.host.difficulty().speed : 1);
 
+    if (creature.fuseLeftMs !== null) {
+      return 0;
+    }
+
     switch (creature.mood) {
       case 'idle':
         return 0;
       case 'flee':
         return speed * FLEE_SPEED_FACTOR;
       case 'wander':
+      case 'follow':
         return speed;
       case 'chase': {
         if (creature.definition.behavior !== 'archer') {
@@ -478,7 +609,7 @@ export class Creatures {
 
     // Ninguém entra na água sozinho: para na beirada e, se estava passeando, dá meia-volta.
     if (speed > 0 && !body.isInWater && this.isWaterAhead(terrain, body, directionX, directionZ)) {
-      if (creature.mood !== 'chase') {
+      if (creature.mood === 'wander' || creature.mood === 'flee') {
         creature.yaw += Math.PI;
       }
       speed = 0;
@@ -525,13 +656,26 @@ export class Creatures {
     creature.hopLeftMs = this.random.integer(HOP_REST_MS.min, HOP_REST_MS.max);
   }
 
-  /** O inimigo que alcançou o herói golpeia; o esqueleto atira de longe, se enxerga o herói. */
+  /**
+   * O inimigo que alcançou o herói golpeia; o esqueleto atira de longe, se
+   * enxerga o herói; o golem golpeia o inimigo que alcançou.
+   */
   private attack(creature: Creature, hero: PhysicsBody): void {
-    if (creature.mood !== 'chase' || creature.attackLeftMs > 0) {
+    if (creature.mood !== 'chase' || creature.attackLeftMs > 0 || creature.definition.explodes) {
       return;
     }
 
     const definition = creature.definition;
+
+    if (creature.isGuardian) {
+      const foe = creature.foe;
+
+      if (foe && this.creatures.includes(foe) && isWithinReach(creature.body, foe.body)) {
+        creature.attackLeftMs = definition.attackCooldownMs;
+        this.host.defend(creature, foe);
+      }
+      return;
+    }
 
     if (definition.behavior === 'archer') {
       const distance = distanceBetween(creature.body, hero);
@@ -547,6 +691,39 @@ export class Creatures {
       creature.attackLeftMs = definition.attackCooldownMs * this.host.difficulty().attackCooldown;
       this.host.strike(creature);
     }
+  }
+
+  /**
+   * O creeper não golpeia: perto do herói, para e acende o pavio. Se o herói
+   * se afastar a tempo, o pavio apaga; senão, estoura. Devolve o estouro, ou
+   * `null` enquanto não for a hora.
+   */
+  private burnFuse(creature: Creature, hero: PhysicsBody): ExplosionSpec | null {
+    const explodes = creature.definition.explodes;
+
+    if (!explodes) {
+      return null;
+    }
+
+    const distance = distanceBetween(creature.body, hero);
+
+    if (creature.fuseLeftMs === null) {
+      if (creature.mood === 'chase' && distance <= FUSE_START_RANGE) {
+        creature.fuseTotalMs = explodes.fuseMs * this.host.difficulty().attackCooldown;
+        creature.fuseLeftMs = creature.fuseTotalMs;
+        this.host.fuseLit(creature);
+      }
+      return null;
+    }
+
+    if (distance > FUSE_ESCAPE_RANGE) {
+      creature.fuseLeftMs = null;
+      return null;
+    }
+
+    creature.fuseLeftMs -= STEP_MS;
+
+    return creature.fuseLeftMs <= 0 ? explodes : null;
   }
 
   /** Flecha do olho do esqueleto até o peito do herói, mirando um pouco acima pela queda da flecha. */
@@ -651,15 +828,15 @@ function distanceBetween(from: PhysicsBody, to: PhysicsBody): number {
 }
 
 /** Ângulo para olhar de `from` até `to`, no mesmo sentido do olhar do herói (frente é -z). */
-function yawTowards(from: PhysicsBody, to: PhysicsBody): number {
+export function yawTowards(from: PhysicsBody, to: PhysicsBody): number {
   return Math.atan2(-(to.x - from.x), -(to.z - from.z));
 }
 
 /** As duas caixas estão quase encostadas, na mesma altura mais ou menos? */
-function isWithinReach(creature: PhysicsBody, hero: PhysicsBody): boolean {
-  const gapX = Math.abs(hero.x - creature.x) - creature.halfWidth - hero.halfWidth;
-  const gapZ = Math.abs(hero.z - creature.z) - creature.halfWidth - hero.halfWidth;
-  const overlapsY = creature.y < hero.y + hero.height && hero.y < creature.y + creature.height + MELEE_GAP;
+function isWithinReach(attacker: PhysicsBody, target: PhysicsBody): boolean {
+  const gapX = Math.abs(target.x - attacker.x) - attacker.halfWidth - target.halfWidth;
+  const gapZ = Math.abs(target.z - attacker.z) - attacker.halfWidth - target.halfWidth;
+  const overlapsY = attacker.y < target.y + target.height && target.y < attacker.y + attacker.height + MELEE_GAP;
 
   return gapX < MELEE_GAP && gapZ < MELEE_GAP && overlapsY;
 }

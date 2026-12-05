@@ -10,11 +10,13 @@ import {
 
 import { THEME_PALETTES } from '../../art/palettes';
 import { OBJECT_BEHAVIOR } from '../../config/object-catalog';
-import type { LevelObjectType } from '../../models/level.model';
+import { type LevelObjectType, perGiantCoin } from '../../models/level.model';
 import type { GridViewport } from '../editor-canvas/editor-canvas';
 import type { EditorLevel } from '../editor-state';
 
 /** Cor de cada peça no mapinha: o bastante para reconhecer o caminho, sem detalhe. */
+const GIANT_COIN_COLOR = '#ffc629';
+
 const MARKER_COLORS: Readonly<Partial<Record<LevelObjectType, string>>> = {
   start: '#3fa3f5',
   portal: '#b39cff',
@@ -22,14 +24,25 @@ const MARKER_COLORS: Readonly<Partial<Record<LevelObjectType, string>>> = {
   coin: '#ffc629',
   'big-coin': '#ffc629',
   'huge-coin': '#ffc629',
-  'coin-25': '#ffc629',
-  'coin-100': '#ffc629',
-  'coin-250': '#ffc629',
-  'coin-500': '#ffc629',
-  'coin-1000': '#ffc629',
+  ...perGiantCoin(() => GIANT_COIN_COLOR),
   cannon: '#626d7c',
   slide: '#ff5a5a',
   crystal: '#6fe3ff',
+  'coin-chest': '#ffc629',
+  'mega-coin': '#ffc629',
+  key: '#ffc629',
+  'locked-door': '#7a4a2a',
+  chain: '#8d96a8',
+  lever: '#e5484d',
+  crusher: '#4a5163',
+  'wide-crusher': '#4a5163',
+  'fire-trap': '#ff6a1f',
+  'climb-chain': '#b9c0cf',
+  'on-off-switch': '#ff8a8f',
+  'red-block': '#e5484d',
+  'blue-block': '#3e7bfa',
+  'pow-block': '#4dabf7',
+  'exclamation-block': '#e5484d',
   lava: '#ff6a00',
   water: '#2f9be8',
   spikes: '#c9cfdd',
@@ -47,6 +60,13 @@ const MARKER_COLORS: Readonly<Partial<Record<LevelObjectType, string>>> = {
   bullet: '#e8505b',
   thwomp: '#e8505b',
   'king-slime': '#e8505b',
+  'iron-ball': '#e8505b',
+  fish: '#e8505b',
+  'jumping-fish': '#e8505b',
+  'king-cactus': '#e8505b',
+  'living-pumpkin': '#e8505b',
+  witch: '#e8505b',
+  'walking-bomb': '#e8505b',
   boss: '#e8505b',
 };
 

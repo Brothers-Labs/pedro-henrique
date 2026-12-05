@@ -1,0 +1,129 @@
+<div class="toolbox">
+  <!-- Ferramentas ------------------------------------------------------- -->
+  <div class="toolbox__tools" role="group" aria-label="Ferramentas">
+    @for (option of tools; track option.id) {
+      <button
+        type="button"
+        class="toolbox__tool"
+        [class.toolbox__tool--active]="tool() === option.id"
+        [attr.aria-pressed]="tool() === option.id"
+        (click)="tool.set(option.id)"
+      >
+        <span class="toolbox__tool-emoji" aria-hidden="true">{{ option.emoji }}</span>
+        {{ option.label }}
+      </button>
+    }
+  </div>
+
+  <p class="toolbox__hint" aria-live="polite">{{ activeHint() }}</p>
+
+  <!-- Cores ------------------------------------------------------------- -->
+  <div class="palette" role="group" aria-label="Cores">
+    @for (option of colors; track option.value) {
+      <button
+        type="button"
+        class="palette__chip"
+        [class.palette__chip--active]="color() === option.value"
+        [style.background-color]="option.value"
+        [attr.aria-label]="option.label"
+        [attr.aria-pressed]="color() === option.value"
+        (click)="selectColor(option.value)"
+      ></button>
+    }
+
+    <label
+      class="palette__chip palette__chip--custom"
+      [class.palette__chip--active]="isCustomColor()"
+      [style.background-color]="isCustomColor() ? color() : null"
+    >
+      <span class="palette__custom-icon" aria-hidden="true">➕</span>
+      <span class="visually-hidden">Outra cor</span>
+      <input
+        #customColor
+        class="palette__custom-input"
+        type="color"
+        [value]="color()"
+        (input)="selectCustomColor(customColor)"
+      />
+    </label>
+  </div>
+
+  <!-- Espessura --------------------------------------------------------- -->
+  <div class="toolbox__row" role="group" aria-label="Espessura">
+    @for (option of sizes; track option.value) {
+      <button
+        type="button"
+        class="toolbox__chip"
+        [class.toolbox__chip--active]="size() === option.value"
+        [attr.aria-pressed]="size() === option.value"
+        [attr.aria-label]="'Espessura ' + option.label"
+        (click)="size.set(option.value)"
+      >
+        <span
+          class="toolbox__size-dot"
+          [style.width.px]="option.value / 2"
+          [style.height.px]="option.value / 2"
+          aria-hidden="true"
+        ></span>
+        {{ option.label }}
+      </button>
+    }
+  </div>
+
+  <!-- Figura cheia ------------------------------------------------------ -->
+  @if (isFillable()) {
+    <div class="toolbox__row" role="group" aria-label="Jeito da figura">
+      <button
+        type="button"
+        class="toolbox__chip"
+        [class.toolbox__chip--active]="!isFilled()"
+        [attr.aria-pressed]="!isFilled()"
+        (click)="isFilled.set(false)"
+      >
+        <span aria-hidden="true">🔲</span>
+        Contorno
+      </button>
+
+      <button
+        type="button"
+        class="toolbox__chip"
+        [class.toolbox__chip--active]="isFilled()"
+        [attr.aria-pressed]="isFilled()"
+        (click)="isFilled.set(true)"
+      >
+        <span aria-hidden="true">⬛</span>
+        Cheio
+      </button>
+    </div>
+  }
+
+  <!-- Carimbos ---------------------------------------------------------- -->
+  @if (isStamping()) {
+    <div class="stamps" role="group" aria-label="Figurinhas para carimbar">
+      @for (emoji of stamps; track emoji) {
+        <button
+          type="button"
+          class="stamps__button"
+          [class.stamps__button--active]="stamp() === emoji"
+          [attr.aria-pressed]="stamp() === emoji"
+          [attr.aria-label]="'Carimbo ' + emoji"
+          (click)="stamp.set(emoji)"
+        >
+          <span aria-hidden="true">{{ emoji }}</span>
+        </button>
+      }
+    </div>
+  }
+
+  <!-- Espelho ----------------------------------------------------------- -->
+  <button
+    type="button"
+    class="toolbox__chip toolbox__mirror"
+    [class.toolbox__chip--active]="isMirrored()"
+    [attr.aria-pressed]="isMirrored()"
+    (click)="toggleMirror()"
+  >
+    <span aria-hidden="true">🦋</span>
+    Espelho {{ isMirrored() ? 'ligado' : 'desligado' }}
+  </button>
+</div>

@@ -100,6 +100,7 @@
           class="category"
           [class.category--active]="category() === entry.id"
           [attr.aria-selected]="category() === entry.id"
+          [style.--tab-color]="rainbowSwatches[entry.color]"
           (click)="chooseCategory(entry.id)"
         >
           <span aria-hidden="true">{{ entry.emoji }}</span> {{ entry.label }}
@@ -107,24 +108,43 @@
       }
     </div>
 
-    <div class="palette__pieces" role="tabpanel">
-      @for (entry of palette(); track entry.piece.id) {
-        <button
-          type="button"
-          class="piece"
-          [class.piece--active]="piece().id === entry.piece.id"
-          [attr.aria-pressed]="piece().id === entry.piece.id"
-          (pointerdown)="startPaletteDrag($event, entry.piece)"
-          (pointermove)="movePaletteDrag($event)"
-          (pointerup)="endPaletteDrag($event)"
-          (keydown.enter)="choosePiece(entry.piece)"
-          (keydown.space)="choosePiece(entry.piece)"
-        >
-          <img class="piece__icon" [src]="entry.icon" alt="" width="48" height="48" draggable="false" />
-          <span class="piece__label">{{ entry.piece.label }}</span>
-        </button>
-      }
-    </div>
+    @if (category() === 'telas') {
+      <div class="palette__pieces" role="tabpanel" aria-label="Tela da fase">
+        @for (choice of screenChoices; track choice.id) {
+          <button
+            type="button"
+            class="piece screen-choice"
+            [class.piece--active]="(current.screen ?? null) === choice.id"
+            [attr.aria-pressed]="(current.screen ?? null) === choice.id"
+            [attr.title]="choice.description"
+            (click)="chooseScreen(choice.id)"
+          >
+            <span class="screen-choice__emoji" aria-hidden="true">{{ choice.emoji }}</span>
+            <span class="piece__label">{{ choice.label }}</span>
+          </button>
+        }
+      </div>
+    } @else {
+      <div class="palette__pieces" role="tabpanel">
+        @for (entry of palette(); track entry.piece.id) {
+          <button
+            type="button"
+            class="piece"
+            [class.piece--active]="piece().id === entry.piece.id"
+            [attr.aria-pressed]="piece().id === entry.piece.id"
+            (pointerdown)="startPaletteDrag($event, entry.piece)"
+            (pointermove)="movePaletteDrag($event)"
+            (pointerup)="endPaletteDrag($event)"
+            (pointercancel)="cancelPaletteDrag()"
+            (keydown.enter)="choosePiece(entry.piece)"
+            (keydown.space)="choosePiece(entry.piece)"
+          >
+            <img class="piece__icon" [src]="entry.icon" alt="" width="48" height="48" draggable="false" />
+            <span class="piece__label">{{ entry.piece.label }}</span>
+          </button>
+        }
+      </div>
+    }
 
     @if (selectedObject(); as object) {
       <section class="selection" aria-label="Peça selecionada">
@@ -134,6 +154,19 @@
         </div>
 
         @switch (object.type) {
+          @case ('golden-door') {
+            <label class="selection__field">
+              Fase secreta que ela abre
+              <select class="toolbar__input" (change)="setSecretLevel($event)">
+                <option value="" [selected]="!object.properties?.secretLevel">Nenhuma</option>
+                @for (choice of secretLevelChoices(); track choice.id) {
+                  <option [value]="choice.id" [selected]="object.properties?.secretLevel === choice.id">
+                    {{ choice.name }}
+                  </option>
+                }
+              </select>
+            </label>
+          }
           @case ('sign') {
             <label class="selection__field">
               Texto da placa
@@ -145,6 +178,33 @@
                 (change)="setSignText($event)"
               />
             </label>
+          }
+          @case ('talking-flower') {
+            <label class="selection__field">
+              O que a flor fala
+              <input
+                class="toolbar__input"
+                type="text"
+                maxlength="80"
+                [value]="object.properties?.text ?? ''"
+                (change)="setSignText($event)"
+              />
+            </label>
+          }
+          @case ('fire-bar') {
+            <div class="selection__row" role="group" aria-label="Tamanho do bastão de fogo">
+              @for (option of fireBarLengths; track option.range) {
+                <button
+                  type="button"
+                  class="tool"
+                  [class.tool--active]="(object.properties?.range ?? 4) === option.range"
+                  [attr.aria-pressed]="(object.properties?.range ?? 4) === option.range"
+                  (click)="setFireBarLength(option.range)"
+                >
+                  {{ option.label }}
+                </button>
+              }
+            </div>
           }
           @case ('moving-platform') {
             <div class="selection__row" role="group" aria-label="Direção da plataforma">
@@ -188,21 +248,34 @@
             </div>
           }
           @case ('surprise') {
-            <label class="selection__field">
-              O que sai do bloco
-              <select class="toolbar__input" (change)="setContents($event)">
-                @for (option of surpriseOptions; track option.id) {
-                  <option [value]="option.id" [selected]="(object.properties?.contents ?? 'coins') === option.id">
-                    {{ option.label }}
-                  </option>
-                }
-              </select>
-            </label>
+            <div class="selection__row" role="group" aria-label="O que sai do bloco">
+              <span>O que sai do bloco:</span>
+              @for (choice of surpriseChoicesFor(object.properties); track choice.id) {
+                <button
+                  type="button"
+                  class="tool"
+                  [class.tool--active]="surpriseChoiceOf(object.properties) === choice.id"
+                  [attr.aria-pressed]="surpriseChoiceOf(object.properties) === choice.id"
+                  [attr.data-surprise]="choice.id"
+                  (click)="setContents(choice)"
+                >
+                  <span aria-hidden="true">{{ choice.emoji }}</span> {{ choice.label }}
+                </button>
+              }
+            </div>
+            <div class="selection__row selection__row--all" role="group" aria-label="Todas as surpresas da fase">
+              <span>Todas as surpresas:</span>
+              @for (choice of surpriseFillChoices; track choice.id) {
+                <button type="button" class="tool" [attr.data-fill-surprises]="choice.id" (click)="fillAllSurprises(choice)">
+                  <span aria-hidden="true">{{ choice.emoji }}</span> {{ choice.label }}
+                </button>
+              }
+            </div>
             @if (object.properties?.contents === 'power-up') {
               <label class="selection__field">
                 Qual poder
                 <select class="toolbar__input" (change)="setPowerUp($event)">
-                  @for (option of powerUpOptions; track option.id) {
+                  @for (option of powerUpChoices(object.properties?.powerUp); track option.id) {
                     <option [value]="option.id" [selected]="object.properties?.powerUp === option.id">
                       {{ option.emoji }} {{ option.label }}
                     </option>
@@ -215,7 +288,7 @@
             <label class="selection__field">
               Qual poder
               <select class="toolbar__input" (change)="setPowerUp($event)">
-                @for (option of powerUpOptions; track option.id) {
+                @for (option of powerUpChoices(object.properties?.powerUp); track option.id) {
                   <option [value]="option.id" [selected]="object.properties?.powerUp === option.id">
                     {{ option.emoji }} {{ option.label }}
                   </option>
@@ -233,6 +306,7 @@
                 class="tool"
                 [class.tool--active]="object.properties?.pair === pair"
                 [attr.aria-pressed]="object.properties?.pair === pair"
+                [style.border-color]="doorPairColor(pair)"
                 (click)="setPair(pair)"
               >
                 {{ pair }}
@@ -270,6 +344,7 @@
       [blueprint]="blueprint"
       label="TESTANDO"
       exitLabel="Voltar ao editor"
+      [bonusHearts]="testBonusHearts"
       (completed)="onTestCompleted($event)"
       (exited)="backToEditor()"
     />

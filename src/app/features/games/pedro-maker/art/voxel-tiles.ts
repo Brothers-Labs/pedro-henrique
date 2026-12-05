@@ -31,7 +31,18 @@ export type VoxelTile =
   | 'lava'
   | 'water'
   | 'lucky'
-  | 'note';
+  | 'note'
+  | 'bone'
+  | 'mesa-top'
+  | 'mesa-side'
+  | 'switch-on'
+  | 'switch-off'
+  | 'red-block'
+  | 'blue-block'
+  | 'rainbow-block'
+  | 'rainbow-bridge'
+  | 'pow'
+  | 'exclamation';
 
 export const VOXEL_TILES: readonly VoxelTile[] = [
   'grass-top',
@@ -54,6 +65,17 @@ export const VOXEL_TILES: readonly VoxelTile[] = [
   'water',
   'lucky',
   'note',
+  'bone',
+  'mesa-top',
+  'mesa-side',
+  'switch-on',
+  'switch-off',
+  'red-block',
+  'blue-block',
+  'rainbow-block',
+  'rainbow-bridge',
+  'pow',
+  'exclamation',
 ];
 
 /** Blocos por linha no atlas. */
@@ -79,8 +101,50 @@ interface TilePainterContext {
 
 const QUESTION_MARK = ['.###.', '#...#', '....#', '...#.', '..#..', '.....', '..#..'] as const;
 
+/** Listras do arenito da montanha do deserto, de cima para baixo: cada uma com a sua altura em pixels. */
+const MESA_STRATA = [
+  { color: '#e8a25a', height: 3 },
+  { color: '#c4572e', height: 3 },
+  { color: '#f0b872', height: 2 },
+  { color: '#d9773f', height: 4 },
+  { color: '#b9502b', height: 4 },
+] as const;
+
 /** Colcheia: a nota musical do bloco musical. */
 const MUSIC_NOTE = ['...###', '...#.#', '...#.#', '...#..', '...#..', '.###..', '####..', '.##...'] as const;
+
+/** As palavras do bloco ON/OFF, em letras de cinco pixels de altura. */
+const ON_LABEL = ['###.#..#', '#.#.##.#', '#.#.#.##', '#.#.#..#', '###.#..#'] as const;
+const OFF_LABEL = ['###.###.###', '#.#.#...#..', '#.#.##..##.', '#.#.#...#..', '###.#...#..'] as const;
+
+/** A palavra do bloco POW, também em letras de cinco pixels. */
+const POW_LABEL = ['###.###.#...#', '#.#.#.#.#...#', '###.#.#.#.#.#', '#...#.#.##.##', '#...###.#...#'] as const;
+
+/** O "!" grosso do bloco !, de dois pixels de largura, com o pingo separado embaixo. */
+const EXCLAMATION_LABEL = ['##', '##', '##', '##', '##', '..', '##'] as const;
+
+/**
+ * Vermelho e azul em tons fortes e bem diferentes entre si: a criança liga cada
+ * cor do interruptor aos blocos que ela acende.
+ */
+const SWITCH_COLORS = {
+  red: { base: '#e5484d', light: '#ff8a8f', dark: '#8f1d22' },
+  blue: { base: '#3e7bfa', light: '#8fb4ff', dark: '#173f9a' },
+} as const;
+
+/** Cor de uma face com relevo: a base, o brilho e a sombra. */
+interface FaceColor {
+  readonly base: string;
+  readonly light: string;
+  readonly dark: string;
+}
+
+/** O POW é azul-claro, diferente do azul do interruptor; o bloco ! é vermelho-cereja. */
+const POW_COLOR: FaceColor = { base: '#4dabf7', light: '#a5d8ff', dark: '#1864ab' };
+const EXCLAMATION_COLOR: FaceColor = { base: '#e03131', light: '#ff8787', dark: '#7a1414' };
+
+/** As sete cores do arco-íris, de cima para baixo, como aparecem no céu. */
+const RAINBOW_STRIPES = ['#ff4d4d', '#ff9a2e', '#ffd93b', '#4cc94a', '#3fa3f5', '#5b5fd6', '#a45be0'] as const;
 
 const PAINTERS: Readonly<Record<VoxelTile, (context: TilePainterContext) => void>> = {
   'grass-top': ({ set, random, palette }) =>
@@ -188,6 +252,36 @@ const PAINTERS: Readonly<Record<VoxelTile, (context: TilePainterContext) => void
       }
     }
   },
+  /** Osso branquinho com as costelas marcadas: a plataforma de esqueleto. */
+  bone: ({ set, random }) => {
+    speckle(set, random, '#efe6d2', ['#f8f3e6', '#dcd0b6'], 0.3);
+
+    for (let x = 2; x < VOXEL_TILE_SIZE - 1; x += 4) {
+      for (let y = 3; y < VOXEL_TILE_SIZE - 3; y += 1) {
+        set(x, y, '#b9ab8e');
+      }
+    }
+
+    frame(set, '#8c7e64', 0);
+  },
+  /** Areia por cima do arenito, com pedrinhas vermelhas soltas. */
+  'mesa-top': ({ set, random }) => speckle(set, random, '#efc27a', ['#e3ad62', '#f7d79c', '#c4572e'], 0.35),
+  /** Listras de arenito, como os paredões dos cânions: empilhadas, as listras continuam de um bloco para o outro. */
+  'mesa-side': ({ set, random }) => {
+    let y = 0;
+
+    for (const { color, height } of MESA_STRATA) {
+      for (let row = y; row < y + height; row += 1) {
+        for (let x = 0; x < VOXEL_TILE_SIZE; x += 1) {
+          const roll = random();
+
+          set(x, row, roll < 0.12 ? darken(color, 0.12) : roll < 0.2 ? lighten(color, 0.1) : color);
+        }
+      }
+
+      y += height;
+    }
+  },
   lava: ({ set, random }) => {
     speckle(set, random, '#ff6a00', ['#ffd23f', '#ff9a1f', '#c2330a'], 0.45);
   },
@@ -215,14 +309,32 @@ const PAINTERS: Readonly<Record<VoxelTile, (context: TilePainterContext) => void
     fill(set, '#fff8e8');
     frame(set, '#c9a227', 0);
     rivets(set, '#c9a227');
+    stamp(set, MUSIC_NOTE, 4, 4, '#2a2350');
+  },
+  /** O interruptor aceso em ON, vermelho como os blocos que ele deixa firmes. */
+  'switch-on': ({ set }) => switchFace(set, SWITCH_COLORS.red, ON_LABEL),
+  /** O interruptor em OFF, azul como os blocos que ele deixa firmes. */
+  'switch-off': ({ set }) => switchFace(set, SWITCH_COLORS.blue, OFF_LABEL),
+  'red-block': ({ set }) => colorBlockFace(set, SWITCH_COLORS.red),
+  'blue-block': ({ set }) => colorBlockFace(set, SWITCH_COLORS.blue),
+  pow: ({ set }) => switchFace(set, POW_COLOR, POW_LABEL),
+  exclamation: ({ set }) => switchFace(set, EXCLAMATION_COLOR, EXCLAMATION_LABEL),
+  /** Sete faixas de dois pixels com brilho em cima: empilhados, os blocos repetem o arco-íris. */
+  'rainbow-block': ({ set }) => {
+    rainbowStripes(set, 1, 2);
+    frame(set, '#2a2350', 0);
+  },
+  /** O arco-íris fininho por cima de um fiapo de nuvem: parece a nuvem, mas colorida. */
+  'rainbow-bridge': ({ set, random }) => {
+    fill(set, '#ffffff');
+    rainbowStripes(set, 0, 1);
 
-    MUSIC_NOTE.forEach((row, y) => {
-      [...row].forEach((pixel, x) => {
-        if (pixel === '#') {
-          set(x + 4, y + 4, '#2a2350');
-        }
-      });
-    });
+    // A barriga da nuvem, no mesmo azulzinho da Nuvem comum, logo embaixo das cores.
+    for (let y = RAINBOW_STRIPES.length + 1; y < VOXEL_TILE_SIZE; y += 1) {
+      for (let x = 0; x < VOXEL_TILE_SIZE; x += 1) {
+        set(x, y, random() < 0.5 ? '#e3f1ff' : '#d3e8fb');
+      }
+    }
   },
 };
 
@@ -358,6 +470,63 @@ function questionMark(set: SetPixel, color: string, offset: number): void {
       set(x, y + 1, color);
       set(x + 1, y + 1, color);
     });
+  });
+}
+
+/** Desenho em texto (`#` pinta, `.` pula) com o canto superior esquerdo em (left, top). */
+function stamp(set: SetPixel, rows: readonly string[], left: number, top: number, color: string): void {
+  rows.forEach((row, y) => {
+    [...row].forEach((pixel, x) => {
+      if (pixel === '#') {
+        set(left + x, top + y, color);
+      }
+    });
+  });
+}
+
+/** Moldura em relevo e a palavra no meio, com sombra: lê-se de longe na tela pequena. */
+function switchFace(set: SetPixel, color: FaceColor, label: readonly string[]): void {
+  const left = Math.floor((VOXEL_TILE_SIZE - (label[0]?.length ?? 0)) / 2);
+  const top = Math.floor((VOXEL_TILE_SIZE - label.length) / 2);
+
+  fill(set, color.base);
+  frame(set, '#ffffff', 0);
+  frame(set, color.dark, 1);
+  stamp(set, label, left + 1, top + 1, color.dark);
+  stamp(set, label, left, top, '#ffffff');
+}
+
+/** Bloco liso com brilho em cima e à esquerda e sombra embaixo e à direita, como uma peça de montar. */
+function colorBlockFace(set: SetPixel, color: FaceColor): void {
+  const last = VOXEL_TILE_SIZE - 1;
+
+  fill(set, color.base);
+
+  for (let step = 0; step <= last; step += 1) {
+    set(step, 0, color.light);
+    set(0, step, color.light);
+    set(step, last, color.dark);
+    set(last, step, color.dark);
+  }
+
+  for (let step = 4; step < VOXEL_TILE_SIZE - 4; step += 1) {
+    set(step, 4, color.dark);
+    set(step, last - 4, color.light);
+    set(4, step, color.dark);
+    set(last - 4, step, color.light);
+  }
+}
+
+/** Faixas do arco-íris, a partir da linha `top`, cada uma com `height` pixels e um risco claro em cima. */
+function rainbowStripes(set: SetPixel, top: number, height: number): void {
+  RAINBOW_STRIPES.forEach((color, index) => {
+    const firstRow = top + index * height;
+
+    for (let row = firstRow; row < firstRow + height; row += 1) {
+      for (let x = 0; x < VOXEL_TILE_SIZE; x += 1) {
+        set(x, row, row === firstRow && height > 1 ? lighten(color, 0.2) : color);
+      }
+    }
   });
 }
 

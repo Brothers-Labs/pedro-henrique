@@ -5,6 +5,8 @@ import {
   type SavedContainer,
   type SavedCreature,
   type SavedFurnace,
+  type SavedHero,
+  type SavedPartner,
   type SavedPlant,
   type SavedSlot,
   WORLD_SAVE_VERSION,
@@ -13,6 +15,7 @@ import {
   type WorldState,
 } from '../models/world-save.model';
 import type { CraftSimulation } from './simulation/craft-simulation';
+import type { HeroMotion } from './simulation/hero-motion';
 import { completedGoalIds } from './simulation/goal-tracker';
 import { CHEST_SIZE, type SlotContent } from './simulation/inventory';
 
@@ -24,10 +27,41 @@ import { CHEST_SIZE, type SlotContent } from './simulation/inventory';
  * e vivo, e o herói. Os inimigos ficam de fora: ao abrir o mundo de novo, eles
  * já "voltaram para casa".
  */
-export function captureWorld(simulation: CraftSimulation, identity: WorldIdentity, updatedAt: string): WorldSave {
+/**
+ * `keptPartner`: o Jogador 2 de uma partida em dupla anterior. Jogando
+ * sozinho, ele continua guardado como estava, para a próxima vez em dupla.
+ * `keptThird` faz o mesmo pelo Jogador 3 de uma partida em trio anterior.
+ */
+export function captureWorld(
+  simulation: CraftSimulation,
+  identity: WorldIdentity,
+  updatedAt: string,
+  keptPartner?: SavedPartner,
+  keptThird?: SavedPartner,
+): WorldSave {
   const { id, name, seed, mode, createdAt } = identity;
+  const state = captureState(simulation);
+  const partner = capturePartner(simulation, 1) ?? keptPartner;
+  const third = capturePartner(simulation, 2) ?? keptThird;
 
-  return { version: WORLD_SAVE_VERSION, id, name, seed, mode, createdAt, updatedAt, state: captureState(simulation) };
+  return {
+    version: WORLD_SAVE_VERSION,
+    id,
+    name,
+    seed,
+    mode,
+    createdAt,
+    updatedAt,
+    // Sem Jogador 2 ou 3, o campo nem aparece: o save fica igual ao de quem sempre jogou sozinho.
+    state: { ...state, ...(partner ? { partner } : {}), ...(third ? { third } : {}) },
+  };
+}
+
+/** O herói e a mochila do jogador `index` (1 ou 2); `undefined` quando ele não está nesta partida. */
+function capturePartner(simulation: CraftSimulation, index: number): SavedPartner | undefined {
+  return simulation.players[index]
+    ? simulation.asPlayer(index, () => ({ hero: captureHero(simulation), inventory: simulation.inventory.slots.map(copySlot) }))
+    : undefined;
 }
 
 /**
@@ -46,16 +80,16 @@ export function restoreWorld(simulation: CraftSimulation, state: WorldState): vo
     }
   }
 
-  hero.teleport(state.hero.x, state.hero.y, state.hero.z);
-  hero.yaw = state.hero.yaw;
-  hero.pitch = state.hero.pitch;
-  simulation.selectedSlot = state.hero.selectedSlot;
-  simulation.respawnPoint = state.hero.respawn;
-  simulation.health.set(state.hero.health);
+  restoreHero(simulation, hero, state.hero);
 
-  if (state.hero.energy !== undefined) {
-    simulation.energy?.set(state.hero.energy);
-  }
+  // O Jogador 2 e o 3 voltam para onde estavam, cada um se estiver nesta partida.
+  ([state.partner, state.third] as const).forEach((saved, offset) => {
+    const index = offset + 1;
+
+    if (saved && simulation.players[index]) {
+      simulation.asPlayer(index, () => restoreHero(simulation, simulation.hero, saved.hero));
+    }
+  });
 
   simulation.setCalendarDay(state.day ?? 1);
   simulation.clock.setTime(state.clockMs);
@@ -94,6 +128,7 @@ export function restoreWorld(simulation: CraftSimulation, state: WorldState): vo
     saved.cooldowns.forEach((cooldown) => creature.setCooldown(cooldown.item, cooldown.leftMs));
     creature.growLeftMs = Math.min(saved.growLeftMs ?? 0, creature.definition.babyGrowMs);
     creature.breedRestMs = saved.breedRestMs ?? 0;
+    creature.isTame = saved.tame ?? false;
   }
 }
 
@@ -101,23 +136,43 @@ function copySlot(slot: SavedSlot | SlotContent): SlotContent {
   return slot ? { item: slot.item, count: slot.count, durability: slot.durability } : null;
 }
 
-function captureState(simulation: CraftSimulation): WorldState {
-  const { hero, health, clock, catalog } = simulation;
+/** Posição, olhar, vida, energia, barra e cama do jogador da vez. */
+function restoreHero(simulation: CraftSimulation, hero: HeroMotion, saved: SavedHero): void {
+  hero.teleport(saved.x, saved.y, saved.z);
+  hero.yaw = saved.yaw;
+  hero.pitch = saved.pitch;
+  simulation.selectedSlot = saved.selectedSlot;
+  simulation.respawnPoint = saved.respawn;
+  simulation.health.set(saved.health);
+
+  if (saved.energy !== undefined) {
+    simulation.energy?.set(saved.energy);
+  }
+}
+
+function captureHero(simulation: CraftSimulation): SavedHero {
+  const { hero, health } = simulation;
   const body = hero.body;
   const respawn = simulation.respawnPoint;
 
   return {
-    hero: {
-      x: body.x,
-      y: body.y,
-      z: body.z,
-      yaw: hero.yaw,
-      pitch: hero.pitch,
-      health: health.value,
-      energy: simulation.energy?.value,
-      selectedSlot: simulation.selectedSlot,
-      respawn: { x: respawn.x, y: respawn.y, z: respawn.z, yaw: respawn.yaw },
-    },
+    x: body.x,
+    y: body.y,
+    z: body.z,
+    yaw: hero.yaw,
+    pitch: hero.pitch,
+    health: health.value,
+    energy: simulation.energy?.value,
+    selectedSlot: simulation.selectedSlot,
+    respawn: { x: respawn.x, y: respawn.y, z: respawn.z, yaw: respawn.yaw },
+  };
+}
+
+function captureState(simulation: CraftSimulation): WorldState {
+  const { clock, catalog } = simulation;
+
+  return {
+    hero: captureHero(simulation),
     inventory: simulation.inventory.slots.map(copySlot),
     clockMs: clock.time,
     day: simulation.calendar.day,
@@ -200,5 +255,6 @@ function captureCreatures(simulation: CraftSimulation): readonly SavedCreature[]
       cooldowns: creature.cooldownList,
       growLeftMs: creature.growLeftMs,
       breedRestMs: creature.breedRestMs,
+      tame: creature.isTame,
     }));
 }

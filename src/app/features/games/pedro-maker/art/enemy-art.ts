@@ -12,6 +12,7 @@ import {
   roundedRect,
   shine,
 } from './canvas';
+import { paintPumpkinFace, paintPumpkinShape } from './pumpkin-art';
 
 const ENEMY_PAINTERS: Readonly<Record<EnemyKind, Painter>> = {
   slime: paintSlime,
@@ -28,6 +29,13 @@ const ENEMY_PAINTERS: Readonly<Record<EnemyKind, Painter>> = {
   bullet: paintBullet,
   thwomp: paintThwomp,
   'king-slime': paintKingSlime,
+  'iron-ball': paintIronBall,
+  fish: paintSwimmingFish,
+  'jumping-fish': paintJumpingFish,
+  'king-cactus': paintKingCactus,
+  'living-pumpkin': paintLivingPumpkin,
+  witch: paintWitch,
+  'walking-bomb': paintWalkingBomb,
 };
 
 export function paintEnemyIcon(context: CanvasRenderingContext2D, kind: EnemyKind): void {
@@ -350,6 +358,42 @@ function paintBee(context: CanvasRenderingContext2D): void {
   eye(context, 35, 27, 3.4, 0.3);
 }
 
+/** Bomb-omb: bomba preta redonda de pezinhos, com a chave de corda nas costas e o pavio aceso em cima. */
+function paintWalkingBomb(context: CanvasRenderingContext2D): void {
+  const shell = '#2b2d42';
+
+  for (const footX of [16, 32]) {
+    ellipse(context, footX, 44, 7, 3.5);
+    fillAndOutline(context, '#f2a541', 2);
+  }
+
+  // Chave de corda, saindo de trás da bomba.
+  roundedRect(context, 38, 22, 6, 4, 1.5);
+  fillAndOutline(context, '#c9ccd6', 2);
+  roundedRect(context, 41, 14, 5, 20, 2);
+  fillAndOutline(context, '#c9ccd6', 2);
+
+  circle(context, 24, 28, 15);
+  fillAndOutline(context, shell);
+  shine(context, 17, 20, 5, 3);
+
+  // Bocal e pavio torto, com a faísca na ponta.
+  roundedRect(context, 20, 9, 8, 5, 1.5);
+  fillAndOutline(context, '#8d96a8', 2);
+  context.strokeStyle = '#a8763e';
+  context.lineWidth = 2.5;
+  context.beginPath();
+  context.moveTo(24, 9);
+  context.quadraticCurveTo(26, 4, 30, 4);
+  context.stroke();
+  circle(context, 31, 3.5, 2.8);
+  context.fillStyle = '#ffd23f';
+  context.fill();
+
+  eye(context, 20, 27, 4, 0);
+  eye(context, 28, 27, 4, 0);
+}
+
 function paintGoomba(context: CanvasRenderingContext2D): void {
   const cap = '#9a5a2e';
 
@@ -503,10 +547,236 @@ function paintKingSlime(context: CanvasRenderingContext2D): void {
   fillAndOutline(context, '#e8343f', 1.5);
 }
 
+/** Cacto grandão de braços para cima, com espinhos claros (não se pisa) e a coroa do Rei. */
+function paintKingCactus(context: CanvasRenderingContext2D): void {
+  const color = '#4fae4a';
+
+  for (const [x, y, width, height] of [
+    [6, 20, 8, 16],
+    [34, 16, 8, 18],
+  ] as const) {
+    roundedRect(context, x, y, width, height, 4);
+    fillAndOutline(context, color, 2.5);
+  }
+
+  roundedRect(context, 13, 13, 22, 34, 9);
+  fillAndOutline(context, color);
+  shine(context, 19, 20, 3, 5);
+
+  context.fillStyle = '#fff3d6';
+
+  for (const [x, y] of [
+    [16, 36],
+    [32, 36],
+    [24, 42],
+    [9, 26],
+    [39, 24],
+  ] as const) {
+    circle(context, x, y, 1.6);
+    context.fill();
+  }
+
+  eye(context, 19.5, 25, 3.8, 0);
+  eye(context, 28.5, 25, 3.8, 0);
+  smile(context, 24, 31, 3);
+
+  // Coroa dourada pequena, com a pedra rosa da flor do cacto.
+  context.beginPath();
+  context.moveTo(16, 14);
+  context.lineTo(16, 5);
+  context.lineTo(20, 9);
+  context.lineTo(24, 2);
+  context.lineTo(28, 9);
+  context.lineTo(32, 5);
+  context.lineTo(32, 14);
+  context.closePath();
+  fillAndOutline(context, '#ffc629', 2.5);
+  circle(context, 24, 10.5, 2.2);
+  fillAndOutline(context, '#ff7aa8', 1.5);
+}
+
+/** A abóbora do Dia das Bruxas com cara de lanterna e dois pezinhos para pular. */
+function paintLivingPumpkin(context: CanvasRenderingContext2D): void {
+  for (const footX of [16, 32]) {
+    ellipse(context, footX, 44, 5.5, 3);
+    fillAndOutline(context, '#3d6b22', 2);
+  }
+
+  paintPumpkinShape(context, 24, 29, 19, 14);
+  paintPumpkinFace(context, 24, 29, 12, '#ffe066');
+}
+
+/** Bruxa sorridente de vassoura, com o chapéu pontudo e a fita amarela. */
+function paintWitch(context: CanvasRenderingContext2D): void {
+  // A vassoura passa por baixo dela, de um lado ao outro.
+  context.strokeStyle = '#8a5a32';
+  context.lineWidth = 3;
+  context.beginPath();
+  context.moveTo(4, 40);
+  context.lineTo(38, 34);
+  context.stroke();
+  context.beginPath();
+  context.moveTo(36, 30);
+  context.lineTo(46, 30);
+  context.lineTo(46, 40);
+  context.lineTo(37, 38);
+  context.closePath();
+  fillAndOutline(context, '#e8c25a', 2);
+
+  // Vestido.
+  context.beginPath();
+  context.moveTo(14, 40);
+  context.lineTo(18, 24);
+  context.lineTo(30, 24);
+  context.lineTo(34, 40);
+  context.closePath();
+  fillAndOutline(context, '#9b5de5');
+
+  circle(context, 24, 20, 8);
+  fillAndOutline(context, '#a8e07a');
+  eye(context, 21, 20, 2.8, 0.2);
+  eye(context, 27.5, 20, 2.8, 0.2);
+  smile(context, 24, 23.5, 2.4);
+
+  // Chapéu pontudo com a aba larga e o laço.
+  context.beginPath();
+  context.moveTo(17, 13);
+  context.lineTo(26, -1);
+  context.lineTo(32, 13);
+  context.closePath();
+  fillAndOutline(context, '#5a48b0', 2.5);
+  ellipse(context, 24, 13.5, 13, 3);
+  fillAndOutline(context, '#5a48b0', 2.5);
+  context.fillStyle = '#ffe066';
+  context.fillRect(19, 9, 11, 3);
+}
+
 function smile(context: CanvasRenderingContext2D, x: number, y: number, radius: number): void {
   context.strokeStyle = OUTLINE;
   context.lineWidth = 2;
   context.beginPath();
   context.arc(x, y - radius / 2, radius, Math.PI * 0.2, Math.PI * 0.8);
+  context.stroke();
+}
+
+/**
+ * O Bolão: bola de aço azulada com rebites, presa por uma corrente a uma
+ * estaca de madeira. Sobrancelhas de bravo e um sorriso pequeno de quem só
+ * quer brincar de pegar.
+ */
+function paintIronBall(context: CanvasRenderingContext2D): void {
+  const steel = '#5b6b80';
+
+  roundedRect(context, 3, 28, 7, 18, 2);
+  fillAndOutline(context, '#a0703c', 2);
+
+  context.strokeStyle = '#8a94a6';
+  context.lineWidth = 2.5;
+
+  for (const [x, y] of [[11, 34], [16, 32], [21, 30]] as const) {
+    ellipse(context, x, y, 3, 2);
+    context.stroke();
+  }
+
+  circle(context, 31, 26, 15);
+  fillAndOutline(context, steel);
+  shine(context, 25, 19, 4, 2.5);
+
+  context.fillStyle = darken(steel, 0.3);
+
+  for (let index = 0; index < 8; index += 1) {
+    const angle = (index / 8) * Math.PI * 2;
+
+    circle(context, 31 + Math.cos(angle) * 12, 26 + Math.sin(angle) * 12, 1.2);
+    context.fill();
+  }
+
+  eye(context, 27, 25, 3.6, 0.2);
+  eye(context, 36, 25, 3.6, 0.2);
+
+  context.strokeStyle = OUTLINE;
+  context.lineWidth = 2.5;
+  context.lineCap = 'round';
+  context.beginPath();
+  context.moveTo(23, 19);
+  context.lineTo(29, 21);
+  context.moveTo(40, 19);
+  context.lineTo(34, 21);
+  context.moveTo(28, 33);
+  context.quadraticCurveTo(31.5, 35.5, 35, 33);
+  context.stroke();
+}
+
+interface FishIconColors {
+  readonly body: string;
+  readonly fin: string;
+  readonly stripe: string;
+}
+
+/** O peixe nadador, azul-piscina de nadadeiras amarelas, com bolhinhas subindo. */
+function paintSwimmingFish(context: CanvasRenderingContext2D): void {
+  paintFish(context, { body: '#2bb7c9', fin: '#ffd23f', stripe: '#ffffff' }, 26);
+
+  context.strokeStyle = '#9fd3ff';
+  context.lineWidth = 1.5;
+
+  for (const [x, y, radius] of [[42, 14, 2.5], [38, 7, 1.8]] as const) {
+    circle(context, x, y, radius);
+    context.stroke();
+  }
+}
+
+/** O peixe saltador, coral de nadadeiras roxas, pulando de uma marolinha. */
+function paintJumpingFish(context: CanvasRenderingContext2D): void {
+  context.strokeStyle = '#2f9be8';
+  context.lineWidth = 3;
+  context.lineCap = 'round';
+  context.beginPath();
+  context.moveTo(4, 44);
+  context.quadraticCurveTo(12, 38, 20, 44);
+  context.quadraticCurveTo(28, 50, 36, 44);
+  context.quadraticCurveTo(40, 41, 44, 44);
+  context.stroke();
+
+  paintFish(context, { body: '#ff6f91', fin: '#8e44c9', stripe: '#ffe14d' }, 22);
+}
+
+/** Peixe de perfil virado para a direita: rabo em leque, barbatana, listra e olho grande. */
+function paintFish(context: CanvasRenderingContext2D, colors: FishIconColors, centerY: number): void {
+  context.beginPath();
+  context.moveTo(12, centerY);
+  context.lineTo(3, centerY - 9);
+  context.lineTo(5, centerY);
+  context.lineTo(3, centerY + 9);
+  context.closePath();
+  fillAndOutline(context, colors.fin, 2);
+
+  context.beginPath();
+  context.moveTo(18, centerY - 9);
+  context.quadraticCurveTo(26, centerY - 19, 32, centerY - 9);
+  context.closePath();
+  fillAndOutline(context, colors.fin, 2);
+
+  ellipse(context, 25, centerY, 15, 11);
+  fillAndOutline(context, colors.body);
+
+  context.save();
+  ellipse(context, 25, centerY, 13.5, 9.5);
+  context.clip();
+  context.fillStyle = colors.stripe;
+  context.fillRect(18, centerY - 12, 4, 24);
+  context.fillStyle = lighten(colors.body, 0.45);
+  context.fillRect(10, centerY + 4, 30, 8);
+  context.restore();
+
+  shine(context, 22, centerY - 6, 4, 2);
+  eye(context, 32, centerY - 2, 3.6, 0.3);
+
+  context.strokeStyle = OUTLINE;
+  context.lineWidth = 2;
+  context.lineCap = 'round';
+  context.beginPath();
+  context.moveTo(37, centerY + 4);
+  context.quadraticCurveTo(39, centerY + 5.5, 40.5, centerY + 3.5);
   context.stroke();
 }

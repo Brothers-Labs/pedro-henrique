@@ -1,4 +1,7 @@
+import { DEFAULT_LOOK, paletteFor } from '../../pedro-maker/config/character.config';
+import { characterParts } from '../../pedro-maker/engine/render/models/character-parts';
 import { box, type VoxelBox } from '../../pedro-maker/engine/render/voxel-geometry';
+import type { HeroId } from '../../pedro-maker/models/progress.model';
 import type { CreatureDefinition } from '../models/content.model';
 
 const EYE = '#ffffff';
@@ -33,7 +36,53 @@ export function creatureBoxes(definition: CreatureDefinition, isShorn: boolean):
       return spider(color(0), color(1), color(2));
     case 'skeleton':
       return skeleton(color(0), color(1), color(2));
+    case 'creeper':
+      return creeper(color(0), color(1), color(2));
+    case 'iron-golem':
+      return ironGolem(color(0), color(1), color(2), color(3));
+    case 'verity':
+      return verity(blobShape(definition), color(0), color(1), color(2));
+    case 'falsity':
+      return falsity(blobShape(definition), color(0), color(1), color(2));
+    case 'cruelty':
+      return cruelty(blobShape(definition), color(0), color(1), color(2));
+    case 'lovity':
+      return lovity(blobShape(definition), color(0), color(1), color(2));
+    case 'obesity':
+      return obesity(blobShape(definition), color(0), color(1), color(2), color(3));
+    case 'squareity':
+      return squareity(blobShape(definition), color(0), color(1), color(2));
+    case 'pointy':
+      return pointy(blobShape(definition), color(0), color(1), color(2));
+    case 'maker-hero':
+      return makerHero(definition.hero ?? 'pedro', definition.height);
   }
+}
+
+/**
+ * Boneco de um herói do Pedro Maker: as mesmas peças de cubos de lá, com os
+ * braços e as pernas presos nas juntas, de pé e parados. O Maker olha para +z
+ * e o PedroCraft para -z, então o boneco dá meia-volta; e encolhe ou cresce
+ * até a altura pedida no `creatures.json`, com os pés no chão.
+ */
+function makerHero(hero: HeroId, height: number): readonly VoxelBox[] {
+  const parts = characterParts(paletteFor(DEFAULT_LOOK, hero));
+  const at = (pieces: readonly VoxelBox[], x: number, y: number): readonly VoxelBox[] =>
+    pieces.map((part) => box(part.x + x, part.y + y, part.z, part.width, part.height, part.depth, part.color));
+  const whole = [
+    ...parts.upperBody,
+    ...[-1, 1].flatMap((side) => [
+      ...at(parts.arm, side * parts.shoulderX, parts.shoulderY),
+      ...at(parts.leg, side * parts.hipX, parts.hipY),
+    ]),
+  ];
+  const lowest = Math.min(...whole.map((part) => part.y - part.height / 2));
+  const highest = Math.max(...whole.map((part) => part.y + part.height / 2));
+  const scale = height / (highest - lowest);
+
+  return whole.map((part) =>
+    box(-part.x * scale, (part.y - lowest) * scale, -part.z * scale, part.width * scale, part.height * scale, part.depth * scale, part.color),
+  );
 }
 
 /** Cores: lã, cara e patas, pele tosquiada. Sem lã, o corpo fica fino e rosado. */
@@ -153,6 +202,241 @@ function skeleton(bone: string, dark: string, bow: string): readonly VoxelBox[] 
     box(0, 1.58, 0, 0.4, 0.4, 0.4, bone),
     box(0.09, 1.62, -0.205, 0.09, 0.1, 0.01, dark),
     box(-0.09, 1.62, -0.205, 0.09, 0.1, 0.01, dark),
+  ];
+}
+
+/** Cores: corpo, rosto e manchas. Quatro pezinhos, corpo comprido e a cara de espanto, sem dentes. */
+function creeper(skin: string, face: string, spots: string): readonly VoxelBox[] {
+  return [
+    ...legs(0.13, 0.13, 0.2, 0.3, skin),
+    box(0, 0.75, 0, 0.44, 0.9, 0.3, skin),
+    box(0.12, 0.95, -0.155, 0.1, 0.1, 0.01, spots),
+    box(-0.1, 0.62, -0.155, 0.12, 0.1, 0.01, spots),
+    box(0, 1.4, 0, 0.44, 0.4, 0.44, skin),
+    box(0.11, 1.46, -0.225, 0.1, 0.1, 0.01, face),
+    box(-0.11, 1.46, -0.225, 0.1, 0.1, 0.01, face),
+    box(0, 1.34, -0.225, 0.08, 0.1, 0.01, face),
+  ];
+}
+
+/** Cores: ferro, cipós, nariz e sobrancelha. Grandão de braços compridos, com cara de amigo. */
+function ironGolem(iron: string, vines: string, nose: string, brow: string): readonly VoxelBox[] {
+  return [
+    box(0.2, 0.35, 0, 0.26, 0.7, 0.26, iron),
+    box(-0.2, 0.35, 0, 0.26, 0.7, 0.26, iron),
+    box(0, 0.78, 0, 0.6, 0.16, 0.36, iron),
+    box(0, 1.2, 0, 0.9, 0.7, 0.5, iron),
+    box(0.56, 0.95, 0, 0.22, 1.1, 0.24, iron),
+    box(-0.56, 0.95, 0, 0.22, 1.1, 0.24, iron),
+    box(0.2, 1.3, -0.255, 0.08, 0.4, 0.01, vines),
+    box(-0.24, 1.08, -0.255, 0.08, 0.3, 0.01, vines),
+    box(0.56, 0.7, -0.125, 0.08, 0.3, 0.01, vines),
+    box(0, 1.72, -0.05, 0.4, 0.36, 0.4, iron),
+    box(0, 1.83, -0.255, 0.36, 0.05, 0.02, brow),
+    box(0, 1.63, -0.3, 0.1, 0.18, 0.1, nose),
+    ...eyes(0.1, 1.74, -0.26),
+  ];
+}
+
+/**
+ * Medidas de um boneco-bolinha, tiradas do tamanho dele no `creatures.json`:
+ * os bonecos foram desenhados pelo Pedro como bolinhas de uma cor só, com
+ * olhos pretos grandes e dois pezinhos.
+ */
+interface BlobShape {
+  readonly width: number;
+  readonly depth: number;
+  /** Altura dos pezinhos: o corpo começa aqui. */
+  readonly feet: number;
+  readonly bodyHeight: number;
+  /** A frente da cara, um tiquinho para fora do corpo. */
+  readonly faceZ: number;
+}
+
+function blobShape(definition: CreatureDefinition): BlobShape {
+  const feet = definition.height * 0.1;
+  const depth = definition.width * 0.8;
+
+  return { width: definition.width, depth, feet, bodyHeight: definition.height - feet, faceZ: -depth / 2 - 0.01 };
+}
+
+/** Altura dentro do corpo, de 0 (embaixo) a 1 (em cima). */
+function bodyY(shape: BlobShape, fraction: number): number {
+  return shape.feet + shape.bodyHeight * fraction;
+}
+
+/** O corpo em forma de ovo: largo no meio e mais estreito em cima e embaixo, com dois pezinhos. */
+function blob(shape: BlobShape, skin: string): readonly VoxelBox[] {
+  const { width, depth, feet, bodyHeight } = shape;
+
+  return [
+    box(width * 0.22, feet / 2, 0, width * 0.22, feet, depth * 0.4, skin),
+    box(-width * 0.22, feet / 2, 0, width * 0.22, feet, depth * 0.4, skin),
+    box(0, bodyY(shape, 0.1), 0, width * 0.74, bodyHeight * 0.2, depth * 0.74, skin),
+    box(0, bodyY(shape, 0.5), 0, width, bodyHeight * 0.6, depth, skin),
+    box(0, bodyY(shape, 0.9), 0, width * 0.7, bodyHeight * 0.2, depth * 0.7, skin),
+  ];
+}
+
+/** Dois olhos pretos e redondos, como bolinhas de caneta. */
+function dotEyes(shape: BlobShape, y: number): readonly VoxelBox[] {
+  const size = shape.width * 0.2;
+
+  return [
+    box(shape.width * 0.2, y, shape.faceZ, size, size, 0.02, PUPIL),
+    box(-shape.width * 0.2, y, shape.faceZ, size, size, 0.02, PUPIL),
+  ];
+}
+
+/** Um traço de boca ou de sorriso na frente da cara. */
+function faceMark(shape: BlobShape, x: number, y: number, width: number, height: number, color: string, layer = 1): VoxelBox {
+  return box(x, y, shape.faceZ - 0.01 * layer, width, height, 0.02, color);
+}
+
+/** Verity: amarela, com o sorrisão subindo para os dois lados e a bochecha mais clara. */
+function verity(shape: BlobShape, skin: string, cheek: string, mouth: string): readonly VoxelBox[] {
+  const { width } = shape;
+  const smileY = bodyY(shape, 0.38);
+
+  return [
+    ...blob(shape, skin),
+    box(width * 0.12, bodyY(shape, 0.32), shape.faceZ + 0.005, width * 0.5, shape.bodyHeight * 0.3, 0.01, cheek),
+    ...dotEyes(shape, bodyY(shape, 0.72)),
+    faceMark(shape, 0, smileY, width * 0.5, width * 0.1, mouth),
+    faceMark(shape, -width * 0.27, smileY + width * 0.06, width * 0.1, width * 0.18, mouth),
+    faceMark(shape, width * 0.27, smileY + width * 0.1, width * 0.1, width * 0.26, mouth),
+  ];
+}
+
+/** Falsity: azul, com a mancha em volta dos olhos e a boca de dois dentinhos separados. */
+function falsity(shape: BlobShape, skin: string, patch: string, mouth: string): readonly VoxelBox[] {
+  const { width } = shape;
+  const mouthY = bodyY(shape, 0.42);
+  const tooth = width * 0.08;
+
+  return [
+    ...blob(shape, skin),
+    box(width * 0.08, bodyY(shape, 0.66), shape.faceZ + 0.005, width * 0.36, shape.bodyHeight * 0.32, 0.01, patch),
+    ...dotEyes(shape, bodyY(shape, 0.7)),
+    faceMark(shape, 0, mouthY, width * 0.4, width * 0.13, mouth),
+    faceMark(shape, -width * 0.1, mouthY, tooth, tooth, EYE, 2),
+    faceMark(shape, width * 0.14, mouthY, tooth, tooth, EYE, 2),
+  ];
+}
+
+/** Cruelty: vermelho, com uma ponta em cima e outra embaixo e a bocona de quatro dentões. */
+function cruelty(shape: BlobShape, skin: string, mouth: string, teeth: string): readonly VoxelBox[] {
+  const { width } = shape;
+  const mouthY = bodyY(shape, 0.42);
+  const tooth = width * 0.14;
+  const tip = width * 0.14;
+
+  return [
+    ...blob(shape, skin),
+    box(0, shape.feet + shape.bodyHeight + tip / 2, 0, tip, tip, tip, skin),
+    box(0, shape.feet / 2, 0, tip, shape.feet, tip, skin),
+    ...dotEyes(shape, bodyY(shape, 0.72)),
+    faceMark(shape, 0, mouthY, width * 0.5, width * 0.4, mouth),
+    ...[-1, 1].flatMap((side) => [
+      faceMark(shape, side * width * 0.1, mouthY + tooth * 0.6, tooth, tooth, teeth, 2),
+      faceMark(shape, side * width * 0.1, mouthY - tooth * 0.6, tooth, tooth, teeth, 2),
+    ]),
+  ];
+}
+
+/** Lovity: rosa, com os óculos de coração e o sorriso azul. */
+function lovity(shape: BlobShape, skin: string, glasses: string, smile: string): readonly VoxelBox[] {
+  const { width } = shape;
+  const lensY = bodyY(shape, 0.72);
+  const lens = width * 0.3;
+  const smileY = bodyY(shape, 0.36);
+  const heartLens = (side: number): readonly VoxelBox[] => {
+    const x = side * width * 0.24;
+
+    return [
+      faceMark(shape, x - lens / 4, lensY + lens / 4, lens / 2, lens / 2, glasses),
+      faceMark(shape, x + lens / 4, lensY + lens / 4, lens / 2, lens / 2, glasses),
+      faceMark(shape, x, lensY, lens, lens / 2, glasses),
+      faceMark(shape, x, lensY - lens / 3, lens / 2, lens / 3, glasses),
+    ];
+  };
+
+  return [
+    ...blob(shape, skin),
+    ...heartLens(-1),
+    ...heartLens(1),
+    faceMark(shape, 0, smileY, width * 0.34, width * 0.06, smile),
+    faceMark(shape, -width * 0.18, smileY + width * 0.05, width * 0.06, width * 0.1, smile),
+    faceMark(shape, width * 0.18, smileY + width * 0.05, width * 0.06, width * 0.1, smile),
+  ];
+}
+
+/** Obesity: o boneco redondão e comilão, sorrindo com um hambúrguer na mão. */
+function obesity(shape: BlobShape, skin: string, bun: string, patty: string, lettuce: string): readonly VoxelBox[] {
+  const { width } = shape;
+  const smileY = bodyY(shape, 0.5);
+  const burger = width * 0.24;
+  const handX = width / 2 + burger / 2;
+  const handY = bodyY(shape, 0.45);
+
+  return [
+    ...blob(shape, skin),
+    ...dotEyes(shape, bodyY(shape, 0.7)),
+    faceMark(shape, 0, smileY, width * 0.3, width * 0.05, PUPIL),
+    faceMark(shape, -width * 0.14, smileY + width * 0.03, width * 0.05, width * 0.06, PUPIL),
+    faceMark(shape, width * 0.14, smileY + width * 0.03, width * 0.05, width * 0.06, PUPIL),
+    box(handX, handY - burger * 0.3, 0, burger, burger * 0.3, burger, bun),
+    box(handX, handY, 0, burger * 1.05, burger * 0.25, burger * 1.05, patty),
+    box(handX, handY + burger * 0.18, 0, burger * 1.1, burger * 0.1, burger * 1.1, lettuce),
+    box(handX, handY + burger * 0.4, 0, burger, burger * 0.35, burger, bun),
+  ];
+}
+
+/** Squareity: o boneco quadradão, um cubo inteiro, com olhos quadrados atrás de óculos quadrados. */
+function squareity(shape: BlobShape, skin: string, frame: string, mouth: string): readonly VoxelBox[] {
+  const { width, depth, feet, bodyHeight } = shape;
+  const eyeY = bodyY(shape, 0.66);
+  const lens = width * 0.3;
+  const rim = 0.03;
+  const lensFrame = (side: number): readonly VoxelBox[] => {
+    const x = side * width * 0.2;
+
+    return [
+      faceMark(shape, x, eyeY + lens / 2, lens, rim, frame),
+      faceMark(shape, x, eyeY - lens / 2, lens, rim, frame),
+      faceMark(shape, x - lens / 2, eyeY, rim, lens, frame),
+      faceMark(shape, x + lens / 2, eyeY, rim, lens, frame),
+    ];
+  };
+
+  return [
+    box(width * 0.25, feet / 2, 0, width * 0.2, feet, depth * 0.4, skin),
+    box(-width * 0.25, feet / 2, 0, width * 0.2, feet, depth * 0.4, skin),
+    box(0, feet + bodyHeight / 2, 0, width, bodyHeight, depth, skin),
+    ...dotEyes(shape, eyeY),
+    ...lensFrame(-1),
+    ...lensFrame(1),
+    faceMark(shape, 0, bodyY(shape, 0.36), width * 0.4, width * 0.06, mouth),
+  ];
+}
+
+/** Pointy: coberto de pontas, em cima e nos lados, com a boca brava em zigue-zague. */
+function pointy(shape: BlobShape, skin: string, spikes: string, mouth: string): readonly VoxelBox[] {
+  const { width } = shape;
+  const top = shape.feet + shape.bodyHeight;
+  const spike = width * 0.14;
+  const mouthY = bodyY(shape, 0.42);
+
+  return [
+    ...blob(shape, skin),
+    ...[-0.24, 0, 0.24].map((x) => box(x * width, top + spike / 2, 0, spike, spike, spike, spikes)),
+    ...[-1, 1].flatMap((side) =>
+      [0.35, 0.65].map((fraction) => box(side * (width / 2 + spike / 2), bodyY(shape, fraction), 0, spike, spike, spike, spikes)),
+    ),
+    ...dotEyes(shape, bodyY(shape, 0.7)),
+    ...[-0.15, -0.05, 0.05, 0.15].map((x, index) =>
+      faceMark(shape, x * width, mouthY + (index % 2 === 0 ? 0 : width * 0.05), width * 0.1, width * 0.05, mouth),
+    ),
   ];
 }
 
