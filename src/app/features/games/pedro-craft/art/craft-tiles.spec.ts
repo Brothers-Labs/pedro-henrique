@@ -170,6 +170,13 @@ describe('Faces pintadas do PedroCraft', () => {
     });
   });
 
+  it('pinta o desenho pixel por pixel exatamente como veio, sem ruído nem moldura', () => {
+    const colors = Array.from({ length: TILE_SIZE * TILE_SIZE }, (_, index) => (index % 3 === 0 ? '#e53935' : '#1e63d6'));
+    const pixel = painted({ pattern: 'pixels', colors, detail: null, label: null });
+
+    expect([pixel(0, 0), pixel(1, 0), pixel(0, 1), pixel(15, 15)]).toEqual([colors[0], colors[1], colors[16], colors[255]]);
+  });
+
   it('a face com número tem chave própria, e a chave das faces sem número continua a mesma', () => {
     expect(textureKey(band(null))).toBe(`panel|#ef7d1a,${INK},${BAND}|band`);
     expect(textureKey(band('5'))).not.toBe(textureKey(band('50')));

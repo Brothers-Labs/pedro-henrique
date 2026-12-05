@@ -47,6 +47,7 @@ export const TEXTURE_PATTERNS = [
   'rail',
   'portal',
   'wire',
+  'pixels',
 ] as const;
 
 export type TexturePattern = (typeof TEXTURE_PATTERNS)[number];
@@ -77,7 +78,8 @@ export type TextureDetail = (typeof TEXTURE_DETAILS)[number];
  * Receita de uma face de bloco: um padrão de pixels e as cores dele.
  *
  * É dado, e não desenho: um bloco novo pode nascer só no JSON, combinando um
- * padrão que o jogo já sabe pintar com cores novas.
+ * padrão que o jogo já sabe pintar com cores novas. O padrão `pixels` é o
+ * desenho pronto, pixel por pixel: os blocos pintados em "Criar bloco".
  */
 export interface TextureSpec {
   readonly pattern: TexturePattern;

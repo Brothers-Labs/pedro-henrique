@@ -1,3 +1,5 @@
+import { MAX_CUSTOM_BLOCKS } from '../models/custom-block.model';
+
 /**
  * A ajuda do PedroCraft, escrita para uma criança ler (ou ouvir).
  *
@@ -597,6 +599,22 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
       { text: 'Comer enche a energia. Se a energia acabar, a vida para de voltar sozinha, mas você nunca perde coração por fome.', control: 'use' },
     ],
     tip: 'Comidas feitas, como o bolo e a sopa, enchem mais energia.',
+  },
+  {
+    id: 'criar-bloco',
+    emoji: '🖌️',
+    title: 'Criar bloco',
+    summary: 'Pinte o seu próprio bloco, pixel por pixel, e construa com ele.',
+    steps: [
+      { text: 'Na tela do PedroCraft, toque em Criar bloco.' },
+      { text: 'Em Escolher opção, diga o que pintar: o bloco todo, só o topo ou só os lados.' },
+      { text: 'Em Escolher cor, toque na cor que você quer.' },
+      { text: 'Com o Pincel, pinte os quadradinhos. A Borracha apaga e deixa branco de novo.' },
+      { text: 'O Balde pinta de uma vez todos os quadradinhos juntinhos da mesma cor.' },
+      { text: 'Errou? Toque em Desfazer. Mudou de ideia? Toque em Refazer. Limpar deixa tudo branco.' },
+      { text: 'Dê um nome e toque em Salvar bloco. Ele aparece primeiro na mochila do modo Criativo.', control: 'backpack' },
+    ],
+    tip: `Cabem até ${MAX_CUSTOM_BLOCKS} blocos pintados. Para criar outro, apague um que você não quer mais.`,
   },
   {
     id: 'missoes',

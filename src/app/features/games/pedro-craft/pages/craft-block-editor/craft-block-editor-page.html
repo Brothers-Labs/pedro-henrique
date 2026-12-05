@@ -1,0 +1,177 @@
+<app-craft-page-frame heading="Criar bloco" emoji="🖌️">
+  <div class="editor">
+    <section class="panel" aria-labelledby="pintar-titulo">
+      <h2 id="pintar-titulo" class="panel__title">{{ editingId() ? 'Pintando: ' + namePlaceholder() : 'Bloco novo' }}</h2>
+
+      <div class="toolbar" role="toolbar" aria-label="Ferramentas">
+        <button
+          type="button"
+          class="tool"
+          data-tone="purple"
+          aria-controls="painel-de-escolha"
+          [attr.aria-expanded]="openPanel() === 'option'"
+          (click)="togglePanel('option')"
+        >
+          <span class="tool__emoji" aria-hidden="true">🧊</span> Escolher opção
+        </button>
+        <button
+          type="button"
+          class="tool"
+          data-tone="purple"
+          aria-controls="painel-de-escolha"
+          [attr.aria-expanded]="openPanel() === 'color'"
+          (click)="togglePanel('color')"
+        >
+          <span class="tool__swatch" aria-hidden="true" [style.background-color]="color()"></span> Escolher cor
+        </button>
+        @for (option of tools; track option.value) {
+          <button
+            type="button"
+            class="tool"
+            data-tone="blue"
+            [class.tool--active]="tool() === option.value"
+            [attr.aria-pressed]="tool() === option.value"
+            (click)="chooseTool(option.value)"
+          >
+            <span class="tool__emoji" aria-hidden="true">{{ option.emoji }}</span> {{ option.label }}
+          </button>
+        }
+        <button type="button" class="tool" data-tone="orange" [disabled]="!canUndo()" (click)="undo()">
+          <span class="tool__emoji" aria-hidden="true">↩️</span> Desfazer
+        </button>
+        <button type="button" class="tool" data-tone="orange" [disabled]="!canRedo()" (click)="redo()">
+          <span class="tool__emoji" aria-hidden="true">↪️</span> Refazer
+        </button>
+        <button type="button" class="tool" data-tone="red" (click)="clear()">
+          <span class="tool__emoji" aria-hidden="true">🧹</span> Limpar
+        </button>
+      </div>
+
+      <div id="painel-de-escolha" class="choices-area">
+        @switch (openPanel()) {
+          @case ('option') {
+            <div class="choices" role="radiogroup" aria-label="Que parte do bloco pintar">
+              @for (option of faceOptions; track option.value) {
+                <button
+                  type="button"
+                  class="choice"
+                  role="radio"
+                  [attr.aria-checked]="faceOption() === option.value"
+                  (click)="chooseFaceOption(option.value)"
+                >
+                  <span aria-hidden="true">{{ option.emoji }}</span> {{ option.label }}
+                </button>
+              }
+            </div>
+          }
+          @case ('color') {
+            <div class="swatches" role="radiogroup" aria-label="Cores">
+              @for (entry of palette; track entry.color) {
+                <button
+                  type="button"
+                  class="swatch"
+                  role="radio"
+                  [attr.aria-checked]="color() === entry.color"
+                  [attr.aria-label]="entry.name"
+                  [style.background-color]="entry.color"
+                  (click)="chooseColor(entry.color)"
+                ></button>
+              }
+            </div>
+          }
+        }
+      </div>
+
+      <p class="status">
+        <span><span aria-hidden="true">🎯</span> Pintando: {{ faceLabel() }}</span>
+        <span><span aria-hidden="true">🎨</span> Cor: {{ colorName() }}</span>
+      </p>
+
+      <div class="workspace">
+        <div
+          class="board"
+          role="img"
+          aria-label="Quadro de pintura do bloco, com 16 por 16 quadradinhos"
+          (pointerdown)="startStroke($event)"
+          (pointermove)="continueStroke($event)"
+          (pointerup)="endStroke()"
+          (pointercancel)="endStroke()"
+        >
+          @for (cell of cells(); track $index) {
+            <span class="board__cell" [style.background-color]="cell"></span>
+          }
+        </div>
+
+        <figure class="preview">
+          <img class="preview__image" [src]="preview()" alt="Como o bloco fica no jogo" />
+          <figcaption class="preview__caption">Assim fica no jogo</figcaption>
+        </figure>
+      </div>
+
+      <form class="save" (submit)="save($event)">
+        <label class="save__label" for="nome-do-bloco">Nome do bloco</label>
+        <input
+          id="nome-do-bloco"
+          class="save__input"
+          type="text"
+          autocomplete="off"
+          [maxLength]="nameMaxLength"
+          [placeholder]="namePlaceholder()"
+          [value]="name()"
+          (input)="updateName($event)"
+        />
+        <button type="submit" class="save__button" data-tone="green" [disabled]="isFull()">
+          <span aria-hidden="true">💾</span> Salvar bloco
+        </button>
+      </form>
+
+      @if (isFull()) {
+        <p class="panel__message">Já tem {{ maxBlocks }} blocos pintados. Apague um para criar outro.</p>
+      }
+
+      @if (feedback(); as current) {
+        <p class="panel__message" [class.panel__message--problem]="current.isProblem" [attr.role]="current.isProblem ? 'alert' : 'status'">
+          {{ current.text }}
+        </p>
+      }
+    </section>
+
+    <section class="panel" aria-labelledby="meus-blocos-titulo">
+      <h2 id="meus-blocos-titulo" class="panel__title">Meus blocos ({{ savedBlocks().length }} de {{ maxBlocks }})</h2>
+
+      <button type="button" class="new-block" data-tone="orange" (click)="startNewBlock()">
+        <span aria-hidden="true">➕</span> Novo bloco
+      </button>
+
+      @if (savedBlocks().length === 0) {
+        <p class="panel__message">Ainda não tem bloco pintado. Pinte o primeiro e toque em Salvar bloco!</p>
+      } @else {
+        <ul class="blocks">
+          @for (entry of savedBlocks(); track entry.block.id) {
+            <li class="saved" [class.saved--editing]="editingId() === entry.block.id">
+              <img class="saved__image" [src]="entry.preview" alt="" />
+              <span class="saved__name">{{ entry.block.name }}</span>
+
+              @if (pendingDeletion() === entry.block.id) {
+                <div class="saved__actions" role="group" [attr.aria-label]="'Apagar o bloco ' + entry.block.name + '?'">
+                  <span class="saved__question">Apagar mesmo?</span>
+                  <button type="button" class="saved__button" data-tone="red" (click)="confirmDeletion(entry.block.id)">Sim, apagar</button>
+                  <button type="button" class="saved__button" data-tone="gray" (click)="cancelDeletion()">Não</button>
+                </div>
+              } @else {
+                <div class="saved__actions">
+                  <button type="button" class="saved__button" data-tone="blue" [attr.aria-label]="'Pintar o bloco ' + entry.block.name" (click)="edit(entry.block)">
+                    <span aria-hidden="true">🖌️</span> Pintar
+                  </button>
+                  <button type="button" class="saved__button" data-tone="gray" [attr.aria-label]="'Apagar o bloco ' + entry.block.name" (click)="askDeletion(entry.block.id)">
+                    <span aria-hidden="true">🗑️</span> Apagar
+                  </button>
+                </div>
+              }
+            </li>
+          }
+        </ul>
+      }
+    </section>
+  </div>
+</app-craft-page-frame>

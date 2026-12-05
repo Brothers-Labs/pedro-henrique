@@ -41,6 +41,9 @@ const BAND_LABEL = /^\d{1,3}$/;
 /** Uma letra maiúscula só, grande, ocupando o bloco do alfabeto. */
 const LETTER_LABEL = /^[A-Z]$/;
 
+/** O padrão `pixels` traz uma cor para cada pixel da face de 16 × 16. */
+const PIXEL_TEXTURE_COLORS = 16 * 16;
+
 /** Detalhes que não têm o que pintar sem o `label`, e o que falta em cada um. */
 const REQUIRED_LABELS: Readonly<Partial<Record<TextureDetail, string>>> = {
   letter: 'a letra',
@@ -164,13 +167,15 @@ function parseFaces(textures: JsonObjectReader): BlockFaces {
 
 export function parseTexture(texture: JsonObjectReader): TextureSpec {
   const detail = texture.optionalField('detail')?.oneOf(TEXTURE_DETAILS) ?? null;
+  const pattern = texture.field('pattern').oneOf(TEXTURE_PATTERNS);
+  const colors = colorList(texture.field('colors'));
 
-  return {
-    pattern: texture.field('pattern').oneOf(TEXTURE_PATTERNS),
-    colors: colorList(texture.field('colors')),
-    detail,
-    label: parseLabel(texture, detail),
-  };
+  // Com menos cores, o desenho pixel por pixel ficaria com um buraco; com mais, sobraria cor sem lugar.
+  if (pattern === 'pixels' && colors.length !== PIXEL_TEXTURE_COLORS) {
+    texture.fail(`o padrão "pixels" precisa de ${PIXEL_TEXTURE_COLORS} cores, uma por pixel`);
+  }
+
+  return { pattern, colors, detail, label: parseLabel(texture, detail) };
 }
 
 /**

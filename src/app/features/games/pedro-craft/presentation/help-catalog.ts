@@ -12,6 +12,7 @@ import type {
   NoteLetter,
   ToolType,
 } from '../models/content.model';
+import { isCustomBlockId } from '../models/custom-block.model';
 
 /**
  * A parte da ajuda que se escreve sozinha, a partir do conteúdo.
@@ -26,6 +27,9 @@ const ALTERNATIVES = new Intl.ListFormat('pt-BR', { type: 'disjunction' });
 
 /** No Criativo a mochila tem todos os itens: é o caminho de quem não sai de receita, drop nem colheita. */
 const CREATIVE_ONLY_OBTAIN = 'Pegue na mochila do modo Criativo.';
+
+/** O bloco pintado nasce na tela Criar bloco, e não de receita, drop nem colheita. */
+const CUSTOM_BLOCK_OBTAIN = 'Você pintou este bloco em Criar bloco. Pegue na mochila do modo Criativo.';
 
 /** Quantos usos de um material a ajuda cita; mais que isso vira "e outras coisas". */
 const MAX_USES_LISTED = 4;
@@ -228,6 +232,10 @@ function musicNoteName(note: MusicNote): string {
 function blockSentence(blockId: string, catalog: CraftCatalog): string {
   const block = catalog.block(blockId);
 
+  if (isCustomBlockId(block.id)) {
+    return 'Bloco que você pintou: coloque no mundo para enfeitar e construir. Para mudar o desenho, volte em Criar bloco.';
+  }
+
   switch (block.interaction) {
     case 'workbench':
       return 'Coloque no chão e use para abrir a grade grande de fabricar.';
@@ -306,6 +314,10 @@ function blockSentence(blockId: string, catalog: CraftCatalog): string {
 
 /** De onde o item vem: receita, fornalha, blocos, plantações e bichos. */
 function describeObtain(item: ItemDefinition, catalog: CraftCatalog): string {
+  if (isCustomBlockId(item.id)) {
+    return CUSTOM_BLOCK_OBTAIN;
+  }
+
   const { content } = catalog;
   const tables = new Set(content.lootTables.filter((table) => table.entries.some((entry) => entry.item === item.id)).map((table) => table.id));
   const ways: string[] = [];

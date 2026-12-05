@@ -1,4 +1,6 @@
-import type { CraftCatalog } from '../content/craft-catalog';
+import { createBlankDesign } from '../block-editor/block-design';
+import { CraftCatalog } from '../content/craft-catalog';
+import { withCustomBlocks } from '../content/custom-block-content';
 import { loadTestCatalog } from '../testing/craft-test-content';
 import { itemHelp, recipeHelp, smeltingHelp } from './help-catalog';
 import { HELP_TOPICS } from './help-topics';
@@ -51,6 +53,15 @@ describe('Ajuda do PedroCraft', () => {
     expect(byId.get('note-dotted-whole-b-flat')?.use).toContain('semibreve pontuada de si bemol');
     expect(byId.get('note-eighth-f-sharp-high')?.use).toContain('colcheia de fá sustenido alto');
     expect(byId.get('note-eighth-c')?.obtain).toContain('fabricando');
+  });
+
+  it('explica o bloco pintado em Criar bloco: para que serve e de onde vem', () => {
+    const painted = new CraftCatalog(withCustomBlocks(catalog.content, [{ id: 'custom-1', name: 'Castelo', design: createBlankDesign() }]));
+    const help = itemHelp(painted).find((item) => item.id === 'custom-1');
+
+    expect(help?.name).toBe('Castelo');
+    expect(help?.use).toContain('Bloco que você pintou');
+    expect(help?.obtain).toContain('Você pintou este bloco em Criar bloco.');
   });
 
   it('lista todas as receitas e tudo o que a fornalha faz', () => {

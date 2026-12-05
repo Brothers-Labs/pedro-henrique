@@ -371,6 +371,20 @@ export function paintItemIcon(catalog: CraftCatalog, itemId: string, size: numbe
   return canvas;
 }
 
+/**
+ * Um bloco em perspectiva, igual ao ícone da mochila, sem precisar de um
+ * catálogo: é a prévia do bloco que a criança está pintando em "Criar bloco".
+ */
+export function paintBlockPreview(block: BlockDefinition, size: number): HTMLCanvasElement {
+  const canvas = createCanvas(size, size);
+  const context = context2d(canvas);
+
+  context.imageSmoothingEnabled = false;
+  paintBlockIcon(context, block, size);
+
+  return canvas;
+}
+
 /** O retrato do herói do Maker, centralizado no quadrado do ícone e com a suavização ligada: é desenho, não pixel. */
 function paintHeroIcon(context: CanvasRenderingContext2D, hero: HeroId, size: number): void {
   const portrait = paintCharacterIcon(paletteFor(DEFAULT_LOOK, hero), 2);
