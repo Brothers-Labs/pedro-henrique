@@ -104,14 +104,18 @@ export class BlockAtlas implements TileSource {
   /**
    * Repinta as faces com as cores da estação (a grama branca de neve, as
    * folhas laranjas). Acontece uma vez por estação, não a cada quadro; a
-   * paleta vazia volta às cores originais.
+   * paleta vazia volta às cores originais. O desenho pixel por pixel dos
+   * blocos pintados pela criança não muda: o verde que ela escolheu continua
+   * verde no inverno.
    */
   applyPalette(palette: Readonly<Record<string, string>>): void {
     const swap = (color: string): string => palette[color.toLowerCase()] ?? color;
 
     paintRecipes(
       this.canvas,
-      this.recipes.map(({ spec, growth }) => ({ spec: { ...spec, colors: spec.colors.map(swap) }, growth })),
+      this.recipes.map(({ spec, growth }) =>
+        spec.pattern === 'pixels' ? { spec, growth } : { spec: { ...spec, colors: spec.colors.map(swap) }, growth },
+      ),
     );
     this.texture.needsUpdate = true;
   }

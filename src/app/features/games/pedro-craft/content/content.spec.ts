@@ -1,6 +1,7 @@
 import { HEROES } from '../../pedro-maker/config/hero.config';
 import { TestBed } from '@angular/core/testing';
 
+import { createBlankDesign } from '../block-editor/block-design';
 import { recipeRequirements } from '../engine/simulation/crafting';
 import {
   CHAIR_SEAT_HEIGHT,
@@ -13,6 +14,7 @@ import {
   type CraftingRecipe,
 } from '../models/content.model';
 import { CraftContentService } from '../services/craft-content.service';
+import { CUSTOM_BLOCKS_STORAGE_KEY, CustomBlocksService } from '../services/custom-blocks.service';
 import {
   type ContentFiles as MutableFiles,
   fetchPublishedContentFiles,
@@ -687,6 +689,16 @@ describe('Conteúdo do PedroCraft', () => {
       expect(errorOf(() => parseCraftContent(files)).message).toContain('use a figura (eighth, quarter,');
     });
 
+    it('recusa desenho pixel por pixel sem uma cor para cada um dos 256 pixels', () => {
+      record(entry(files, 'blocks', 'blocks', 'white-block')['textures'])['all'] = { pattern: 'pixels', colors: ['#ffffff', '#000000'] };
+
+      expect(errorOf(() => parseCraftContent(files)).message).toContain('o padrão "pixels" precisa de 256 cores, uma por pixel');
+
+      record(entry(files, 'blocks', 'blocks', 'white-block')['textures'])['all'] = { pattern: 'pixels', colors: Array<string>(256).fill('#ffffff') };
+
+      expect(() => parseCraftContent(files)).not.toThrow();
+    });
+
     it('recusa explosão maior que a da bomba nuclear', () => {
       record(entry(files, 'blocks', 'blocks', 'nuclear-bomb')['explosive'])['radius'] = 31;
 
@@ -946,8 +958,27 @@ describe('Conteúdo do PedroCraft', () => {
       const first = await service.load();
       const second = await service.load();
 
-      expect(first).toBe(second);
+      expect(first.content).withContext('sem blocos pintados, o conteúdo é o mesmo dos JSON').toBe(second.content);
       expect(loadContent).toHaveBeenCalledTimes(2);
+    });
+
+    it('monta o catálogo com os blocos pintados de agora, sem buscar os JSON de novo', async () => {
+      const loadContent = jasmine.createSpy('loadContent').and.resolveTo(parseCraftContent(files));
+
+      localStorage.removeItem(CUSTOM_BLOCKS_STORAGE_KEY);
+      TestBed.configureTestingModule({ providers: [{ provide: CRAFT_CONTENT_GATEWAY, useValue: { loadContent } }] });
+
+      const service = TestBed.inject(CraftContentService);
+      const before = await service.load();
+
+      TestBed.inject(CustomBlocksService).create('Meu castelo', createBlankDesign());
+
+      const after = await service.load();
+
+      localStorage.removeItem(CUSTOM_BLOCKS_STORAGE_KEY);
+      expect(before.hasItem('custom-1')).toBeFalse();
+      expect(after.block('custom-1').name).toBe('Meu castelo');
+      expect(loadContent).toHaveBeenCalledTimes(1);
     });
   });
 });

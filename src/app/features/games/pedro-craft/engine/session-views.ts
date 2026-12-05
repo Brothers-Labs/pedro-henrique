@@ -2,6 +2,7 @@ import { GRID_SIZE } from '../content/parsers/parse-recipes';
 import type { CraftCatalog } from '../content/craft-catalog';
 import type { CraftingStation, GoalDefinition } from '../models/content.model';
 import type { CraftHudState, RecipeView, ScreenView, SlotView } from '../models/craft-session.model';
+import { isCustomBlockId } from '../models/custom-block.model';
 import { canCraftFrom, fitsStation, recipeRequirements } from './simulation/crafting';
 import type { CraftSimulation } from './simulation/craft-simulation';
 import { HOTBAR_SIZE, type ItemStack, type SlotContent } from './simulation/inventory';
@@ -91,7 +92,7 @@ export function screenView(simulation: CraftSimulation): ScreenView | null {
     chest: screen.kind === 'chest' ? slots(screen.slots) : null,
     infiniteChest: simulation.mode === 'infinite' && screen.kind === 'chest',
     player: simulation.players.length > 1 ? simulation.activePlayer.index + 1 : null,
-    creativeItems: simulation.mode === 'creative' && screen.kind === 'inventory' ? simulation.catalog.items.map((item) => item.id) : [],
+    creativeItems: simulation.mode === 'creative' && screen.kind === 'inventory' ? creativeItems(simulation.catalog) : [],
     furnace:
       screen.kind === 'furnace'
         ? {
@@ -138,4 +139,11 @@ function stackView(simulation: CraftSimulation, stack: ItemStack): SlotView {
     count: stack.count,
     wear: stack.durability !== null && maxDurability ? stack.durability / maxDurability : null,
   };
+}
+
+/** Os blocos pintados em Criar bloco vêm primeiro: a criança acha o que acabou de pintar sem rolar a mochila inteira. */
+function creativeItems(catalog: CraftCatalog): readonly string[] {
+  const ids = catalog.items.map((item) => item.id);
+
+  return [...ids.filter(isCustomBlockId), ...ids.filter((id) => !isCustomBlockId(id))];
 }
