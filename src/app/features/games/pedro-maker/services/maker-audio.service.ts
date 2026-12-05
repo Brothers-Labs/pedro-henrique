@@ -185,6 +185,27 @@ export class MakerAudioService {
     playTone(context, context.destination, tone(frequency * 2, 0, 0.16, 'triangle', 0.05));
   }
 
+  /**
+   * Uma nota de altura e duração exatas (os blocos de nota do PedroCraft):
+   * `midiNote` é o número MIDI (60 é o dó central) e `seconds`, quanto ela soa.
+   */
+  playPitch(midiNote: number, seconds: number): void {
+    if (!this.canPlaySounds() || !Number.isFinite(midiNote) || !Number.isFinite(seconds) || seconds <= 0) {
+      return;
+    }
+
+    const context = this.resolveContext();
+
+    if (!context) {
+      return;
+    }
+
+    const frequency = midiToHertz(midiNote);
+
+    playTone(context, context.destination, tone(frequency, 0, seconds, 'triangle', 0.18));
+    playTone(context, context.destination, tone(frequency * 2, 0, Math.min(seconds, 0.2), 'sine', 0.05));
+  }
+
   /** Começa a trilha do tema. Chamar de novo troca de trilha sem sobrepor. */
   startMusic(theme: LevelTheme): void {
     this.stopMusic();

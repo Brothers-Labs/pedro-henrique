@@ -1,4 +1,4 @@
-import { MAZE_FIGURES, type MazeFigure, type TextureSpec } from '../models/content.model';
+import { MAZE_FIGURES, type MazeFigure, NOTE_DURATIONS, NOTE_LETTERS, type TextureSpec } from '../models/content.model';
 import { paintTile, textureKey, TILE_SIZE } from './craft-tiles';
 
 const INK = '#1f1f1f';
@@ -99,6 +99,74 @@ describe('Faces pintadas do PedroCraft', () => {
         expect(drawing).withContext(`${MAZE_FIGURES[index]}: marca`).toContain('#');
       });
       expect(new Set(drawings).size).toBe(MAZE_FIGURES.length);
+    });
+  });
+
+  describe('notas musicais', () => {
+    const BORDER = '#7b5cd6';
+    const BODY = '#e02424';
+    const MARK = '#2b2350';
+    const note = (label: string): ((x: number, y: number) => string) =>
+      painted({ pattern: 'panel', colors: ['#f4f0ff', BORDER, BODY, MARK], detail: 'note', label });
+
+    it('pinta a semínima com cabeça cheia e haste na cor da nota, a letra na cor da marca e a moldura do bloco', () => {
+      const quarter = note('quarter-c');
+
+      expect([quarter(0, 0), quarter(15, 15)]).withContext('a moldura').toEqual([BORDER, BORDER]);
+      expect([quarter(5, 2), quarter(5, 10)]).withContext('a haste').toEqual([BODY, BODY]);
+      expect([quarter(3, 12), quarter(4, 12)]).withContext('a cabeça cheia').toEqual([BODY, BODY]);
+      expect([quarter(11, 9), quarter(11, 13)]).withContext('o C').toEqual([MARK, MARK]);
+      expect(quarter(6, 3)).withContext('sem bandeirinha').not.toBe(BODY);
+      expect(quarter(11, 2)).withContext('sem acidente').not.toBe(MARK);
+    });
+
+    it('diferencia as figuras: bandeirinha da colcheia, cabeça vazada da mínima, semibreve sem haste e o ponto', () => {
+      expect(note('eighth-c')(6, 3)).withContext('a bandeirinha da colcheia').toBe(BODY);
+      expect(note('half-c')(3, 12)).withContext('o vão da mínima').not.toBe(BODY);
+      expect(note('half-c')(7, 12)).withContext('a mínima sem ponto').not.toBe(BODY);
+      expect(note('dotted-half-c')(7, 12)).withContext('o ponto da mínima pontuada').toBe(BODY);
+      expect(note('whole-c')(5, 2)).withContext('a semibreve não tem haste').not.toBe(BODY);
+      expect(note('whole-c')(2, 6)).withContext('o anel da semibreve').toBe(BODY);
+      expect(note('whole-c')(3, 7)).withContext('o vão da semibreve').not.toBe(BODY);
+      expect(note('dotted-whole-c')(8, 8)).withContext('o ponto da semibreve pontuada').toBe(BODY);
+    });
+
+    it('pinta o sustenido e o bemol em cima da letra', () => {
+      const sharp = note('half-f-sharp');
+      const flat = note('half-f-flat');
+
+      expect([sharp(11, 1), sharp(13, 1), sharp(12, 2)]).withContext('o sustenido').toEqual([MARK, MARK, MARK]);
+      expect(sharp(12, 1)).withContext('o vão do sustenido').not.toBe(MARK);
+      expect([flat(11, 1), flat(11, 5), flat(13, 4)]).withContext('o bemol').toEqual([MARK, MARK, MARK]);
+      expect(flat(13, 1)).withContext('o bemol só tem a haste à esquerda no alto').not.toBe(MARK);
+    });
+
+    it('marca a nota alta com uma barrinha logo acima da letra', () => {
+      const high = note('quarter-f-sharp-high');
+      const low = note('quarter-f-sharp');
+
+      expect([high(11, 7), high(12, 7), high(13, 7)]).withContext('a barrinha do fá alto').toEqual([MARK, MARK, MARK]);
+      expect(low(12, 7)).withContext('o fá baixo não tem barrinha').not.toBe(MARK);
+      expect(high(11, 1)).withContext('o sustenido continua no alto').toBe(MARK);
+    });
+
+    it('cada nota do quadro tem desenho próprio', () => {
+      const labels = NOTE_DURATIONS.flatMap((duration) =>
+        NOTE_LETTERS.flatMap((letter) =>
+          (letter === 'f' ? ['', '-high'] : ['']).flatMap((octave) => ['', '-sharp', '-flat'].map((accidental) => `${duration}-${letter}${accidental}${octave}`)),
+        ),
+      );
+      const drawings = labels.map((label) => {
+        const pixel = note(label);
+
+        return Array.from({ length: TILE_SIZE * TILE_SIZE }, (_, index) => {
+          const color = pixel(index % TILE_SIZE, Math.floor(index / TILE_SIZE));
+
+          return color === BODY ? 'o' : color === MARK ? '#' : '.';
+        }).join('');
+      });
+
+      expect(new Set(drawings).size).toBe(labels.length);
     });
   });
 

@@ -3,7 +3,7 @@ import { parseCraftContent } from '../content/parse-content';
 import { type ContentFiles, fetchPublishedContentFiles, type JsonRecord, type JsonValue, loadTestCatalog } from '../testing/craft-test-content';
 import { type GeneratedWorld, generateWorld } from './world-generator';
 
-function sameCells(first: Uint8Array, second: Uint8Array): boolean {
+function sameCells(first: Uint16Array, second: Uint16Array): boolean {
   return first.length === second.length && first.every((value, index) => value === second[index]);
 }
 
@@ -170,7 +170,7 @@ describe('Gerador de mundo do PedroCraft', () => {
     quarry['rareOres'] = (quarry['rareOres'] as JsonValue[]).slice(0, 1);
 
     const older = new CraftCatalog(parseCraftContent(files));
-    const diamond = (cells: Uint8Array, source: CraftCatalog): number[] =>
+    const diamond = (cells: Uint16Array, source: CraftCatalog): number[] =>
       [...cells].flatMap((cell, index) => (source.blockAt(cell)?.id === 'diamond-ore' ? [index] : []));
 
     expect(diamond(generated.world.snapshot, catalog)).toEqual(diamond(generateWorld(older, 42).world.snapshot, older));

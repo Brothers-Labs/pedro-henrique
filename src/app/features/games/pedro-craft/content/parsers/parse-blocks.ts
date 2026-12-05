@@ -10,6 +10,8 @@ import {
   type ExplosiveBlock,
   isMazeFigure,
   MAZE_FIGURES,
+  NOTE_DURATIONS,
+  parseMusicNote,
   type PortalBlock,
   TEXTURE_DETAILS,
   TEXTURE_PATTERNS,
@@ -38,6 +40,13 @@ const BAND_LABEL = /^\d{1,3}$/;
 
 /** Uma letra maiúscula só, grande, ocupando o bloco do alfabeto. */
 const LETTER_LABEL = /^[A-Z]$/;
+
+/** Detalhes que não têm o que pintar sem o `label`, e o que falta em cada um. */
+const REQUIRED_LABELS: Readonly<Partial<Record<TextureDetail, string>>> = {
+  letter: 'a letra',
+  figure: 'o personagem',
+  note: 'a nota',
+};
 
 export function parseBlocks(value: unknown): readonly BlockDefinition[] {
   const root = JsonReader.root('blocks', value).object();
@@ -165,19 +174,16 @@ export function parseTexture(texture: JsonObjectReader): TextureSpec {
 }
 
 /**
- * O texto só tem onde ser pintado em três detalhes: o número na faixa da TNT,
- * a letra do bloco do alfabeto e o personagem da Maze Maker. Sem a letra ou
- * sem o personagem, o bloco não teria o que mostrar.
+ * O texto só tem onde ser pintado em quatro detalhes: o número na faixa da
+ * TNT, a letra do bloco do alfabeto, o personagem da Maze Maker e a nota
+ * musical. Sem a letra, o personagem ou a nota, o bloco não teria o que mostrar.
  */
 function parseLabel(texture: JsonObjectReader, detail: TextureDetail | null): string | null {
   const label = texture.optionalField('label');
+  const missing = detail === null ? undefined : REQUIRED_LABELS[detail];
 
-  if (detail === 'letter' && !label) {
-    return texture.fail('o "detail" "letter" precisa do "label" com a letra');
-  }
-
-  if (detail === 'figure' && !label) {
-    return texture.fail('o "detail" "figure" precisa do "label" com o personagem');
+  if (missing && !label) {
+    return texture.fail(`o "detail" "${detail}" precisa do "label" com ${missing}`);
   }
 
   if (!label) {
@@ -198,5 +204,9 @@ function parseLabel(texture: JsonObjectReader, detail: TextureDetail | null): st
     return isMazeFigure(text) ? text : label.fail(`use um destes personagens: ${MAZE_FIGURES.join(', ')}`);
   }
 
-  return texture.fail('"label" só vale com o "detail" "band", "letter" ou "figure"');
+  if (detail === 'note') {
+    return parseMusicNote(text) ? text : label.fail(`use a figura (${NOTE_DURATIONS.join(', ')}) e a nota, de "a" a "g", como "quarter-c", "half-f-sharp" ou "eighth-f-high"`);
+  }
+
+  return texture.fail('"label" só vale com o "detail" "band", "letter", "figure" ou "note"');
 }

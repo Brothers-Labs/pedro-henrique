@@ -15,8 +15,8 @@ import type {
 /** Número interno do vazio no mundo. */
 export const AIR = 0;
 
-/** O mundo guarda blocos em `Uint8Array`: cabem 255 tipos além do ar. */
-const MAX_BLOCK_TYPES = 255;
+/** O mundo guarda blocos em `Uint16Array`: cabem 65.535 tipos além do ar. */
+const MAX_BLOCK_TYPES = 65_535;
 
 /**
  * Conteúdo pronto para consulta rápida durante o jogo.

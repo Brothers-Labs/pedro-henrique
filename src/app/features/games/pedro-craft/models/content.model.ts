@@ -68,6 +68,7 @@ export const TEXTURE_DETAILS = [
   'radiation',
   'letter',
   'figure',
+  'note',
 ] as const;
 
 export type TextureDetail = (typeof TEXTURE_DETAILS)[number];
@@ -85,8 +86,9 @@ export interface TextureSpec {
   readonly detail: TextureDetail | null;
   /**
    * Texto pintado no bloco: o número da faixa (`band`), a força da TNT gigante,
-   * a letra grande (`letter`) dos blocos do alfabeto ou qual personagem da
-   * Maze Maker (`figure`) aparece no bloco.
+   * a letra grande (`letter`) dos blocos do alfabeto, qual personagem da
+   * Maze Maker (`figure`) aparece no bloco ou qual nota musical (`note`) o
+   * bloco mostra e toca, como `dotted-half-f-sharp`.
    */
   readonly label: string | null;
 }
@@ -111,6 +113,66 @@ export type MazeFigure = (typeof MAZE_FIGURES)[number];
 
 export function isMazeFigure(value: string): value is MazeFigure {
   return (MAZE_FIGURES as readonly string[]).includes(value);
+}
+
+/**
+ * As figuras dos blocos de nota, da mais curta à mais longa, como no quadro
+ * "As Notas" do Pedro (Endless Music): colcheia, semínima, mínima, mínima
+ * pontuada, semibreve e semibreve pontuada.
+ */
+export const NOTE_DURATIONS = ['eighth', 'quarter', 'half', 'dotted-half', 'whole', 'dotted-whole'] as const;
+
+export type NoteDuration = (typeof NOTE_DURATIONS)[number];
+
+/** Dó, ré, mi, fá, sol, lá e si, na notação em letras. */
+export const NOTE_LETTERS = ['c', 'd', 'e', 'f', 'g', 'a', 'b'] as const;
+
+export type NoteLetter = (typeof NOTE_LETTERS)[number];
+
+/** Sustenido sobe meio tom; bemol desce meio tom. Sem acidente, a nota é natural. */
+export const NOTE_ACCIDENTALS = ['sharp', 'flat'] as const;
+
+export type NoteAccidental = (typeof NOTE_ACCIDENTALS)[number];
+
+/**
+ * A nota de um bloco de nota (`note`): a figura diz quanto dura; a letra, o
+ * acidente e a oitava dizem a altura. A nota "alta" (`isHigh`) fica uma
+ * oitava acima, como o fá alto do quadro do Pedro.
+ */
+export interface MusicNote {
+  readonly duration: NoteDuration;
+  readonly letter: NoteLetter;
+  readonly accidental: NoteAccidental | null;
+  readonly isHigh: boolean;
+}
+
+const MUSIC_NOTE_LABEL = new RegExp(
+  `^(${NOTE_DURATIONS.join('|')})-([${NOTE_LETTERS.join('')}])(?:-(${NOTE_ACCIDENTALS.join('|')}))?(-high)?$`,
+);
+
+/**
+ * Lê o `label` de um bloco de nota: `<figura>-<letra>`, com `-sharp` ou
+ * `-flat` e depois `-high` quando houver, como `half-f-sharp-high`; `null`
+ * se não for nota.
+ */
+export function parseMusicNote(label: string): MusicNote | null {
+  const [, duration, letter, accidental, high] = MUSIC_NOTE_LABEL.exec(label) ?? [];
+
+  if (!isOneOf(NOTE_DURATIONS, duration) || !isOneOf(NOTE_LETTERS, letter)) {
+    return null;
+  }
+
+  const isHigh = high !== undefined;
+
+  if (accidental === undefined) {
+    return { duration, letter, accidental: null, isHigh };
+  }
+
+  return isOneOf(NOTE_ACCIDENTALS, accidental) ? { duration, letter, accidental, isHigh } : null;
+}
+
+function isOneOf<T extends string>(values: readonly T[], value: string | undefined): value is T {
+  return value !== undefined && (values as readonly string[]).includes(value);
 }
 
 /* Blocos ---------------------------------------------------------------------------- */

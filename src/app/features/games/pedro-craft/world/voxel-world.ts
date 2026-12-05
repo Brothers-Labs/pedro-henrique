@@ -6,15 +6,15 @@ export type BlockChangeListener = (x: number, y: number, z: number, previous: nu
 /**
  * O mundo de blocos: um número por célula, num vetor só.
  *
- * O mundo é do tamanho de uma fazenda (96 × 96 × 48 ≈ 432 KB), pequeno o
- * bastante para dispensar chunks esparsos. A ordem é x, depois z, depois y:
+ * O mundo é do tamanho de uma fazenda (96 × 96 × 48 ≈ 864 KB, dois bytes por
+ * célula), pequeno o bastante para dispensar chunks esparsos. A ordem é x, depois z, depois y:
  * percorrer uma coluna de chão é andar de `width × depth` em `width × depth`.
  *
  * Fora dos limites tudo é ar. Quem precisa de parede na borda (a física)
  * cuida disso; o mundo não inventa blocos que não existem.
  */
 export class VoxelWorld {
-  private readonly cells: Uint8Array;
+  private readonly cells: Uint16Array;
   private readonly layerSize: number;
   private readonly listeners = new Set<BlockChangeListener>();
 
@@ -24,11 +24,11 @@ export class VoxelWorld {
     readonly height: number,
   ) {
     this.layerSize = width * depth;
-    this.cells = new Uint8Array(this.layerSize * height);
+    this.cells = new Uint16Array(this.layerSize * height);
   }
 
   /** Cópia das células, para comparar mundos e fotografar o estado. */
-  get snapshot(): Uint8Array {
+  get snapshot(): Uint16Array {
     return this.cells.slice();
   }
 

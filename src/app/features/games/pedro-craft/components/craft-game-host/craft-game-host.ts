@@ -394,10 +394,15 @@ export class CraftGameHost {
       return;
     }
 
+    if (event.type === 'music-note') {
+      this.audio.playPitch(event.pitch, event.seconds);
+      return;
+    }
+
     this.zone.run(() => this.handle(event));
   }
 
-  private handle(event: Exclude<CraftSessionEvent, { readonly type: 'sound' }>): void {
+  private handle(event: Exclude<CraftSessionEvent, { readonly type: 'sound' | 'music-note' }>): void {
     switch (event.type) {
       case 'loading':
         this.loadingProgress.set(Math.round(event.progress * 100));

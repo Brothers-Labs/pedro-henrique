@@ -13,10 +13,10 @@ export function bestTools(catalog: CraftCatalog): readonly ItemDefinition[] {
 /** Renewable supply chest: strongest tools, building materials, then useful equipment. */
 export function infiniteSupplies(catalog: CraftCatalog): SlotContent[] {
   const tools = bestTools(catalog);
-  // Decorations go last: when the chest runs out of room, they are the ones left out (every carpet, chair, letter and Maze Maker figure included).
+  // Decorations go last: when the chest runs out of room, they are the ones left out (every carpet, chair, letter, Maze Maker figure and music note included).
   const decorative = ['oak-leaves', 'wool', 'flower-red', 'flower-yellow', 'gold-block', 'iron-block', 'diamond-block', 'emerald-block', 'netherite-block', 'white-block'];
   const decorativeShapes: readonly BlockShape[] = ['carpet', 'half', 'chair'];
-  const decorativeDetails: readonly (TextureDetail | null)[] = ['letter', 'figure'];
+  const decorativeDetails: readonly (TextureDetail | null)[] = ['letter', 'figure', 'note'];
   const isDecorative = (item: ItemDefinition): boolean => {
     const block = item.places === null ? null : catalog.block(item.places);
 

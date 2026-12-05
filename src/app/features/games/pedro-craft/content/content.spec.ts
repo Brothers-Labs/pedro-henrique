@@ -2,7 +2,16 @@ import { HEROES } from '../../pedro-maker/config/hero.config';
 import { TestBed } from '@angular/core/testing';
 
 import { recipeRequirements } from '../engine/simulation/crafting';
-import { CHAIR_SEAT_HEIGHT, type ContentFile, MAZE_FIGURES, type CraftContent, type CraftingRecipe } from '../models/content.model';
+import {
+  CHAIR_SEAT_HEIGHT,
+  type ContentFile,
+  MAZE_FIGURES,
+  NOTE_DURATIONS,
+  NOTE_LETTERS,
+  parseMusicNote,
+  type CraftContent,
+  type CraftingRecipe,
+} from '../models/content.model';
 import { CraftContentService } from '../services/craft-content.service';
 import {
   type ContentFiles as MutableFiles,
@@ -270,6 +279,44 @@ describe('Conteúdo do PedroCraft', () => {
 
         expect([block?.textures.top.label, block?.textures.side.label]).withContext(id).toEqual([figure, figure]);
         expect(block?.textures.side.detail).withContext(id).toBe('figure');
+        expect(block?.drops).withContext(id).toBe(id);
+        expect(content.items.find((item) => item.id === id)?.places).withContext(id).toBe(id);
+        expect(recipe ? recipeRequirements(recipe) : []).withContext(`${id} → ${next}`).toEqual([{ item: id, count: 1 }]);
+      });
+    });
+
+    it('as notas do Endless Music: as 6 figuras com as 7 notas, natural, sustenido e bemol, e o fá baixo e alto', () => {
+      const labels = content.blocks.filter((block) => block.textures.side.detail === 'note').map((block) => block.textures.side.label);
+      const expected = NOTE_DURATIONS.flatMap((duration) =>
+        NOTE_LETTERS.flatMap((letter) =>
+          (letter === 'f' ? ['', '-high'] : ['']).flatMap((octave) => ['', '-sharp', '-flat'].map((accidental) => `${duration}-${letter}${accidental}${octave}`)),
+        ),
+      );
+
+      expect(labels).toEqual(expected);
+    });
+
+    it('as notas saem de 1 bloco branco e 1 flor amarela, cada uma vira a seguinte, e a última volta a ser bloco branco', () => {
+      const chain = content.items.filter((item) => item.id.startsWith('note-')).map((item) => item.id);
+      const first = content.recipes.crafting.find((recipe) => recipe.id === chain[0]);
+
+      expect(chain.length).toBe(144);
+      expect(chain[0]).toBe('note-eighth-c');
+      expect(first ? recipeRequirements(first) : []).toEqual(
+        jasmine.arrayWithExactContents([
+          { item: 'white-block', count: 1 },
+          { item: 'flower-yellow', count: 1 },
+        ]),
+      );
+
+      chain.forEach((id, index) => {
+        const block = content.blocks.find((candidate) => candidate.id === id);
+        const label = id.replace(/^note-/, '');
+        const next = chain[index + 1] ?? 'white-block';
+        const recipe = content.recipes.crafting.find((candidate) => candidate.output.item === next && candidate.type === 'shapeless' && candidate.ingredients[0].item === id);
+
+        expect([block?.textures.top.label, block?.textures.side.label]).withContext(id).toEqual([label, label]);
+        expect(parseMusicNote(label)).withContext(id).not.toBeNull();
         expect(block?.drops).withContext(id).toBe(id);
         expect(content.items.find((item) => item.id === id)?.places).withContext(id).toBe(id);
         expect(recipe ? recipeRequirements(recipe) : []).withContext(`${id} → ${next}`).toEqual([{ item: id, count: 1 }]);
@@ -624,6 +671,20 @@ describe('Conteúdo do PedroCraft', () => {
       record(record(entry(files, 'blocks', 'blocks', 'maze-heart')['textures'])['all'])['label'] = 'dragon';
 
       expect(errorOf(() => parseCraftContent(files)).message).toContain('use um destes personagens: half-heart,');
+    });
+
+    it('recusa bloco de nota sem a nota ou com uma nota que o jogo não sabe tocar', () => {
+      delete record(record(entry(files, 'blocks', 'blocks', 'note-quarter-c')['textures'])['all'])['label'];
+
+      expect(errorOf(() => parseCraftContent(files)).message).toContain('o "detail" "note" precisa do "label" com a nota');
+
+      record(record(entry(files, 'blocks', 'blocks', 'note-quarter-c')['textures'])['all'])['label'] = 'quarter-h';
+
+      expect(errorOf(() => parseCraftContent(files)).message).toContain('use a figura (eighth, quarter,');
+
+      record(record(entry(files, 'blocks', 'blocks', 'note-quarter-c')['textures'])['all'])['label'] = 'sixteenth-c';
+
+      expect(errorOf(() => parseCraftContent(files)).message).toContain('use a figura (eighth, quarter,');
     });
 
     it('recusa explosão maior que a da bomba nuclear', () => {

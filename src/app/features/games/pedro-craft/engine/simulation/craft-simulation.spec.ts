@@ -173,6 +173,31 @@ describe('Simulação do PedroCraft: colher e construir', () => {
     expect(world.get(TARGET.x, 4, TARGET.z + 1)).toBe(catalog.blockNumber('door'));
   });
 
+  it('o botão de usar toca o bloco de nota com a altura e a duração da nota', () => {
+    put('note-half-f-sharp');
+    run(1, { secondaryPressed: true });
+
+    expect(events).toContain({ type: 'music-note', pitch: 66, seconds: 1 });
+    expect(world.get(TARGET.x, TARGET.y, TARGET.z)).withContext('o bloco de nota continua no lugar').toBe(catalog.blockNumber('note-half-f-sharp'));
+  });
+
+  it('com um bloco na mão, usar o bloco de nota coloca o bloco ao lado, e só a nota nova toca', () => {
+    put('note-quarter-c');
+    simulation.inventory.slots[0] = { item: 'note-dotted-whole-g', count: 2, durability: null };
+    run(1, { secondaryPressed: true });
+
+    expect(world.get(TARGET.x - 1, TARGET.y, TARGET.z)).toBe(catalog.blockNumber('note-dotted-whole-g'));
+    expect(events.filter((event) => event.type === 'music-note')).toEqual([{ type: 'music-note', pitch: 67, seconds: 3 }]);
+  });
+
+  it('colocar um bloco comum não toca nota', () => {
+    put('stone');
+    simulation.inventory.slots[0] = { item: 'oak-planks', count: 1, durability: null };
+    run(1, { secondaryPressed: true });
+
+    expect(events.some((event) => event.type === 'music-note')).toBeFalse();
+  });
+
   it('a linha da mochila mirada no lado da pedra cola na parede dela e gasta uma da pilha', () => {
     put('stone');
     put('stone', TARGET.x - 1, 3);

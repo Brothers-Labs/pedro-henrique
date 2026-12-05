@@ -12,7 +12,7 @@ import { parseAmount } from './parse-recipes';
 /** Letra das construções que significa "ar": nunca pode ser usada na legenda. */
 export const STRUCTURE_AIR = '.';
 
-/** Teto do mundo: o `Uint8Array` do motor e a malha foram pensados para mundos pequenos. */
+/** Teto do mundo: o vetor de células do motor e a malha foram pensados para mundos pequenos. */
 const MAX_DIMENSION = 256;
 const MAX_HEIGHT = 64;
 
