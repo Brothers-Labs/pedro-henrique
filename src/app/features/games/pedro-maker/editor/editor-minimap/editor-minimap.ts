@@ -16,6 +16,8 @@ import type { EditorLevel } from '../editor-state';
 
 /** Cor de cada peça no mapinha: o bastante para reconhecer o caminho, sem detalhe. */
 const GIANT_COIN_COLOR = '#ffc629';
+/** Roxo das Moedas Flor: no minimapa também se vê que são de outro contador. */
+const FLOWER_COIN_COLOR = '#b45cf0';
 
 const MARKER_COLORS: Readonly<Partial<Record<LevelObjectType, string>>> = {
   start: '#3fa3f5',
@@ -30,6 +32,11 @@ const MARKER_COLORS: Readonly<Partial<Record<LevelObjectType, string>>> = {
   crystal: '#6fe3ff',
   'coin-chest': '#ffc629',
   'mega-coin': '#ffc629',
+  'flower-coin-small': FLOWER_COIN_COLOR,
+  'flower-coin-medium': FLOWER_COIN_COLOR,
+  'flower-coin-large': FLOWER_COIN_COLOR,
+  'jumping-seed': '#7cc24a',
+  'singing-plant': '#e64980',
   key: '#ffc629',
   'locked-door': '#7a4a2a',
   chain: '#8d96a8',

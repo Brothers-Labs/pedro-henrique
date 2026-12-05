@@ -1,5 +1,5 @@
 import { BIG_COIN_VALUE, HUGE_COIN_VALUE, TILE_SIZE } from '../../config/physics.config';
-import { giantCoinValue, isGiantCoinType, type ItemType, type LevelObject, type PowerUpKind } from '../../models/level.model';
+import { giantCoinValue, isFlowerCoinType, isGiantCoinType, type ItemType, type LevelObject, type PowerUpKind } from '../../models/level.model';
 
 export type CollectibleKind = ItemType;
 
@@ -11,6 +11,8 @@ export interface Collectible {
   y: number;
   readonly powerUp?: PowerUpKind;
   readonly crystalIndex?: number;
+  /** Quantas vezes a Semente Saltitante já fugiu. */
+  readonly hops?: number;
   /** Saiu de um bloco surpresa: a tela faz o item crescer ao aparecer. */
   readonly spawnedAt: number | null;
 }
@@ -56,7 +58,7 @@ export class CollectibleSystem {
       const x = (object.x + 0.5) * TILE_SIZE;
       const y = (object.y + 0.5) * TILE_SIZE;
 
-      if (isGiantCoinType(object.type)) {
+      if (isGiantCoinType(object.type) || isFlowerCoinType(object.type)) {
         this.spawn(object.type, x, y, {}, null);
         continue;
       }
@@ -68,6 +70,9 @@ export class CollectibleSystem {
         case 'mega-coin':
         case 'heart':
           this.spawn(object.type, x, y, {}, null);
+          break;
+        case 'jumping-seed':
+          this.spawn('jumping-seed', x, y, { hops: 0 }, null);
           break;
         case 'crystal':
           this.spawn('crystal', x, y, { crystalIndex: crystalIndexOf.get(object) }, null);
@@ -90,10 +95,10 @@ export class CollectibleSystem {
     kind: CollectibleKind,
     x: number,
     y: number,
-    extra: { readonly powerUp?: PowerUpKind; readonly crystalIndex?: number },
+    extra: { readonly powerUp?: PowerUpKind; readonly crystalIndex?: number; readonly hops?: number },
     spawnedAt: number | null,
   ): void {
-    this.items.push({ id: this.nextId, kind, x, y, powerUp: extra.powerUp, crystalIndex: extra.crystalIndex, spawnedAt });
+    this.items.push({ id: this.nextId, kind, x, y, powerUp: extra.powerUp, crystalIndex: extra.crystalIndex, hops: extra.hops, spawnedAt });
     this.nextId += 1;
   }
 
@@ -142,6 +147,11 @@ export function coinValue(kind: CollectibleKind): number {
     return giantCoinValue(kind);
   }
 
+  // A Moeda Flor tem contador próprio: não entra na meta das moedas comuns nem no ímã.
+  if (isFlowerCoinType(kind)) {
+    return 0;
+  }
+
   switch (kind) {
     case 'coin':
       return 1;
@@ -151,6 +161,7 @@ export function coinValue(kind: CollectibleKind): number {
       return HUGE_COIN_VALUE;
     case 'mega-coin':
       return MEGA_COIN.directValue + MEGA_COIN.showerCoins;
+    case 'jumping-seed':
     case 'crystal':
     case 'heart':
     case 'power-up':

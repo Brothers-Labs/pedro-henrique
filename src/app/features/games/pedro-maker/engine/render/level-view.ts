@@ -27,6 +27,7 @@ import { ParticleSystem } from './particle-system';
 import { PropView } from './prop-view';
 import type { QualitySettings } from './quality';
 import { SceneryView } from './scenery-view';
+import { SingingPlantView } from './singing-plant-view';
 import { TalkingFlowerView } from './talking-flower-view';
 import type { Stage } from './stage';
 import { TerrainView } from './terrain-view';
@@ -91,6 +92,7 @@ export class LevelView {
   private locks: LockView | null = null;
   private machines: MachineView | null = null;
   private talkingFlowers: TalkingFlowerView | null = null;
+  private singingPlants: SingingPlantView | null = null;
   private props: PropView | null = null;
   private pedro: PedroModel | null = null;
   /** Os amigos do Jogador 1, na ordem da simulação. */
@@ -164,6 +166,8 @@ export class LevelView {
         this.fireBars = new FireBarView(simulation.fireBars, this.space);
         this.fireTraps = new FireTrapView(simulation.fireTraps, this.space);
         this.talkingFlowers = new TalkingFlowerView(simulation.triggers.flowers, this.space);
+        this.singingPlants = new SingingPlantView(simulation.singingPlants.plants, this.space);
+        scene.add(this.singingPlants.root);
         scene.add(this.blocks.root, this.collectibles.root, this.fireballs.root, this.fireBars.root, this.fireTraps.root, this.talkingFlowers.root, this.pSwitches.root, this.locks.root, this.machines.root);
       },
       () => {
@@ -263,6 +267,7 @@ export class LevelView {
     this.locks?.update(now);
     this.machines?.update(now);
     this.talkingFlowers?.update(now);
+    this.singingPlants?.update(now);
     this.props?.update(now);
     this.scenery?.update(deltaSeconds);
     this.particles?.update(deltaSeconds);
@@ -295,6 +300,7 @@ export class LevelView {
     this.locks?.dispose();
     this.machines?.dispose();
     this.talkingFlowers?.dispose();
+    this.singingPlants?.dispose();
     this.props?.dispose();
     this.pedro?.dispose();
 
@@ -677,6 +683,7 @@ function poseOf(player: Player, now: number): PedroPose {
     hasHammer: player.hasPowerUp('hammer'),
     hammerSwingProgress: player.hammerSwingProgress(now),
     hasPenguinSuit: player.hasPowerUp('penguin-suit'),
+    hasElephantSuit: player.hasPowerUp('elephant-mushroom'),
   };
 }
 

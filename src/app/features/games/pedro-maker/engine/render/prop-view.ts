@@ -15,6 +15,7 @@ import { BALLOON_COLORS } from '../../art/decor-art';
 import type { ThemePalette } from '../../art/palettes';
 import { paintSignText } from '../../art/sign-text-art';
 import { SLIDE_PHYSICS, TILE_SIZE } from '../../config/physics.config';
+import { warpPipeLook, type WarpPipeLook, type WarpPipeOrientation } from '../../config/warp-pipes.config';
 import type { LevelObject, LevelTheme } from '../../models/level.model';
 import { CHEST_DROP_MS, type Checkpoint, type DoorKind, GOAL_FLAG_HEIGHT, type Sign, type TriggerSystem } from '../simulation/triggers';
 import { disposeTree } from './dispose';
@@ -39,12 +40,17 @@ const SIGN_TEXT_HEIGHT = SIGN_BOARD.height * 0.8;
 const SIGN_TEXTURE_WIDTH = 512;
 const SIGN_TEXT_MIN_FONT = 30;
 
-const DOOR_PARTS: Readonly<Record<DoorKind, () => readonly VoxelBox[]>> = {
+/** O cano não está aqui: a cara dele depende da letra, veja `warpPipe`. */
+const DOOR_PARTS: Readonly<Record<Exclude<DoorKind, 'pipe'>, () => readonly VoxelBox[]>> = {
   wooden: woodenDoor,
   golden: goldenDoor,
   secret: secretDoor,
-  pipe: warpPipe,
 };
+
+/** Altura do cano de pé, do chão ao alto da boca: o eixo em volta do qual ele vira. */
+const WARP_PIPE_HEIGHT = 1.73;
+/** Quanto do cano de vidro aparece: o bastante para ver a forma e o que está atrás. */
+const GLASS_PIPE_OPACITY = 0.45;
 
 const PORTAL_SWIRL_Y = 1.33;
 const PORTAL_OPEN_MS = 600;
@@ -161,11 +167,14 @@ export class PropView {
   /** Enfeites, placas e portas: nada disso se mexe, então vira uma malha só. */
   private buildStatic(objects: readonly LevelObject[]): void {
     const parts: VoxelBox[] = [];
-    const at = (x: number, y: number, z: number, model: readonly VoxelBox[]): void => {
+    /** O cano transparente vai para uma malha própria, com material de vidro. */
+    const glassParts: VoxelBox[] = [];
+    const place = (target: VoxelBox[], x: number, y: number, z: number, model: readonly VoxelBox[]): void => {
       for (const part of model) {
-        parts.push({ ...part, x: part.x + x, y: part.y + y, z: part.z + z });
+        target.push({ ...part, x: part.x + x, y: part.y + y, z: part.z + z });
       }
     };
+    const at = (x: number, y: number, z: number, model: readonly VoxelBox[]): void => place(parts, x, y, z, model);
 
     for (const object of objects) {
       const x = object.x + 0.5;
@@ -241,7 +250,17 @@ export class PropView {
     }
 
     for (const door of this.triggers.doors) {
-      at(this.space.x(door.x), this.space.y(door.y), DOOR_Z, DOOR_PARTS[door.kind]());
+      const x = this.space.x(door.x);
+      const y = this.space.y(door.y);
+
+      if (door.kind !== 'pipe') {
+        at(x, y, DOOR_Z, DOOR_PARTS[door.kind]());
+        continue;
+      }
+
+      const look = warpPipeLook(door.pair);
+
+      place(look.isGlass ? glassParts : parts, x, y, DOOR_Z, warpPipe(look));
     }
 
     if (parts.length > 0) {
@@ -250,6 +269,10 @@ export class PropView {
       mesh.receiveShadow = true;
       mesh.matrixAutoUpdate = false;
       this.root.add(mesh);
+    }
+
+    if (glassParts.length > 0) {
+      this.root.add(glassMesh(glassParts));
     }
   }
 
@@ -692,20 +715,55 @@ function signPost(hasText: boolean): readonly VoxelBox[] {
   ];
 }
 
-/** Cano mágico: tubo verde com a boca mais larga em cima e a entrada escura na frente. */
-function warpPipe(): readonly VoxelBox[] {
-  const green = '#2fae4e';
-  const dark = '#1f7a34';
-  const shine = '#7ee08f';
-
-  return [
-    box(0, 0.7, 0, 0.78, 1.4, 0.6, green),
+/** Cano mágico: tubo com a boca mais larga e a entrada escura na frente, virado como a letra manda. */
+function warpPipe(look: WarpPipeLook): readonly VoxelBox[] {
+  const { body, shine, rim, hole } = look.palette;
+  const standing = [
+    box(0, 0.7, 0, 0.78, 1.4, 0.6, body),
     box(-0.24, 0.7, 0.305, 0.08, 1.4, 0.01, shine),
-    box(0, 1.55, 0, 1.0, 0.36, 0.72, green),
+    box(0, 1.55, 0, 1.0, 0.36, 0.72, body),
     box(-0.32, 1.55, 0.365, 0.1, 0.36, 0.01, shine),
-    box(0, 1.55, 0.37, 1.0, 0.04, 0.01, dark),
-    box(0, 0.62, 0.305, 0.5, 1.0, 0.02, '#123d1c'),
+    box(0, 1.55, 0.37, 1.0, 0.04, 0.01, rim),
+    box(0, 0.62, 0.305, 0.5, 1.0, 0.02, hole),
   ];
+
+  return standing.map((part) => turnPipePart(part, look.orientation));
+}
+
+/**
+ * Leva uma peça do cano de pé para a posição do cano virado. De cabeça pra
+ * baixo, espelha na altura; deitado, gira um quarto de volta e fica com a
+ * barriga no chão da célula, centrado nela.
+ */
+function turnPipePart(part: VoxelBox, orientation: WarpPipeOrientation): VoxelBox {
+  const lying = { y: 0.5 + part.x, width: part.height, height: part.width };
+
+  switch (orientation) {
+    case 'up':
+      return part;
+    case 'down':
+      return { ...part, y: WARP_PIPE_HEIGHT - part.y };
+    case 'right':
+      return { ...part, ...lying, x: part.y - WARP_PIPE_HEIGHT / 2 };
+    case 'left':
+      return { ...part, ...lying, x: WARP_PIPE_HEIGHT / 2 - part.y };
+  }
+}
+
+/** Os canos de vidro numa malha só, meio transparente e sem esconder o que fica atrás. */
+function glassMesh(parts: readonly VoxelBox[]): Mesh {
+  const material = new MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.1,
+    transparent: true,
+    opacity: GLASS_PIPE_OPACITY,
+    depthWrite: false,
+  });
+  const mesh = new Mesh(buildBoxesGeometry(parts), material);
+
+  mesh.matrixAutoUpdate = false;
+
+  return mesh;
 }
 
 function woodenDoor(): readonly VoxelBox[] {

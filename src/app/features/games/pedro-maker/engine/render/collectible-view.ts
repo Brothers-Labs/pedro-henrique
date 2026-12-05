@@ -17,7 +17,7 @@ import {
 } from 'three';
 
 import { context2d, createCanvas, paint } from '../../art/canvas';
-import { BIG_COIN_SIZE, COIN_MULTIPLIER_COLORS, HUGE_COIN_SIZE, paintNumberedCoin } from '../../art/item-art';
+import { BIG_COIN_SIZE, COIN_MULTIPLIER_COLORS, FLOWER_COIN_SCALE, HUGE_COIN_SIZE, paintNumberedCoin } from '../../art/item-art';
 import { POWER_UP_LABELS } from '../../config/object-catalog';
 import {
   COIN_MULTIPLIER_KINDS,
@@ -27,6 +27,7 @@ import {
   type GiantCoinType,
   giantCoinValue,
   isCoinMultiplier,
+  isFlowerCoinType,
   isGiantCoinType,
   perGiantCoin,
   type PowerUpKind,
@@ -71,6 +72,8 @@ const POWER_UP_COLORS: Readonly<Record<PowerUpKind, string>> = {
   hammer: '#adb5bd',
   'penguin-suit': '#364fc7',
   'double-cherry': '#e03131',
+  'elephant-mushroom': '#8d99ae',
+  'blue-star-flower': '#4c6ef5',
   ...COIN_MULTIPLIER_COLORS,
 };
 
@@ -311,6 +314,14 @@ export class CollectibleView {
       return this.numberedCoin(item.kind);
     }
 
+    if (isFlowerCoinType(item.kind)) {
+      const coin = new Mesh(buildBoxesGeometry(flowerCoinParts(FLOWER_COIN_SCALE[item.kind])), this.voxelMaterial);
+
+      coin.castShadow = true;
+
+      return coin;
+    }
+
     switch (item.kind) {
       case 'crystal': {
         const crystal = new Mesh(new OctahedronGeometry(0.27).scale(1, 1.45, 1), this.crystalMaterial);
@@ -318,6 +329,13 @@ export class CollectibleView {
         crystal.castShadow = true;
 
         return crystal;
+      }
+      case 'jumping-seed': {
+        const seed = new Mesh(buildBoxesGeometry(seedParts()), this.voxelMaterial);
+
+        seed.castShadow = true;
+
+        return seed;
       }
       case 'heart': {
         const heart = new Mesh(buildBoxesGeometry(heartParts()), this.voxelMaterial);
@@ -490,6 +508,51 @@ export class CollectibleView {
   }
 }
 
+/** Raio da Moeda Flor grande, em blocos: do tamanho de uma moeda gigante. */
+const FLOWER_COIN_RADIUS = 0.42;
+
+/**
+ * Moeda Flor de cubinhos: o disco roxo em cruz e a flor nas duas faces, para
+ * aparecer enquanto ela gira. `scale` é o tamanho em relação à grande.
+ */
+function flowerCoinParts(scale: number): readonly VoxelBox[] {
+  const radius = FLOWER_COIN_RADIUS * scale;
+  const petal = radius * 0.34;
+  const reach = radius * 0.42;
+  const parts: VoxelBox[] = [
+    box(0, 0, 0, radius * 2, radius * 1.4, 0.1, '#b45cf0'),
+    box(0, 0, 0, radius * 1.4, radius * 2, 0.1, '#b45cf0'),
+  ];
+
+  for (const face of [0.06, -0.06]) {
+    parts.push(
+      box(reach, 0, face, petal, petal, 0.02, '#ffe1f4'),
+      box(-reach, 0, face, petal, petal, 0.02, '#ffe1f4'),
+      box(0, reach, face, petal, petal, 0.02, '#ffe1f4'),
+      box(0, -reach, face, petal, petal, 0.02, '#ffe1f4'),
+      box(0, 0, face * 1.2, petal * 0.9, petal * 0.9, 0.02, '#ffd23f'),
+    );
+  }
+
+  return parts;
+}
+
+/** Semente Saltitante: grão marrom com um broto verde em cima e olhinhos, de quem vai fugir. */
+function seedParts(): readonly VoxelBox[] {
+  const brown = '#a8692f';
+  const sprout = '#5cc24a';
+
+  return [
+    box(0, -0.08, 0, 0.3, 0.36, 0.24, brown),
+    box(0, -0.08, 0, 0.38, 0.24, 0.2, brown),
+    box(0, 0.16, 0, 0.05, 0.14, 0.05, sprout),
+    box(-0.08, 0.24, 0, 0.14, 0.06, 0.05, sprout),
+    box(0.08, 0.27, 0, 0.14, 0.06, 0.05, sprout),
+    box(-0.07, -0.02, 0.125, 0.05, 0.07, 0.01, '#1f1a2e'),
+    box(0.07, -0.02, 0.125, 0.05, 0.07, 0.01, '#1f1a2e'),
+  ];
+}
+
 function heartParts(): readonly VoxelBox[] {
   const red = '#ff4f6d';
   const shine = '#ffc2cc';
@@ -513,6 +576,8 @@ function classicPowerUpParts(kind: PowerUpKind): readonly VoxelBox[] | null {
       return mushroomParts(POWER_UP_COLORS['one-up']);
     case 'fire-flower':
       return flowerParts('#ff4f1f', '#ffd23f');
+    case 'blue-star-flower':
+      return flowerParts(POWER_UP_COLORS['blue-star-flower'], '#ffd23f');
     case 'ice-flower':
       return flowerParts('#3fb8ff', '#e6f6ff');
     case 'star':
@@ -555,6 +620,8 @@ function classicPowerUpParts(kind: PowerUpKind): readonly VoxelBox[] | null {
       return penguinHoodParts(POWER_UP_COLORS['penguin-suit']);
     case 'double-cherry':
       return [...mushroomParts(POWER_UP_COLORS['double-cherry']), ...cherryParts()];
+    case 'elephant-mushroom':
+      return [...mushroomParts(POWER_UP_COLORS['elephant-mushroom']), ...cherryParts()];
     default:
       return null;
   }

@@ -227,10 +227,10 @@ describe('Estado do editor de fases', () => {
     expect(undo(history).present.screen).withContext('dá para desfazer').toBeUndefined();
   });
 
-  it('tem os canos mágicos de A a F, a Flor Falante com frase e os dois bastões de fogo', () => {
+  it('tem os canos mágicos de A a H, a Flor Falante com frase e os dois bastões de fogo', () => {
     const pipes = EDITOR_PIECES.filter((piece) => piece.type === 'warp-pipe');
 
-    expect(pipes.map((piece) => piece.properties?.pair)).toEqual(['A', 'B', 'C', 'D', 'E', 'F']);
+    expect(pipes.map((piece) => piece.properties?.pair)).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']);
     expect(pipes.every((piece) => piece.category === 'portais' && piece.label.startsWith('Cano '))).toBeTrue();
     expect(EDITOR_PIECES.find((piece) => piece.type === 'talking-flower')?.properties?.text).toBeTruthy();
     expect(findEditorPiece({ type: 'fire-bar', properties: { range: 4 } })?.label).toBe('Bastão de Fogo');
@@ -251,7 +251,7 @@ describe('Estado do editor de fases', () => {
 
     expect(golden?.properties?.pair).toBe('G');
     expect(woodenPairs).not.toContain('G');
-    expect(DOOR_PAIRS).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G']);
+    expect(DOOR_PAIRS).toEqual(['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']);
   });
 
   it('dá uma cor diferente a cada letra de porta', () => {

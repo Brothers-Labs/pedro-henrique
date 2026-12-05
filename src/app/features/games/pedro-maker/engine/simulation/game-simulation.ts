@@ -5,6 +5,7 @@ import {
   DOUBLE_CHERRY,
   EXTRA_LIFE,
   LIVES,
+  ELEPHANT_PHYSICS,
   GIGA_PHYSICS,
   HAMMER_PHYSICS,
   MAGNET_MUSHROOM_RADIUS,
@@ -22,8 +23,12 @@ import {
   CLASSIC_POWER_UPS,
   COIN_MULTIPLIER_KINDS,
   COIN_MULTIPLIERS,
+  type BossDefinition,
   type EnemyKind,
+  FLOWER_COIN_VALUES,
+  type FlowerCoinType,
   isEnemyKind,
+  isFlowerCoinType,
   isGiantCoinType,
   type LevelBlueprint,
   type LevelObject,
@@ -45,6 +50,8 @@ import { type Collectible, CollectibleSystem, type CollectibleHost, coinValue, M
 import { Enemy, ENEMY_DEFEAT_MS, WALKING_BOMB } from './enemy';
 import { type BallElement, type Fireball, FireballSystem } from './fireballs';
 import { type LockHost, LockSystem } from './locks';
+import { JUMPING_SEED, seedLanding } from './jumping-seed';
+import { SingingPlantSystem } from './singing-plants';
 import { NoteHopSystem } from './note-hops';
 import {
   bottom,
@@ -73,6 +80,18 @@ const CRUSHER_SHAKE_DISTANCE = TILE_SIZE * 10;
 /** Distância do Pedro além da qual os inimigos esperam parados. */
 const ENEMY_ACTIVE_DISTANCE = 1000;
 
+/** O chefão em que o fim da fase vira com a Flor Estrela Azul: um cometa azul, sem pressa. */
+const BLUE_STAR_BOSS: BossDefinition = {
+  name: 'Chefão Estrela Azul',
+  emoji: '🌟',
+  color: '#4c6ef5',
+  accent: '#ffd23f',
+  hitPoints: 3,
+  fury: 0.9,
+  minion: 'slime',
+  look: 'comet',
+};
+
 /** Distância, em células, a partir da qual o chefão acorda. */
 const BOSS_WAKE_DISTANCE = 11;
 
@@ -84,6 +103,7 @@ const ACTION_TIPS: Readonly<Partial<Record<PowerUpKind, string>>> = {
   'raccoon-leaf': 'para girar o rabo! E segure o pulo no ar para voar.',
   'propeller-mushroom': 'para girar a hélice e subir bem alto! Segure o pulo para descer devagar.',
   hammer: 'para dar marteladas! Elas derrubam qualquer inimigo e batem nos blocos.',
+  'elephant-mushroom': 'para dar trombadas! E ande contra os tijolos para quebrar.',
   'penguin-suit': 'para soltar bolas de gelo! No gelo o pinguim não escorrega, e na água ele nada ligeiro.',
 };
 
@@ -196,6 +216,7 @@ export class GameSimulation implements PlayerHost, BlockHost, CollectibleHost, T
   readonly blocks: BlockSystem;
   readonly collectibles: CollectibleSystem;
   readonly triggers: TriggerSystem;
+  readonly singingPlants: SingingPlantSystem;
   readonly slides: SlideSystem;
   readonly cannons: CannonSystem;
   readonly fireBars: FireBarSystem;
@@ -224,6 +245,7 @@ export class GameSimulation implements PlayerHost, BlockHost, CollectibleHost, T
   private lives: number = LIVES.starting;
   private currentHero: HeroId;
   private coins = 0;
+  private flowerCoins = 0;
   private readonly coinsTotal: number;
   private readonly crystalsFound: boolean[];
   private enemiesDefeated = 0;
@@ -250,6 +272,7 @@ export class GameSimulation implements PlayerHost, BlockHost, CollectibleHost, T
     this.blocks = new BlockSystem(blueprint.objects, crystalIndexOf, this.grid, this);
     this.collectibles = new CollectibleSystem(blueprint.objects, crystalIndexOf, this);
     this.triggers = new TriggerSystem(blueprint.objects, options.isTouch, this);
+    this.singingPlants = new SingingPlantSystem(blueprint.objects, this);
     this.slides = new SlideSystem(blueprint.objects, this.grid);
     this.world = { grid: this.grid, platforms: this.blocks.platforms };
     this.coinsTotal = this.collectibles.coinCount + countSurpriseCoins(blueprint.objects) * SURPRISE_COIN_COUNT;
@@ -319,6 +342,7 @@ export class GameSimulation implements PlayerHost, BlockHost, CollectibleHost, T
       this.launchPropeller(input);
       this.swingHammer(input);
       this.crushBricksAsGiant();
+      this.crushBricksAsElephant(input);
     }
 
     this.stepPartners(partnerInputs, seconds);
@@ -339,6 +363,7 @@ export class GameSimulation implements PlayerHost, BlockHost, CollectibleHost, T
     this.collectibles.update(STEP_MS, centerX(body), centerY(body), this.magnetRadius());
     this.noteHops.update(this.collectibles.items, STEP_MS, this.clockMs);
     this.triggers.update(this.clockMs, centerX(body), centerY(body), input.actionPressed);
+    this.singingPlants.update(this.clockMs, centerX(body), centerY(body));
     this.checkHazards();
     this.checkFireBars();
     this.checkFireTraps();
@@ -411,17 +436,41 @@ export class GameSimulation implements PlayerHost, BlockHost, CollectibleHost, T
       return;
     }
 
-    const arenaLeft = Math.max(0, marker.x - 22) * TILE_SIZE;
-    let arenaRightCell = marker.x;
+    this.placeBoss(definition, marker.x, marker.y);
+  }
 
-    while (arenaRightCell < this.grid.width - 1 && !this.grid.isSolidCell(arenaRightCell, marker.y)) {
+  /** O chefão na célula (`cellX`, `cellY`): a arena vai até a parede à direita, e o portal some até ele cair. */
+  private placeBoss(definition: BossDefinition, cellX: number, cellY: number): void {
+    const arenaLeft = Math.max(0, cellX - 22) * TILE_SIZE;
+    let arenaRightCell = cellX;
+
+    while (arenaRightCell < this.grid.width - 1 && !this.grid.isSolidCell(arenaRightCell, cellY)) {
       arenaRightCell += 1;
     }
 
-    this.boss = new Boss(definition, marker.x, marker.y, arenaLeft, arenaRightCell * TILE_SIZE, this);
-    this.bossWakeX = (marker.x - BOSS_WAKE_DISTANCE) * TILE_SIZE;
-    this.bossGroundY = (marker.y + 1) * TILE_SIZE;
+    this.boss = new Boss(definition, cellX, cellY, arenaLeft, arenaRightCell * TILE_SIZE, this);
+    this.bossWakeX = (cellX - BOSS_WAKE_DISTANCE) * TILE_SIZE;
+    this.bossGroundY = (cellY + 1) * TILE_SIZE;
     this.triggers.closePortal();
+  }
+
+  /**
+   * Flor Estrela Azul: o fim da fase vira o chefão, no lugar do portal. Vencido,
+   * o baú cai e abre o portal, como na fase do chefão. Numa fase que já tem
+   * chefão, ou cujo fim já se abriu, a flor só brilha.
+   */
+  private turnGoalIntoBoss(x: number, y: number): void {
+    const portal = this.triggers.portal;
+
+    if (!portal?.isOpen || this.boss || this.bossDefeated) {
+      this.effects.floatingText(x, y - 30, '🌟 FLOR ESTRELA AZUL!', '#9db4ff');
+      return;
+    }
+
+    this.placeBoss(BLUE_STAR_BOSS, cellOf(portal.x), cellOf(portal.y) - 1);
+    this.effects.burst('sparkle', portal.x, portal.y - TILE_SIZE, 30);
+    this.effects.floatingText(x, y - 30, '🌟 O FIM VIROU CHEFÃO!', '#9db4ff');
+    this.emit({ type: 'mascot', text: 'O fim da fase virou o chefão! Pise nele quando ele cansar para abrir o portal.' });
   }
 
   /* Passo a passo ------------------------------------------------------------------- */
@@ -594,7 +643,7 @@ export class GameSimulation implements PlayerHost, BlockHost, CollectibleHost, T
 
   /**
    * Com o Martelo Gigante, o botão de ação dá uma martelada na frente do
-   * herói: derruba qualquer inimigo ao alcance — até os que não se pisam nem se
+   * herói (o elefante dá uma trombada, que acerta igual): derruba qualquer inimigo ao alcance — até os que não se pisam nem se
    * apagam com fogo; na Bomb-omb, acende o pavio —, acerta o chefão e bate nos
    * blocos como uma cabeçada.
    */
@@ -641,6 +690,31 @@ export class GameSimulation implements PlayerHost, BlockHost, CollectibleHost, T
       y: body.y - reach,
       width: body.width + reach * 2,
       height: body.height + reach - 1,
+    };
+
+    this.blocks.breakBricksIn(area);
+    this.pSwitches.breakBricksIn(area);
+  }
+
+  /** Elefante, o herói quebra o tijolo em que esbarra andando para o lado dele. */
+  private crushBricksAsElephant(input: InputSnapshot): void {
+    const { body, facing } = this.player;
+    // Pela direção para onde ele olha, e não pelo botão: com o Cogumelo Reverso os botões trocam de lado.
+    const isWalking = input.left || input.right;
+    const isPushingRight = isWalking && facing === 1 && body.blockedRight;
+    const isPushingLeft = isWalking && facing === -1 && body.blockedLeft;
+
+    if (!this.player.hasPowerUp('elephant-mushroom') || (!isPushingRight && !isPushingLeft)) {
+      return;
+    }
+
+    const reach = ELEPHANT_PHYSICS.brickReach;
+    const area: WorldArea = {
+      x: isPushingRight ? body.x + body.width : body.x - reach,
+      y: body.y,
+      width: reach,
+      // Um pixel acima dos pés: o tijolo do chão em que ele pisa fica.
+      height: body.height - 1,
     };
 
     this.blocks.breakBricksIn(area);
@@ -1457,6 +1531,12 @@ export class GameSimulation implements PlayerHost, BlockHost, CollectibleHost, T
       return;
     }
 
+    if (isFlowerCoinType(item.kind)) {
+      this.collectFlowerCoin(item.kind, x, y);
+      this.emitHud();
+      return;
+    }
+
     switch (item.kind) {
       case 'coin': {
         const multiplier = this.coinMultiplier();
@@ -1491,6 +1571,9 @@ export class GameSimulation implements PlayerHost, BlockHost, CollectibleHost, T
         this.effects.floatingText(x, y - 30, '💎 CRISTAL!', '#9ee8ff');
         this.emit({ type: 'mascot', text: 'Uau! Você encontrou um cristal!' });
         break;
+      case 'jumping-seed':
+        this.touchJumpingSeed(item);
+        break;
       case 'heart':
         this.hearts = Math.min(this.maxHearts, this.hearts + 1);
         this.playSound('powerup');
@@ -1502,6 +1585,40 @@ export class GameSimulation implements PlayerHost, BlockHost, CollectibleHost, T
     }
 
     this.emitHud();
+  }
+
+  /**
+   * A semente foge para outro chão perto até ter fugido as vezes dela; aí
+   * deixa pegar e dá o prêmio. Sem chão por perto, ela desiste de fugir.
+   */
+  private touchJumpingSeed(item: Collectible): void {
+    const hops = item.hops ?? 0;
+    const landing =
+      hops < JUMPING_SEED.hopsBeforeCaught ? seedLanding(this.grid, cellOf(item.x), cellOf(item.y), this.random) : null;
+
+    if (!landing) {
+      this.addCoins(JUMPING_SEED.prizeCoins, item.x, item.y);
+      this.effects.burst('sparkle', item.x, item.y, 16);
+      this.effects.floatingText(item.x, item.y - 30, '🌱 PEGUEI!', '#9be36b');
+      return;
+    }
+
+    const x = (landing.cellX + 0.5) * TILE_SIZE;
+    const y = (landing.cellY + 0.5) * TILE_SIZE;
+
+    this.playSound('spring');
+    this.effects.burst('poof', item.x, item.y, 8);
+    this.collectibles.spawn('jumping-seed', x, y, { hops: hops + 1 }, this.clockMs);
+  }
+
+  /** A Moeda Flor soma no contador dela, nunca nas moedas comuns, e o multiplicador não vale para ela. */
+  private collectFlowerCoin(kind: FlowerCoinType, x: number, y: number): void {
+    const value = FLOWER_COIN_VALUES[kind];
+
+    this.flowerCoins += value;
+    this.playSound('coin');
+    this.effects.burst('crystal', x, y, 6 + value / 5);
+    this.effects.floatingText(x, y - 30, `🌸 +${value}`, '#e9a6ff');
   }
 
   onCheckpoint(feetX: number, feetY: number): void {
@@ -1600,7 +1717,7 @@ export class GameSimulation implements PlayerHost, BlockHost, CollectibleHost, T
   }
 
   spawnMinion(worldX: number, worldY: number): void {
-    const kind = this.options.blueprint.boss?.minion ?? 'slime';
+    const kind = this.boss?.definition.minion ?? 'slime';
     const cellX = Math.min(this.grid.width - 2, Math.max(1, Math.floor(worldX / TILE_SIZE)));
     const cellY = Math.max(1, Math.floor(worldY / TILE_SIZE));
     const minion = this.addEnemy(kind, cellX, cellY, 0.8);
@@ -1702,6 +1819,11 @@ export class GameSimulation implements PlayerHost, BlockHost, CollectibleHost, T
       return;
     }
 
+    if (kind === 'blue-star-flower') {
+      this.turnGoalIntoBoss(x, y);
+      return;
+    }
+
     this.player.grantPowerUp(kind, this.clockMs);
 
     const { emoji, label } = POWER_UP_LABELS[kind];
@@ -1786,6 +1908,7 @@ export class GameSimulation implements PlayerHost, BlockHost, CollectibleHost, T
         coins: this.coins,
         crystalsFound: this.crystalsFound.filter(Boolean).length,
         crystalsTotal: this.crystalsFound.length,
+        flowerCoins: this.flowerCoins,
         hasShield: this.player.hasShield,
         keys: this.locks.keyCount,
       },
@@ -1793,7 +1916,8 @@ export class GameSimulation implements PlayerHost, BlockHost, CollectibleHost, T
   }
 
   private emitBoss(hitPoints: number): void {
-    const definition = this.options.blueprint.boss;
+    // O da fase ou o que a Flor Estrela Azul chamou: o placar mostra o que está lutando.
+    const definition = this.boss?.definition ?? this.options.blueprint.boss;
 
     if (definition) {
       this.emit({

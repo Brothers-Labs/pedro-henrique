@@ -147,6 +147,10 @@ export const POWER_UP_KINDS = [
   'hammer',
   'penguin-suit',
   'double-cherry',
+  /** Cogumelo Cereja de Elefante: o herói vira elefante, quebra tijolos e dá trombadas. */
+  'elephant-mushroom',
+  /** Flor Estrela Azul: o fim da fase vira o chefão, que é preciso vencer para terminar. */
+  'blue-star-flower',
 ] as const;
 
 export type PowerUpKind = (typeof POWER_UP_KINDS)[number];
@@ -197,6 +201,7 @@ export const MUSHROOM_POWER_UPS: ReadonlySet<PowerUpKind> = new Set<PowerUpKind>
   'extra-life-mushroom',
   'propeller-mushroom',
   'double-cherry',
+  'elephant-mushroom',
 ]);
 
 export const CLASSIC_POWER_UPS = [
@@ -346,11 +351,41 @@ export function formatCoinValue(value: number): string {
 }
 
 /**
+ * Moedas Flor: roxas, com uma flor estampada, em três tamanhos. Contam à
+ * parte das moedas comuns, num contador próprio, e cada tamanho vale mais.
+ */
+export const FLOWER_COIN_VALUES = {
+  'flower-coin-small': 1,
+  'flower-coin-medium': 10,
+  'flower-coin-large': 50,
+} as const;
+
+export type FlowerCoinType = keyof typeof FLOWER_COIN_VALUES;
+
+export const FLOWER_COIN_TYPES = Object.keys(FLOWER_COIN_VALUES) as readonly FlowerCoinType[];
+
+export function isFlowerCoinType(type: string): type is FlowerCoinType {
+  return Object.hasOwn(FLOWER_COIN_VALUES, type);
+}
+
+/**
  * Itens coletáveis, incluindo as moedas gigantes numeradas. A Moeda
  * Gigantesca (`mega-coin`) ocupa dois blocos e, pega, estoura numa chuva de
- * moedas de verdade, que o herói sai catando.
+ * moedas de verdade, que o herói sai catando. A Semente Saltitante
+ * (`jumping-seed`) foge pulando para outro lugar nas duas primeiras vezes que
+ * o herói encosta e, na terceira, deixa pegar e dá moedas.
  */
-export type ItemType = 'coin' | 'big-coin' | 'huge-coin' | GiantCoinType | 'mega-coin' | 'crystal' | 'heart' | 'power-up';
+export type ItemType =
+  | 'coin'
+  | 'big-coin'
+  | 'huge-coin'
+  | GiantCoinType
+  | 'mega-coin'
+  | FlowerCoinType
+  | 'jumping-seed'
+  | 'crystal'
+  | 'heart'
+  | 'power-up';
 
 /**
  * Desenho do portal final: o arco de pedra, o castelo ou a bandeira final,
@@ -434,6 +469,11 @@ export type LevelObjectType =
    * fumacinha: dá para ver e esperar.
    */
   | 'fire-trap'
+  /**
+   * Planta Cantora: planta de bolinhas que fica para fora da terra e não morde.
+   * Com o herói andando perto, ela canta, uma nota a cada passo.
+   */
+  | 'singing-plant'
   | EnemyKind
   | 'boss'
   | ItemType

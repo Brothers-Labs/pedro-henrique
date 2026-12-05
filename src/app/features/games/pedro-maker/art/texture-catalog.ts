@@ -1,5 +1,6 @@
 import { TILE_SIZE } from '../config/physics.config';
 import { DEFAULT_LOOK, paletteFor, type CharacterPalette } from '../config/character.config';
+import { warpPipeLook } from '../config/warp-pipes.config';
 import {
   formatCoinValue,
   giantCoinValue,
@@ -94,13 +95,17 @@ import {
   HUGE_COIN_SIZE,
   CRYSTAL_HEIGHT,
   CRYSTAL_WIDTH,
+  FLOWER_COIN_ART_SIZE,
   HEART_SIZE,
+  JUMPING_SEED_SIZE,
   paintNumberedCoin,
   paintBigCoin,
   paintCoinIcon,
   paintHugeCoin,
   paintCrystal,
+  paintFlowerCoin,
   paintHeart,
+  paintJumpingSeed,
   paintPowerUp,
   POWER_UP_SIZE,
 } from './item-art';
@@ -139,7 +144,7 @@ import {
   paintWideCrusher,
   WIDE_CRUSHER_ART_WIDTH,
 } from './lock-art';
-import { PATH_ART_SIZE, paintFireBar, paintFireTrap, paintPSwitch, paintTalkingFlower, paintWarpPipe } from './path-art';
+import { PATH_ART_SIZE, paintFireBar, paintFireTrap, paintPSwitch, paintSingingPlant, paintTalkingFlower, paintWarpPipe } from './path-art';
 
 /* Ícones do editor ------------------------------------------------------------- */
 
@@ -316,7 +321,7 @@ function drawIcon(
       fit(PATH_ART_SIZE, PATH_ART_SIZE, paintFireTrap);
       return;
     case 'warp-pipe':
-      fit(PATH_ART_SIZE, PATH_ART_SIZE, paintWarpPipe);
+      fit(PATH_ART_SIZE, PATH_ART_SIZE, (inner) => paintWarpPipe(inner, warpPipeLook(object.properties?.pair)));
       return;
     case 'p-switch':
       fit(PATH_ART_SIZE, PATH_ART_SIZE, paintPSwitch);
@@ -344,6 +349,9 @@ function drawIcon(
       return;
     case 'talking-flower':
       fit(PATH_ART_SIZE, PATH_ART_SIZE, paintTalkingFlower);
+      return;
+    case 'singing-plant':
+      fit(PATH_ART_SIZE, PATH_ART_SIZE, paintSingingPlant);
       return;
     case 'brick':
       paintBrick(context);
@@ -423,11 +431,22 @@ function drawIcon(
     case 'mega-coin':
       fit(HUGE_COIN_SIZE, HUGE_COIN_SIZE, (inner) => paintNumberedCoin(inner, HUGE_COIN_SIZE, '★'));
       return;
+    case 'flower-coin-small':
+    case 'flower-coin-medium':
+    case 'flower-coin-large': {
+      const kind = object.type;
+
+      fit(FLOWER_COIN_ART_SIZE, FLOWER_COIN_ART_SIZE, (inner) => paintFlowerCoin(inner, kind));
+      return;
+    }
     case 'crystal':
       fit(CRYSTAL_WIDTH, CRYSTAL_HEIGHT, paintCrystal);
       return;
     case 'heart':
       fit(HEART_SIZE, HEART_SIZE, paintHeart);
+      return;
+    case 'jumping-seed':
+      fit(JUMPING_SEED_SIZE, JUMPING_SEED_SIZE, paintJumpingSeed);
       return;
     case 'power-up':
       fit(POWER_UP_SIZE, POWER_UP_SIZE, (inner) => paintPowerUp(inner, object.properties?.powerUp ?? 'super-jump'));

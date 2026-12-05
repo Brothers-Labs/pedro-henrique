@@ -11,6 +11,7 @@ const HUD: HudState = {
   coins: 12,
   crystalsFound: 0,
   crystalsTotal: 0,
+  flowerCoins: 0,
   hasShield: false,
   keys: 0,
 };
@@ -42,5 +43,14 @@ describe('Placar do Pedro Maker', () => {
     const host = render({ ...HUD, lives: 1 }, 1);
 
     expect(host.querySelector('.hud__lives')?.getAttribute('aria-label')).toBe('1 vida');
+  });
+
+  it('mostra as Moedas Flor só depois da primeira, num contador à parte', () => {
+    expect(render(HUD, 1).querySelector('[aria-label$="moedas flor"]')).toBeNull();
+
+    const pill = render({ ...HUD, flowerCoins: 61 }, 1).querySelector('[aria-label="61 moedas flor"]');
+
+    expect(pill?.textContent).toContain('🌸');
+    expect(pill?.textContent).toContain('61');
   });
 });
