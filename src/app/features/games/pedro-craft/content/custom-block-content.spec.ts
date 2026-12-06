@@ -13,6 +13,7 @@ const BLUE = '#1e63d6';
 const CASTLE: CustomBlock = {
   id: 'custom-1',
   name: 'Castelo',
+  kind: 'block',
   design: { top: paintPixel(createGrid(RED), { x: 0, y: 0 }, BLUE), side: createGrid(BLUE) },
 };
 
@@ -54,6 +55,26 @@ describe('Blocos pintados no conteúdo do PedroCraft', () => {
     expect(block.tool).toBeNull();
     expect(block.minTier).toBe(0);
     expect(block.hardness).not.toBeNull();
+  });
+
+  it('o pistão pintado vira os dois jeitos do Pistão do jogo, com o desenho da criança', () => {
+    const catalog = new CraftCatalog(withCustomBlocks(content, [{ ...CASTLE, kind: 'piston' }]));
+    const retracted = catalog.block('custom-1');
+    const extended = catalog.block('custom-1-extended');
+
+    expect(retracted.piston).toEqual(catalog.block('piston').piston);
+    expect(retracted.circuit).toEqual({ role: 'receiver', powered: false, switchesInto: 'custom-1-extended' });
+    expect(extended.circuit).toEqual({ role: 'receiver', powered: true, switchesInto: 'custom-1' });
+    expect(extended.textures).toEqual(retracted.textures);
+    expect(extended.drops).withContext('quebrado esticado, devolve o mesmo pistão').toBe('custom-1');
+    expect(catalog.hasItem('custom-1-extended')).withContext('só o recolhido vai para a mochila').toBeFalse();
+  });
+
+  it('o bloco de construir pintado não é peça de circuito', () => {
+    const block = new CraftCatalog(withCustomBlocks(content, [CASTLE])).block('custom-1');
+
+    expect(block.circuit).toBeNull();
+    expect(block.piston).toBeNull();
   });
 
   it('recusa um bloco do JSON com o id reservado aos blocos pintados', () => {

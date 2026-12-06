@@ -29,7 +29,7 @@ async function chooseColor(page: Page, name: string): Promise<void> {
   await page.getByRole('radio', { name, exact: true }).click();
 }
 
-test('Criar bloco: pinta, usa o balde, desfaz, refaz, salva e o bloco aparece na mochila do Criativo', async ({ page }) => {
+test('Criar bloco: pinta, usa o balde, desfaz, refaz, salva como pistão e o bloco aparece na mochila do Criativo', async ({ page }) => {
   test.slow();
   await page.goto('/jogos/pedro-craft');
   await page.getByRole('link', { name: 'Criar bloco' }).click();
@@ -71,13 +71,19 @@ test('Criar bloco: pinta, usa o balde, desfaz, refaz, salva e o bloco aparece na
   await expect(cell(board, 15, 15)).toHaveCSS('background-color', YELLOW);
   await page.screenshot({ path: test.info().outputPath('craft-criar-bloco.png'), fullPage: true });
 
+  // O que é: o desenho vira um pistão, que sobe e desce com a alavanca.
+  await expect(page.getByRole('radio', { name: 'Bloco', exact: true })).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('radio', { name: 'Pistão', exact: true }).click();
+  await expect(page.getByText('Ligue a alavanca e o braço do pistão sobe')).toBeVisible();
+
   await page.getByRole('textbox', { name: 'Nome do bloco' }).fill('Bloco do Pedro');
   await page.getByRole('button', { name: 'Salvar bloco' }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Pronto! "Bloco do Pedro" está na mochila do modo Criativo.' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Meus blocos (1 de 12)' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Pintar o bloco Bloco do Pedro' })).toBeVisible();
+  await expect(page.locator('.saved').filter({ hasText: 'Bloco do Pedro' })).toContainText('Pistão');
 
-  // O bloco salvo é um bloco de verdade: está na mochila do Criativo e dá para pegar.
+  // O pistão salvo é um bloco de verdade: o mundo abre com ele, e ele está na mochila do Criativo.
   await page.getByRole('link', { name: 'Voltar' }).click();
   await page.getByRole('textbox', { name: 'Nome do mundo' }).fill('Mundo do Bloco');
   await page.getByRole('radio', { name: /^Criativo\b/ }).click();

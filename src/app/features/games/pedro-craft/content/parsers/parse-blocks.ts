@@ -12,6 +12,7 @@ import {
   MAZE_FIGURES,
   NOTE_DURATIONS,
   parseMusicNote,
+  type PistonPart,
   type PortalBlock,
   TEXTURE_DETAILS,
   TEXTURE_PATTERNS,
@@ -68,6 +69,7 @@ function parseBlock(block: JsonObjectReader): BlockDefinition {
   const explosive = block.optionalField('explosive')?.object() ?? null;
   const portal = block.optionalField('portal')?.object() ?? null;
   const circuit = block.optionalField('circuit')?.object() ?? null;
+  const piston = block.optionalField('piston')?.object() ?? null;
   const wallVariants = block.optionalField('wallVariants')?.object() ?? null;
 
   return {
@@ -90,6 +92,7 @@ function parseBlock(block: JsonObjectReader): BlockDefinition {
     explosive: explosive ? parseExplosive(explosive) : null,
     portal: portal ? parsePortal(portal) : null,
     circuit: circuit ? parseCircuit(circuit) : null,
+    piston: piston ? parsePiston(piston) : null,
     stacksInto: optionalId(block, 'stacksInto'),
     attachedTo: block.optionalField('attachedTo')?.oneOf(WALL_SIDES) ?? null,
     wallVariants: wallVariants ? parseWallVariants(wallVariants) : null,
@@ -116,6 +119,14 @@ function parseCircuit(circuit: JsonObjectReader): CircuitPart {
   }
 
   return { role, powered: circuit.field('powered').boolean(), switchesInto };
+}
+
+/** O braço é obrigatório; sem `pulls`, o pistão só empurra e não puxa nada de volta. */
+function parsePiston(piston: JsonObjectReader): PistonPart {
+  return {
+    head: piston.field('head').id(),
+    pulls: piston.optionalField('pulls')?.array().map((pulled) => pulled.id()) ?? [],
+  };
 }
 
 /** Um bloco para cada parede: sem um dos lados, a peça não poderia ser colada naquela parede. */

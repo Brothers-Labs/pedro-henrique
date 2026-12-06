@@ -1,5 +1,5 @@
 import type { CraftCatalog } from '../../content/craft-catalog';
-import type { BlockDefinition, CircuitPart } from '../../models/content.model';
+import type { BlockDefinition, CircuitPart, PistonPart } from '../../models/content.model';
 import type { VoxelWorld } from '../../world/voxel-world';
 
 export interface CircuitsContext {
@@ -9,6 +9,11 @@ export interface CircuitsContext {
   switchInto(x: number, y: number, z: number, blockId: string): void;
   /** O comando ligado chegou numa TNT: o pavio acende. */
   ignite(x: number, y: number, z: number): void;
+  /**
+   * O comando mudou num pistão: o braço estica (`isPowered`) ou recolhe.
+   * Devolve se mexeu; o pistão travado continua no jeito em que estava.
+   */
+  movePiston(x: number, y: number, z: number, piston: PistonPart, isPowered: boolean): boolean;
 }
 
 interface Cell {
@@ -36,8 +41,8 @@ const NEIGHBOR_OFFSETS: readonly Cell[] = [
 ];
 
 /**
- * Os circuitos: a alavanca dá o comando, a linha leva, e a porta ou a TNT
- * encostada obedece.
+ * Os circuitos: a alavanca dá o comando, a linha leva, e a porta, a TNT ou o
+ * pistão encostado obedece.
  *
  * Nada aqui roda a cada quadro. O circuito só é refeito quando uma peça entra,
  * sai ou é ligada pelo herói, e o jeito de cada peça (linha acesa, porta
@@ -168,9 +173,15 @@ export class Circuits {
 
     const circuit = block.circuit;
 
-    if (circuit?.role === 'receiver' && circuit.powered !== isPowered && circuit.switchesInto) {
-      this.context.switchInto(cell.x, cell.y, cell.z, circuit.switchesInto);
+    if (circuit?.role !== 'receiver' || circuit.powered === isPowered || !circuit.switchesInto) {
+      return;
     }
+
+    if (block.piston && !this.context.movePiston(cell.x, cell.y, cell.z, block.piston, isPowered)) {
+      return;
+    }
+
+    this.context.switchInto(cell.x, cell.y, cell.z, circuit.switchesInto);
   }
 
   /** A célula e, na porta, a outra metade dela. */

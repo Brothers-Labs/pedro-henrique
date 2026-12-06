@@ -18,33 +18,33 @@ describe('Blocos pintados no aparelho', () => {
   };
 
   it('guarda o bloco novo e o encontra de novo depois de recarregar a página', () => {
-    const result = freshService().create('Castelo', RED_DESIGN);
+    const result = freshService().create('Castelo', RED_DESIGN, 'block');
     const reloaded = freshService();
 
     expect(result.type).toBe('saved');
-    expect(reloaded.blocks()).toEqual([{ id: 'custom-1', name: 'Castelo', design: RED_DESIGN }]);
+    expect(reloaded.blocks()).toEqual([{ id: 'custom-1', name: 'Castelo', kind: 'block', design: RED_DESIGN }]);
     expect(reloaded.find('custom-1')?.name).toBe('Castelo');
     expect(reloaded.suggestedName()).toBe('Meu bloco 2');
   });
 
-  it('pintar de novo guarda o desenho novo no mesmo bloco', () => {
+  it('pintar de novo guarda o desenho novo, e o que o bloco é, no mesmo bloco', () => {
     const service = freshService();
 
-    service.create('', createBlankDesign());
+    service.create('', createBlankDesign(), 'block');
 
-    const result = service.update('custom-1', 'Castelo', RED_DESIGN);
+    const result = service.update('custom-1', 'Castelo', RED_DESIGN, 'piston');
 
     expect(result.type === 'saved' ? result.block.id : null).toBe('custom-1');
-    expect(freshService().blocks()).toEqual([{ id: 'custom-1', name: 'Castelo', design: RED_DESIGN }]);
+    expect(freshService().blocks()).toEqual([{ id: 'custom-1', name: 'Castelo', kind: 'piston', design: RED_DESIGN }]);
   });
 
   it('o bloco apagado enquanto era pintado é guardado como bloco novo, sem perder o desenho', () => {
     const service = freshService();
 
-    service.create('Castelo', createBlankDesign());
+    service.create('Castelo', createBlankDesign(), 'block');
     service.remove('custom-1');
 
-    const result = service.update('custom-1', 'Castelo', RED_DESIGN);
+    const result = service.update('custom-1', 'Castelo', RED_DESIGN, 'block');
 
     expect(result.type === 'saved' ? result.block.id : null).toBe('custom-2');
   });
@@ -53,17 +53,17 @@ describe('Blocos pintados no aparelho', () => {
     const service = freshService();
 
     for (let index = 0; index < MAX_CUSTOM_BLOCKS; index += 1) {
-      service.create('', createBlankDesign());
+      service.create('', createBlankDesign(), 'block');
     }
 
     expect(service.canCreate()).toBeFalse();
-    expect(service.create('Mais um', RED_DESIGN)).toEqual({ type: 'full' });
+    expect(service.create('Mais um', RED_DESIGN, 'block')).toEqual({ type: 'full' });
   });
 
   it('apaga o bloco do aparelho', () => {
     const service = freshService();
 
-    service.create('Castelo', RED_DESIGN);
+    service.create('Castelo', RED_DESIGN, 'block');
 
     expect(service.remove('custom-1')).toBeTrue();
     expect(freshService().blocks()).toEqual([]);
@@ -75,7 +75,7 @@ describe('Blocos pintados no aparelho', () => {
     spyOn(Storage.prototype, 'setItem').and.throwError('cheio');
     spyOn(console, 'warn');
 
-    expect(service.create('Castelo', RED_DESIGN)).toEqual({ type: 'storage-error' });
+    expect(service.create('Castelo', RED_DESIGN, 'block')).toEqual({ type: 'storage-error' });
     expect(service.blocks()).toEqual([]);
   });
 

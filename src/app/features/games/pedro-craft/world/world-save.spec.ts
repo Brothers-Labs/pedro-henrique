@@ -278,7 +278,7 @@ describe('Mundo salvo do PedroCraft', () => {
   });
 
   it('o bloco pintado em Criar bloco é salvo pelo id e volta no mesmo lugar e na mochila', () => {
-    const painted: CustomBlock = { id: 'custom-1', name: 'Meu bloco 1', design: { top: createGrid('#e53935'), side: createGrid('#1e63d6') } };
+    const painted: CustomBlock = { id: 'custom-1', name: 'Meu bloco 1', kind: 'block', design: { top: createGrid('#e53935'), side: createGrid('#1e63d6') } };
     const withPainted = new CraftCatalog(withCustomBlocks(catalog.content, [painted]));
     const world = buildWorld();
     const simulation = new CraftSimulation({ catalog: withPainted, world, spawn: { x: 5.5, y: FLOOR_TOP, z: 5.5, yaw: 0 }, autoJump: false, randomSeed: 1 });

@@ -971,7 +971,7 @@ describe('Conteúdo do PedroCraft', () => {
       const service = TestBed.inject(CraftContentService);
       const before = await service.load();
 
-      TestBed.inject(CustomBlocksService).create('Meu castelo', createBlankDesign());
+      TestBed.inject(CustomBlocksService).create('Meu castelo', createBlankDesign(), 'block');
 
       const after = await service.load();
 

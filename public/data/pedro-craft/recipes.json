@@ -72,6 +72,8 @@
     { "id": "netherite-block-from-halves", "type": "shapeless", "station": "hand", "ingredients": [{ "item": "netherite-half", "count": 2 }], "output": { "item": "netherite-block" } },
     { "id": "lever", "type": "shaped", "station": "hand", "pattern": ["S", "C"], "key": { "S": "stick", "C": "cobblestone" }, "output": { "item": "lever" } },
     { "id": "lamp", "type": "shaped", "station": "workbench", "pattern": [" G ", "GTG", " G "], "key": { "G": "glass", "T": "torch" }, "output": { "item": "lamp" } },
+    { "id": "slime-block", "type": "shaped", "station": "workbench", "pattern": ["BBB", "BBB", "BBB"], "key": { "B": "slime-ball" }, "output": { "item": "slime-block" } },
+    { "id": "piston", "type": "shaped", "station": "workbench", "pattern": ["PPP", "CIC", "CBC"], "key": { "P": "oak-planks", "C": "cobblestone", "I": "iron-ingot", "B": "slime-ball" }, "output": { "item": "piston" } },
     { "id": "redstone-block", "type": "shaped", "station": "workbench", "pattern": ["SSS", "SCS", "SSS"], "key": { "S": "string", "C": "coal" }, "output": { "item": "redstone-block" } },
     { "id": "redstone-half", "type": "shaped", "station": "workbench", "pattern": ["BBB"], "key": { "B": "redstone-block" }, "output": { "item": "redstone-half", "count": 6 } },
     { "id": "redstone-block-from-halves", "type": "shapeless", "station": "hand", "ingredients": [{ "item": "redstone-half", "count": 2 }], "output": { "item": "redstone-block" } },

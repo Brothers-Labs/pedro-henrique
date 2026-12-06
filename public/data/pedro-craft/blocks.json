@@ -866,6 +866,61 @@
       "textures": { "all": { "pattern": "panel", "colors": ["#ffe066", "#e0a419", "#fff8d6"], "detail": "plain" } }
     },
     {
+      "id": "slime-block",
+      "name": "Bloco de slime",
+      "shape": "cube",
+      "solid": true,
+      "transparent": false,
+      "hardness": 0.3,
+      "drops": "slime-block",
+      "mapColor": "#7ed957",
+      "textures": { "all": { "pattern": "panel", "colors": ["#7ed957", "#3f9b2c", "#c4f7a8"], "detail": "plain" } }
+    },
+    {
+      "id": "piston",
+      "name": "Pistão",
+      "shape": "cube",
+      "solid": true,
+      "transparent": false,
+      "hardness": 1,
+      "drops": "piston",
+      "circuit": { "role": "receiver", "powered": false, "switchesInto": "piston-extended" },
+      "piston": { "head": "piston-head", "pulls": ["slime-block"] },
+      "mapColor": "#858b93",
+      "textures": {
+        "top": { "pattern": "planks", "colors": ["#b08850"] },
+        "side": { "pattern": "cobble", "colors": ["#858b93", "#5f656c", "#a7adb4"] },
+        "bottom": { "pattern": "cobble", "colors": ["#858b93", "#5f656c", "#a7adb4"] }
+      }
+    },
+    {
+      "id": "piston-extended",
+      "name": "Pistão esticado",
+      "shape": "cube",
+      "solid": true,
+      "transparent": false,
+      "hardness": 1,
+      "drops": "piston",
+      "circuit": { "role": "receiver", "powered": true, "switchesInto": "piston" },
+      "piston": { "head": "piston-head", "pulls": ["slime-block"] },
+      "mapColor": "#858b93",
+      "textures": {
+        "top": { "pattern": "planks", "colors": ["#b08850"] },
+        "side": { "pattern": "cobble", "colors": ["#858b93", "#5f656c", "#a7adb4"] },
+        "bottom": { "pattern": "cobble", "colors": ["#858b93", "#5f656c", "#a7adb4"] }
+      }
+    },
+    {
+      "id": "piston-head",
+      "name": "Braço do pistão",
+      "shape": "cube",
+      "solid": true,
+      "transparent": false,
+      "hardness": 1,
+      "mapColor": "#b08850",
+      "textures": { "all": { "pattern": "planks", "colors": ["#b08850"] } }
+    },
+    {
       "id": "redstone-block",
       "name": "Bloco de redstone",
       "shape": "cube",
