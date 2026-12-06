@@ -78,6 +78,20 @@
             }
           }
         },
+        "piston": {
+          "type": ["object", "null"],
+          "description": "O pistão: uma peça receiver do circuito. Ligado, estica o braço (head) uma casa para cima, empurrando um bloco simples se houver ar para ele; desligado, recolhe o braço e puxa de volta o bloco de pulls encostado na ponta. Os dois jeitos (recolhido e esticado) usam o mesmo braço.",
+          "required": ["head"],
+          "additionalProperties": false,
+          "properties": {
+            "head": { "$ref": "common.schema.json#/$defs/id", "description": "O bloco do braço esticado: não é pistão nem peça de circuito, e não dá nada ao quebrar." },
+            "pulls": {
+              "type": "array",
+              "items": { "$ref": "common.schema.json#/$defs/id" },
+              "description": "Blocos que grudam na ponta do braço e voltam com ele (o bloco de slime)."
+            }
+          }
+        },
         "stacksInto": {
           "anyOf": [{ "$ref": "common.schema.json#/$defs/id" }, { "type": "null" }],
           "description": "Só em meio bloco (shape half): outro igual colocado em cima vira este bloco inteiro (shape cube)."

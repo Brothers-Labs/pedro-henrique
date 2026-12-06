@@ -49,6 +49,7 @@ import { EditorMinimap } from '../../editor/editor-minimap/editor-minimap';
 import {
   cellsInRect,
   cellsOnLine,
+  changeFinalCount,
   changeScreen,
   changeTheme,
   commit,
@@ -56,6 +57,8 @@ import {
   createStarterLevel,
   type EditorHistory,
   type EditorLevel,
+  type FinalCount,
+  finalCountOf,
   type GridCell,
   isRefillableSurprise,
   moveObject,
@@ -189,6 +192,29 @@ interface ScreenChoice {
   readonly description: string;
 }
 
+interface FinalCountChoice {
+  readonly count: FinalCount;
+  readonly emoji: string;
+  readonly label: string;
+}
+
+/** Os botões das abas Portais e Bandeiras: a fase com um final, ou com dois que é preciso passar. */
+const FINAL_COUNT_CHOICES: readonly FinalCountChoice[] = [
+  { count: 1, emoji: '🏁', label: '1 final' },
+  { count: 2, emoji: '🏁🏁', label: '2 finais' },
+];
+
+/** Abas da paleta com as peças de final, onde aparecem os botões de quantos finais. */
+const FINAL_CATEGORIES: ReadonlySet<string> = new Set(['portais', 'bandeiras']);
+
+function finalCountNotice(count: FinalCount, removedFinal: boolean): string {
+  if (count === 2) {
+    return '🏁🏁 Coloque o segundo final! Para terminar a fase, é preciso passar pelos dois.';
+  }
+
+  return removedFinal ? '🏁 A fase voltou a ter 1 final: ficou o último que você colocou.' : '🏁 A fase tem 1 final.';
+}
+
 @Component({
   selector: 'app-maker-editor-page',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -232,6 +258,7 @@ export class MakerEditorPage {
     { range: FIRE_BAR.shortLength, label: '🔥 Curto' },
     { range: FIRE_BAR.longLength, label: '🔥🔥 Comprido' },
   ] as const;
+  protected readonly finalCountChoices = FINAL_COUNT_CHOICES;
   protected readonly testBonusHearts = TEST_BONUS_HEARTS;
   protected readonly rangeLimits = RANGE_LIMITS;
 
@@ -239,6 +266,7 @@ export class MakerEditorPage {
   /** Traço em andamento: só vira histórico quando o dedo sai da tela. */
   private readonly working = signal<EditorLevel | null>(null);
   protected readonly level = computed(() => this.working() ?? this.history().present);
+  protected readonly finalCount = computed(() => finalCountOf(this.level()));
 
   protected readonly mode = signal<EditorMode>('editar');
   protected readonly tool = signal<EditorTool>('pincel');
@@ -698,6 +726,25 @@ export class MakerEditorPage {
     this.showNotice(screen ? `${SCREEN_LOOKS[screen].emoji} A fase vai abrir na tela ${SCREEN_LOOKS[screen].label}.` : '⚙️ A fase vai abrir na tela de quem joga.');
   }
 
+  protected isFinalCategory(category: string): boolean {
+    return FINAL_CATEGORIES.has(category);
+  }
+
+  /** Botões "1 final" e "2 finais": com dois, a fase só termina depois de passar pelos dois. */
+  protected chooseFinalCount(count: FinalCount): void {
+    const level = this.level();
+    const next = changeFinalCount(level, count);
+
+    if (next === level) {
+      return;
+    }
+
+    const removedFinal = next.objects.length < level.objects.length;
+
+    this.apply(next);
+    this.audio.play('button');
+    this.showNotice(finalCountNotice(count, removedFinal));
+  }
 
   /** Fase surpresa: o gerador monta uma fase completável do tamanho e tema atuais. */
   protected surprise(): void {
@@ -731,7 +778,11 @@ export class MakerEditorPage {
     }
 
     if (!analyzeReachability(blueprint).isPortalReachable) {
-      this.showNotice('Dica: parece difícil chegar até o portal. Teste para conferir!');
+      this.showNotice(
+        blueprint.objects.filter((object) => object.type === 'portal').length > 1
+          ? 'Dica: parece difícil chegar até os dois finais. Teste para conferir!'
+          : 'Dica: parece difícil chegar até o portal. Teste para conferir!',
+      );
     }
 
     this.testResult.set(null);

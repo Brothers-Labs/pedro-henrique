@@ -10,6 +10,7 @@ import {
   type BlockDesign,
   CUSTOM_BLOCK_NAME_MAX_LENGTH,
   type CustomBlock,
+  type CustomBlockKind,
   type FaceOption,
   MAX_CUSTOM_BLOCKS,
 } from '../../models/custom-block.model';
@@ -25,6 +26,12 @@ const FACE_OPTIONS: readonly NamedChoice<FaceOption>[] = [
   { value: 'all', label: 'O bloco todo', emoji: '🧊' },
   { value: 'top', label: 'Só o topo', emoji: '⬆️' },
   { value: 'sides', label: 'Só os lados', emoji: '↔️' },
+];
+
+/** O que o bloco pintado vira no jogo. */
+const KINDS: readonly NamedChoice<CustomBlockKind>[] = [
+  { value: 'block', label: 'Bloco', emoji: '🧱' },
+  { value: 'piston', label: 'Pistão', emoji: '🗜️' },
 ];
 
 const TOOLS: readonly NamedChoice<PaintTool>[] = [
@@ -86,12 +93,14 @@ export class CraftBlockEditorPage {
   private readonly customBlocks = inject(CustomBlocksService);
 
   protected readonly faceOptions = FACE_OPTIONS;
+  protected readonly kinds = KINDS;
   protected readonly tools = TOOLS;
   protected readonly palette = PALETTE;
   protected readonly maxBlocks = MAX_CUSTOM_BLOCKS;
   protected readonly nameMaxLength = CUSTOM_BLOCK_NAME_MAX_LENGTH;
 
   protected readonly faceOption = signal<FaceOption>('all');
+  protected readonly kind = signal<CustomBlockKind>('block');
   protected readonly tool = signal<PaintTool>('brush');
   protected readonly color = signal(STARTING_COLOR);
   protected readonly openPanel = signal<Panel | null>(null);
@@ -214,7 +223,10 @@ export class CraftBlockEditorPage {
 
     const design = currentStep(this.history());
     const editing = this.editingId();
-    const result = editing ? this.customBlocks.update(editing, this.name(), design) : this.customBlocks.create(this.name(), design);
+    const kind = this.kind();
+    const result = editing
+      ? this.customBlocks.update(editing, this.name(), design, kind)
+      : this.customBlocks.create(this.name(), design, kind);
 
     this.feedback.set(feedbackFor(result));
 
@@ -229,6 +241,7 @@ export class CraftBlockEditorPage {
     this.history.set(createHistory(block.design));
     this.editingId.set(block.id);
     this.name.set(block.name);
+    this.kind.set(block.kind);
     this.feedback.set(null);
   }
 
@@ -236,6 +249,12 @@ export class CraftBlockEditorPage {
     this.history.set(createHistory(createBlankDesign()));
     this.editingId.set(null);
     this.name.set('');
+    this.kind.set('block');
+    this.feedback.set(null);
+  }
+
+  protected chooseKind(kind: CustomBlockKind): void {
+    this.kind.set(kind);
     this.feedback.set(null);
   }
 
@@ -286,7 +305,7 @@ function pointOnBoard(event: PointerEvent): GridPoint | null {
 }
 
 function previewUrl(design: BlockDesign, size: number): string {
-  const block = customBlockDefinition({ id: 'preview', name: '', design });
+  const block = customBlockDefinition({ id: 'preview', name: '', kind: 'block', design });
 
   return paintBlockPreview(block, size).toDataURL('image/png');
 }

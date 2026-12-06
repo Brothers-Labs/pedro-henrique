@@ -358,8 +358,8 @@ export class BlockActions {
     return this.context.properties.isOpaqueCube[this.context.world.get(x, y, z)] === 1;
   }
 
-  /** Alguém ficaria preso dentro do bloco novo? */
-  private blocksSomeone(x: number, y: number, z: number, height: number): boolean {
+  /** Alguém ficaria preso dentro do bloco novo (ou do braço do pistão)? */
+  blocksSomeone(x: number, y: number, z: number, height: number = 1): boolean {
     return this.context.bodies().some((body) => body.occupies(x, y, z, x + 1, y + height, z + 1));
   }
 }

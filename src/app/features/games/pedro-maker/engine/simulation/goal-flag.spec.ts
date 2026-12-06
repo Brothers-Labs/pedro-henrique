@@ -60,7 +60,7 @@ describe('Bandeira Final', () => {
     const celebration = simulation.player.celebration;
 
     expect(simulation.isFinished).toBeTrue();
-    expect(simulation.triggers.portal?.look).toBe('flag');
+    expect(simulation.triggers.finishedPortal?.look).toBe('flag');
     expect(celebration?.toY).withContext('os pés chegam ao chão, ao pé do mastro').toBe(SURFACE * TILE_SIZE);
     expect(celebration?.toX).toBeLessThan((FLAG_COLUMN + 0.5) * TILE_SIZE);
     expect(harness.events.some((event) => event.type === 'completed')).toBeTrue();

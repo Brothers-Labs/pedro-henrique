@@ -10,7 +10,7 @@ import {
   suggestedBlockName,
   updateCustomBlock,
 } from '../block-editor/custom-block-library';
-import type { BlockDesign, CustomBlock, CustomBlockLibrary } from '../models/custom-block.model';
+import type { BlockDesign, CustomBlock, CustomBlockKind, CustomBlockLibrary } from '../models/custom-block.model';
 
 export const CUSTOM_BLOCKS_STORAGE_KEY = 'pedro-henrique:pedro-craft:custom-blocks:v1';
 
@@ -40,8 +40,8 @@ export class CustomBlocksService {
     return this.blocks().find((block) => block.id === id) ?? null;
   }
 
-  create(name: string, design: BlockDesign): SaveCustomBlockResult {
-    const added = addCustomBlock(this.library(), name, design);
+  create(name: string, design: BlockDesign, kind: CustomBlockKind): SaveCustomBlockResult {
+    const added = addCustomBlock(this.library(), name, design, kind);
 
     if (!added) {
       return { type: 'full' };
@@ -50,13 +50,13 @@ export class CustomBlocksService {
     return this.persist(added.library) ? { type: 'saved', block: added.block } : { type: 'storage-error' };
   }
 
-  update(id: string, name: string, design: BlockDesign): SaveCustomBlockResult {
-    const library = updateCustomBlock(this.library(), id, name, design);
+  update(id: string, name: string, design: BlockDesign, kind: CustomBlockKind): SaveCustomBlockResult {
+    const library = updateCustomBlock(this.library(), id, name, design, kind);
     const block = library.blocks.find((candidate) => candidate.id === id);
 
     // Apagado enquanto era pintado: guardar como bloco novo não perde o desenho.
     if (!block) {
-      return this.create(name, design);
+      return this.create(name, design, kind);
     }
 
     return this.persist(library) ? { type: 'saved', block } : { type: 'storage-error' };

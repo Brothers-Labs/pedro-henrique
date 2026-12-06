@@ -125,6 +125,23 @@
         }
       </div>
     } @else {
+      @if (isFinalCategory(category())) {
+        <div class="selection__row palette__finals" role="group" aria-label="Quantos finais a fase tem">
+          <span>Finais da fase:</span>
+          @for (choice of finalCountChoices; track choice.count) {
+            <button
+              type="button"
+              class="tool"
+              [class.tool--active]="finalCount() === choice.count"
+              [attr.aria-pressed]="finalCount() === choice.count"
+              [attr.data-final-count]="choice.count"
+              (click)="chooseFinalCount(choice.count)"
+            >
+              <span aria-hidden="true">{{ choice.emoji }}</span> {{ choice.label }}
+            </button>
+          }
+        </div>
+      }
       <div class="palette__pieces" role="tabpanel">
         @for (entry of palette(); track entry.piece.id) {
           <button

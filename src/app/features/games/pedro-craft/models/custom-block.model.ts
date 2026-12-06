@@ -28,9 +28,19 @@ export interface BlockDesign {
   readonly side: PixelGrid;
 }
 
+/**
+ * O que o bloco pintado é: `block` é o bloco para construir; `piston` é o
+ * pistão com o desenho da criança, que estica o braço quando a alavanca liga
+ * e puxa o bloco de slime quando desliga.
+ */
+export const CUSTOM_BLOCK_KINDS = ['block', 'piston'] as const;
+
+export type CustomBlockKind = (typeof CUSTOM_BLOCK_KINDS)[number];
+
 export interface CustomBlock {
   readonly id: string;
   readonly name: string;
+  readonly kind: CustomBlockKind;
   readonly design: BlockDesign;
 }
 
@@ -49,4 +59,13 @@ export function isCustomBlockId(id: string): boolean {
 
 export function customBlockId(number: number): string {
   return `${CUSTOM_BLOCK_ID_PREFIX}${number}`;
+}
+
+export function isCustomBlockKind(value: unknown): value is CustomBlockKind {
+  return (CUSTOM_BLOCK_KINDS as readonly unknown[]).includes(value);
+}
+
+/** O pistão pintado esticado: o mesmo desenho, no outro jeito do circuito. */
+export function extendedPistonId(id: string): string {
+  return `${id}-extended`;
 }

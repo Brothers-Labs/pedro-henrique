@@ -323,6 +323,12 @@ $side-layout: '(min-width: #{$breakpoint-lg}), #{$short-landscape}';
   border-top: 2px dashed rgba(42, 35, 80, 0.25);
 }
 
+/* Os botões de quantos finais ficam em cima das peças de final, fora do quadro da peça selecionada. */
+.palette__finals {
+  color: maker.$ink;
+  font-size: var(--text-sm);
+}
+
 .selection__field {
   display: grid;
   gap: 0.2rem;

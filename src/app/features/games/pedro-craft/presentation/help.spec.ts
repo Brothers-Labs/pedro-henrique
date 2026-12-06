@@ -55,8 +55,22 @@ describe('Ajuda do PedroCraft', () => {
     expect(byId.get('note-eighth-c')?.obtain).toContain('fabricando');
   });
 
+  it('explica o pistão e o bloco de slime que ele puxa', () => {
+    const byId = new Map(itemHelp(catalog).map((item) => [item.id, item]));
+
+    expect(byId.get('piston')?.use).toContain('o braço sobe');
+    expect(byId.get('piston')?.obtain).toContain('fabricando');
+    expect(byId.get('slime-block')?.use).toContain('Bloco grudento');
+  });
+
+  it('explica o pistão pintado em Criar bloco', () => {
+    const painted = new CraftCatalog(withCustomBlocks(catalog.content, [{ id: 'custom-1', name: 'Meu pistão', kind: 'piston', design: createBlankDesign() }]));
+
+    expect(itemHelp(painted).find((item) => item.id === 'custom-1')?.use).toContain('Pistão que você pintou');
+  });
+
   it('explica o bloco pintado em Criar bloco: para que serve e de onde vem', () => {
-    const painted = new CraftCatalog(withCustomBlocks(catalog.content, [{ id: 'custom-1', name: 'Castelo', design: createBlankDesign() }]));
+    const painted = new CraftCatalog(withCustomBlocks(catalog.content, [{ id: 'custom-1', name: 'Castelo', kind: 'block', design: createBlankDesign() }]));
     const help = itemHelp(painted).find((item) => item.id === 'custom-1');
 
     expect(help?.name).toBe('Castelo');

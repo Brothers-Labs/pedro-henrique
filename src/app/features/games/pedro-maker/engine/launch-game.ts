@@ -94,6 +94,7 @@ export function launchMakerGame(options: GameLaunchOptions): MakerGameSession {
       isTouch: options.isTouch,
       listener,
       partners: partners.map((partner) => partner.hero),
+      bossDrawSeed: Math.floor(Math.random() * 2 ** 32),
     });
     const nextView = new LevelView(
       stage,

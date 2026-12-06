@@ -1138,17 +1138,18 @@ describe('Simulação do Pedro Maker', () => {
       const harness = start(new LevelBuilder(30, 15).ground(0, 29, SURFACE).add('start', 2, SURFACE - 1)
         .add('portal', 8, SURFACE - 1, { portalLook: 'castle' }).build(META));
 
-      expect(harness.simulation.triggers.portal?.look).toBe('castle');
+      expect(harness.simulation.triggers.portals[0]?.look).toBe('castle');
 
       run(harness, 4, { right: true });
 
       expect(harness.events.some((event) => event.type === 'completed')).toBeTrue();
+      expect(harness.simulation.triggers.finishedPortal?.look).toBe('castle');
     });
 
     it('sem desenho escolhido, o portal continua sendo o arco de sempre', () => {
       const harness = start(flatLevel().build(META));
 
-      expect(harness.simulation.triggers.portal?.look).toBe('arch');
+      expect(harness.simulation.triggers.portals[0]?.look).toBe('arch');
     });
   });
 

@@ -5,16 +5,20 @@ import { BlockProperties } from '../block-properties';
 import { BlockActions } from './block-actions';
 import { Circuits } from './circuits';
 import { ItemDrops } from './item-drops';
+import { Pistons } from './pistons';
 
 /** Chão de pedra em y = 0: tudo do circuito fica em y = 1. */
 const FLOOR = 1;
 
-describe('Circuitos do PedroCraft: alavanca, linha, porta e TNT', () => {
+describe('Circuitos do PedroCraft: alavanca, linha, porta, TNT e pistão', () => {
   let catalog: CraftCatalog;
   let world: VoxelWorld;
   let actions: BlockActions;
   let circuits: Circuits;
+  let pistons: Pistons;
   let ignited: string[];
+  /** Células onde há alguém (o herói, uma criatura), como `x,y,z`. */
+  let occupied: Set<string>;
 
   beforeAll(async () => {
     catalog = await loadTestCatalog();
@@ -24,6 +28,7 @@ describe('Circuitos do PedroCraft: alavanca, linha, porta e TNT', () => {
     // Largura, profundidade e altura.
     world = new VoxelWorld(12, 12, 6);
     ignited = [];
+    occupied = new Set<string>();
 
     for (let z = 0; z < 12; z += 1) {
       for (let x = 0; x < 12; x += 1) {
@@ -43,11 +48,18 @@ describe('Circuitos do PedroCraft: alavanca, linha, porta e TNT', () => {
       harvest: () => null,
       bodies: () => [],
     });
+    pistons = new Pistons({
+      catalog,
+      world,
+      isOccupied: (x, y, z) => occupied.has(`${x},${y},${z}`),
+      switchInto: (x, y, z, blockId) => actions.switchInto(x, y, z, blockId),
+    });
     circuits = new Circuits({
       catalog,
       world,
       switchInto: (x, y, z, blockId) => actions.switchInto(x, y, z, blockId),
       ignite: (x, y, z) => ignited.push(`${x},${y},${z}`),
+      movePiston: (x, y, z, piston, isPowered) => pistons.move(x, y, z, piston, isPowered),
     });
   });
 
@@ -301,5 +313,114 @@ describe('Circuitos do PedroCraft: alavanca, linha, porta e TNT', () => {
     flip(1);
 
     expect([at(1, FLOOR, 5), at(2, FLOOR, 5)]).toEqual(['redstone-block', 'lamp-on']);
+  });
+
+  describe('pistão', () => {
+    /** A coluna do pistão, de baixo para cima: o pistão, o braço e as duas casas de cima. */
+    const column = (): readonly string[] => [at(2, FLOOR, 5), at(2, FLOOR + 1, 5), at(2, FLOOR + 2, 5), at(2, FLOOR + 3, 5)];
+
+    /** Alavanca em x = 1, encostada no pistão em x = 2. */
+    const buildPiston = (above: readonly string[] = []): void => {
+      place('lever', 1);
+      above.forEach((id, index) => world.set(2, FLOOR + 1 + index, 5, catalog.blockNumber(id)));
+      place('piston', 2);
+    };
+
+    /** Quebra como o herói quebraria: o pistão fica sabendo pelo aviso de bloco removido. */
+    const breakAt = (x: number, y: number): void => {
+      const block = catalog.blockAt(world.get(x, y, 5));
+
+      world.set(x, y, 5, AIR);
+
+      if (block) {
+        pistons.removed(block, x, y, 5);
+      }
+    };
+
+    it('a alavanca ligada estica o braço e empurra o bloco de slime para cima; desligada, puxa o slime de volta', () => {
+      buildPiston(['slime-block']);
+      flip(1);
+
+      expect(column()).toEqual(['piston-extended', 'piston-head', 'slime-block', 'air']);
+
+      flip(1);
+
+      expect(column()).toEqual(['piston', 'slime-block', 'air', 'air']);
+    });
+
+    it('obedece ao comando que chega pela linha', () => {
+      place('lever', 1);
+      place('string-line', 2);
+      place('piston', 3);
+      flip(1);
+
+      expect([at(3, FLOOR, 5), at(3, FLOOR + 1, 5)]).toEqual(['piston-extended', 'piston-head']);
+    });
+
+    it('só o bloco de slime gruda: outro bloco sobe com o braço, mas fica lá em cima', () => {
+      buildPiston(['cobblestone']);
+      flip(1);
+
+      expect(column()).toEqual(['piston-extended', 'piston-head', 'cobblestone', 'air']);
+
+      flip(1);
+
+      expect(column()).toEqual(['piston', 'air', 'cobblestone', 'air']);
+    });
+
+    it('não estica sem ar para empurrar, nem empurra baú, e não quebra nada', () => {
+      buildPiston(['cobblestone', 'cobblestone']);
+      flip(1);
+
+      expect(column()).toEqual(['piston', 'cobblestone', 'cobblestone', 'air']);
+
+      world.set(2, FLOOR + 1, 5, catalog.blockNumber('chest'));
+      world.set(2, FLOOR + 2, 5, AIR);
+      flip(1);
+      flip(1);
+
+      expect(column()).toEqual(['piston', 'chest', 'air', 'air']);
+    });
+
+    it('não empurra o bloco para fora do teto do mundo', () => {
+      const top = world.height - 2;
+
+      place('lever', 1, top);
+      world.set(2, top + 1, 5, catalog.blockNumber('slime-block'));
+      place('piston', 2, top);
+      flip(1, top);
+
+      expect([at(2, top, 5), at(2, top + 1, 5)]).toEqual(['piston', 'slime-block']);
+    });
+
+    it('não estica para dentro de alguém', () => {
+      occupied.add(`2,${FLOOR + 1},5`);
+      buildPiston();
+      flip(1);
+
+      expect(column()).toEqual(['piston', 'air', 'air', 'air']);
+    });
+
+    it('já ligado quando é colocado, estica na hora', () => {
+      place('lever', 1);
+      flip(1);
+      place('piston', 2);
+
+      expect(column()).toEqual(['piston-extended', 'piston-head', 'air', 'air']);
+    });
+
+    it('quebrar o braço recolhe o pistão; quebrar o pistão esticado leva o braço junto', () => {
+      buildPiston();
+      flip(1);
+      breakAt(2, FLOOR + 1);
+
+      expect(column()).toEqual(['piston', 'air', 'air', 'air']);
+
+      flip(1);
+      flip(1);
+      breakAt(2, FLOOR);
+
+      expect(column()).toEqual(['air', 'air', 'air', 'air']);
+    });
   });
 });

@@ -348,6 +348,9 @@
     { "id": "sugar", "name": "Açúcar", "kind": "material", "maxStack": 64, "icon": { "type": "sprite", "shape": "powder", "colors": ["#ffffff", "#d9dde3"] } },
     { "id": "bowl", "name": "Tigela", "kind": "material", "maxStack": 64, "icon": { "type": "sprite", "shape": "bowl", "colors": ["#8a5a32"] } },
     { "id": "leather", "name": "Couro", "kind": "material", "maxStack": 64, "icon": { "type": "sprite", "shape": "lump", "colors": ["#a0682a", "#c08a50"] } },
+    { "id": "slime-ball", "name": "Bola de slime", "kind": "material", "maxStack": 64, "icon": { "type": "sprite", "shape": "lump", "colors": ["#7ed957", "#c4f7a8"] } },
+    { "id": "slime-block", "name": "Bloco de slime", "kind": "block", "maxStack": 64, "icon": { "type": "block", "block": "slime-block" }, "places": "slime-block" },
+    { "id": "piston", "name": "Pistão", "kind": "block", "maxStack": 64, "icon": { "type": "block", "block": "piston" }, "places": "piston" },
     { "id": "slime-crown", "name": "Coroa do Rei Slime", "kind": "material", "maxStack": 1, "icon": { "type": "sprite", "shape": "crown", "colors": ["#f5c542", "#e53935"] } },
     { "id": "bone", "name": "Osso", "kind": "material", "maxStack": 64, "icon": { "type": "sprite", "shape": "bone", "colors": ["#f4f1e8"] } },
     { "id": "fertilizer", "name": "Adubo", "kind": "material", "maxStack": 64, "icon": { "type": "sprite", "shape": "powder", "colors": ["#9c7a4a", "#7cbf3a"] }, "fertilizer": 1 }

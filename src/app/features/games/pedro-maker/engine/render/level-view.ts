@@ -246,7 +246,7 @@ export class LevelView {
         0,
       );
       // Na bandeira final, o herói escorrega mastro abaixo inteiro; no portal, ele gira e entra.
-      pedro.celebrate(progress, simulation.triggers.portal?.look !== 'flag');
+      pedro.celebrate(progress, simulation.triggers.finishedPortal?.look !== 'flag');
     } else {
       pedro.root.position.set(playerX, playerY, 0);
     }
