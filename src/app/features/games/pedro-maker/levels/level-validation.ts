@@ -15,6 +15,8 @@ export const LEVEL_LIMITS = {
   minHeight: 15,
   maxHeight: 40,
   maxObjects: 12000,
+  /** Finais da fase: um, ou dois quando é preciso passar pelos dois para terminar. */
+  maxPortals: 2,
 } as const;
 
 const KNOWN_TYPES = new Set<string>(Object.keys(OBJECT_BEHAVIOR));
@@ -54,8 +56,10 @@ export function findStructuralProblems(blueprint: LevelBlueprint): readonly stri
     problems.push(starts === 0 ? 'Coloque o ponto de início do Pedro.' : 'A fase só pode ter um início.');
   }
 
-  if (portals !== 1) {
-    problems.push(portals === 0 ? 'Coloque o portal final.' : 'A fase só pode ter um portal final.');
+  if (portals === 0) {
+    problems.push('Coloque o portal final.');
+  } else if (portals > LEVEL_LIMITS.maxPortals) {
+    problems.push(`A fase pode ter no máximo ${LEVEL_LIMITS.maxPortals} finais.`);
   }
 
   const outside = blueprint.objects.some(

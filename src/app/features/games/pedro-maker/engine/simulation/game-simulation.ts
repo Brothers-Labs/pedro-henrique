@@ -19,6 +19,7 @@ import {
   VIEW_HEIGHT,
 } from '../../config/physics.config';
 import { SeededRandom, seedFromText } from '../../levels/seeded-random';
+import { WORLDS } from '../../levels/worlds.data';
 import {
   CLASSIC_POWER_UPS,
   COIN_MULTIPLIER_KINDS,
@@ -68,7 +69,7 @@ import { Player, type PlayerHost, type PlayerSurroundings, SUIT_POWER_UPS } from
 import { Scheduler } from './scheduler';
 import { SlideSystem } from './slides';
 import { cellOf, COLLISION, TileGrid } from './tile-grid';
-import { type Chest, type DoorKind, TriggerSystem, type TriggerHost } from './triggers';
+import { type Chest, type DoorKind, type Portal, TriggerSystem, type TriggerHost } from './triggers';
 import { VisualEventQueue } from './visual-events';
 
 /** Um passo fixo de física: 60 por segundo em qualquer tela, de 60 ou 120 Hz. */
@@ -80,17 +81,8 @@ const CRUSHER_SHAKE_DISTANCE = TILE_SIZE * 10;
 /** Distância do Pedro além da qual os inimigos esperam parados. */
 const ENEMY_ACTIVE_DISTANCE = 1000;
 
-/** O chefão em que o fim da fase vira com a Flor Estrela Azul: um cometa azul, sem pressa. */
-const BLUE_STAR_BOSS: BossDefinition = {
-  name: 'Chefão Estrela Azul',
-  emoji: '🌟',
-  color: '#4c6ef5',
-  accent: '#ffd23f',
-  hitPoints: 3,
-  fury: 0.9,
-  minion: 'slime',
-  look: 'comet',
-};
+/** Os chefões dos seis mundos: a Flor Estrela Azul sorteia um deles para o fim da fase. */
+const WORLD_BOSSES: readonly BossDefinition[] = WORLDS.map((world) => world.boss);
 
 /** Distância, em células, a partir da qual o chefão acorda. */
 const BOSS_WAKE_DISTANCE = 11;
@@ -181,6 +173,12 @@ export interface SimulationOptions {
    * Sem amigos (ou sem a lista), é a partida de sempre, de uma criança só.
    */
   readonly partners?: readonly HeroId[];
+  /**
+   * Semente do sorteio do chefão da Flor Estrela Azul. A partida de verdade
+   * passa uma nova a cada vez, para o chefão mudar de uma partida para outra;
+   * sem ela, o sorteio sai do id da fase e o teste se repete igual.
+   */
+  readonly bossDrawSeed?: number;
 }
 
 /**
@@ -238,6 +236,7 @@ export class GameSimulation implements PlayerHost, BlockHost, CollectibleHost, T
 
   private readonly world: PhysicsWorld;
   private readonly random: SeededRandom;
+  private readonly bossDrawRandom: SeededRandom;
   private runTimeMs = 0;
   private hearts: number;
   /** Corações a mais dos Cogumelos 1UP pegos nesta partida, além do máximo da fase. */
@@ -266,6 +265,7 @@ export class GameSimulation implements PlayerHost, BlockHost, CollectibleHost, T
     const crystalIndexOf = indexCrystals(blueprint.objects);
 
     this.random = new SeededRandom(seedFromText(blueprint.id));
+    this.bossDrawRandom = new SeededRandom(options.bossDrawSeed ?? seedFromText(blueprint.id));
     this.hearts = options.rules.hearts;
     this.crystalsFound = Array.from({ length: crystalIndexOf.size }, () => false);
     this.grid = TileGrid.fromBlueprint(blueprint);
@@ -451,26 +451,47 @@ export class GameSimulation implements PlayerHost, BlockHost, CollectibleHost, T
     this.boss = new Boss(definition, cellX, cellY, arenaLeft, arenaRightCell * TILE_SIZE, this);
     this.bossWakeX = (cellX - BOSS_WAKE_DISTANCE) * TILE_SIZE;
     this.bossGroundY = (cellY + 1) * TILE_SIZE;
-    this.triggers.closePortal();
+    this.triggers.closePortals();
   }
 
   /**
-   * Flor Estrela Azul: o fim da fase vira o chefão, no lugar do portal. Vencido,
-   * o baú cai e abre o portal, como na fase do chefão. Numa fase que já tem
-   * chefão, ou cujo fim já se abriu, a flor só brilha.
+   * Flor Estrela Azul: o fim da fase vira um dos chefões dos seis mundos,
+   * sorteado com o sorteio da própria partida, no lugar do portal. Vencido, o
+   * baú cai e abre o portal, como na fase do chefão. Com dois finais, vira
+   * chefão o que ainda falta; faltando os dois, o mais longe do herói. Numa
+   * fase que já tem chefão, ou cujo fim já se abriu, a flor só brilha.
    */
   private turnGoalIntoBoss(x: number, y: number): void {
-    const portal = this.triggers.portal;
+    const portal = this.farthestPendingPortal(x);
 
     if (!portal?.isOpen || this.boss || this.bossDefeated) {
       this.effects.floatingText(x, y - 30, '🌟 FLOR ESTRELA AZUL!', '#9db4ff');
       return;
     }
 
-    this.placeBoss(BLUE_STAR_BOSS, cellOf(portal.x), cellOf(portal.y) - 1);
+    const boss = this.drawBoss();
+
+    this.placeBoss(boss, cellOf(portal.x), cellOf(portal.y) - 1);
     this.effects.burst('sparkle', portal.x, portal.y - TILE_SIZE, 30);
-    this.effects.floatingText(x, y - 30, '🌟 O FIM VIROU CHEFÃO!', '#9db4ff');
-    this.emit({ type: 'mascot', text: 'O fim da fase virou o chefão! Pise nele quando ele cansar para abrir o portal.' });
+    this.effects.floatingText(x, y - 30, `${boss.emoji} O FIM VIROU O ${boss.name.toLocaleUpperCase('pt-BR')}!`, '#9db4ff');
+    this.emit({ type: 'mascot', text: `O fim da fase virou o ${boss.name}! Pise nele quando ele cansar para abrir o portal.` });
+  }
+
+  private farthestPendingPortal(fromX: number): Portal | null {
+    return this.triggers.pendingPortals.reduce<Portal | null>(
+      (farthest, portal) => (farthest === null || Math.abs(portal.x - fromX) > Math.abs(farthest.x - fromX) ? portal : farthest),
+      null,
+    );
+  }
+
+  private drawBoss(): BossDefinition {
+    const boss = WORLD_BOSSES[this.bossDrawRandom.integer(0, WORLD_BOSSES.length - 1)];
+
+    if (!boss) {
+      throw new Error('A Flor Estrela Azul precisa de pelo menos um chefão para sortear.');
+    }
+
+    return boss;
   }
 
   /* Passo a passo ------------------------------------------------------------------- */
@@ -1666,6 +1687,14 @@ export class GameSimulation implements PlayerHost, BlockHost, CollectibleHost, T
     this.scheduler.after(this.clockMs, VICTORY_DELAY_MS, () => this.emit({ type: 'completed', result }));
   }
 
+  /** Fase de dois finais: um já foi, a fase continua até o herói passar pelo outro. */
+  onPortalPassed(portalX: number, portalY: number): void {
+    this.playSound('checkpoint');
+    this.effects.burst('sparkle', portalX, portalY, 30);
+    this.effects.floatingText(portalX, portalY - 50, '✅ FALTA 1 FINAL!', '#ffe066');
+    this.emit({ type: 'mascot', text: 'Muito bem! Falta 1 final! Agora vá até o outro final para terminar a fase.' });
+  }
+
   onChestOpened(chest: Chest, x: number, y: number): void {
     if (chest.kind === 'coins') {
       this.effects.burst('coin', x, y, 20);
@@ -1676,7 +1705,7 @@ export class GameSimulation implements PlayerHost, BlockHost, CollectibleHost, T
     this.effects.burst('coin', x, y, 40);
     this.addCoins(BOSS_CHEST_COINS, x, y);
     this.playSound('victory');
-    this.triggers.openPortal(this.clockMs);
+    this.triggers.openPortals(this.clockMs);
     this.emit({ type: 'mascot', text: 'Um baú cheio de moedas! O portal abriu!' });
   }
 

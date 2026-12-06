@@ -107,3 +107,17 @@ describe('Gerador de fase surpresa', () => {
     }
   });
 });
+
+describe('Validador de alcance com dois finais', () => {
+  it('aprova quando os dois finais podem ser alcançados', () => {
+    const builder = flatLevel().add('portal', 20, 11).add('portal', 35, 11);
+
+    expect(analyzeReachability(builder.build(META)).isPortalReachable).toBeTrue();
+  });
+
+  it('reprova quando um dos dois finais fica fora do alcance', () => {
+    const builder = flatLevel().clearColumns(25, 34).add('portal', 20, 11).add('portal', 37, 11);
+
+    expect(analyzeReachability(builder.build(META)).isPortalReachable).toBeFalse();
+  });
+});

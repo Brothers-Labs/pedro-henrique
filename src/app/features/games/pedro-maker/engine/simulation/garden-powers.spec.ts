@@ -3,6 +3,7 @@ import { TILE_SIZE } from '../../config/physics.config';
 import { DIFFICULTY_RULES } from '../../config/rules.config';
 import { LevelBuilder } from '../../levels/level-builder';
 import { sanitizeLevelObject } from '../../levels/level-validation';
+import { WORLDS } from '../../levels/worlds.data';
 import { FLOWER_COIN_TYPES, type LevelBlueprint } from '../../models/level.model';
 import type { GameSessionEvent, HudState } from '../../models/session.model';
 import { IDLE_INPUT, type InputSnapshot } from '../input/input-snapshot';
@@ -27,7 +28,7 @@ function flatLevel(width = 40): LevelBuilder {
   return new LevelBuilder(width, 15).ground(0, width - 1, SURFACE).add('start', 2, SURFACE - 1).add('portal', width - 3, SURFACE - 1);
 }
 
-function start(blueprint: LevelBlueprint): Harness {
+function start(blueprint: LevelBlueprint, bossDrawSeed?: number): Harness {
   const events: GameSessionEvent[] = [];
   const simulation = new GameSimulation({
     blueprint,
@@ -35,6 +36,7 @@ function start(blueprint: LevelBlueprint): Harness {
     rules: DIFFICULTY_RULES.aventura,
     isTouch: false,
     listener: (event) => events.push(event),
+    bossDrawSeed,
   });
 
   simulation.announceReady();
@@ -286,9 +288,20 @@ describe('Flor Estrela Azul do Pedro Maker', () => {
     expect(labels).toEqual(jasmine.arrayWithExactContents(['Flor Estrela Azul', 'Surpresa Flor Estrela Azul']));
   });
 
-  it('pegar a flor faz o fim da fase virar o chefão, no lugar do portal', () => {
+  const worldBosses = WORLDS.map((world) => world.boss);
+
+  /** O chefão que a flor chamou na partida com essa semente de sorteio. */
+  function drawnBossName(bossDrawSeed: number): string | undefined {
+    const harness = start(levelWithFlower().build(META), bossDrawSeed);
+
+    run(harness, 0.4, { right: true });
+
+    return harness.simulation.boss?.definition.name;
+  }
+
+  it('pegar a flor faz o fim da fase virar um dos chefões dos mundos, no lugar do portal', () => {
     const harness = start(levelWithFlower().build(META));
-    const portal = harness.simulation.triggers.portal;
+    const portal = harness.simulation.triggers.portals[0];
 
     expect(harness.simulation.boss).toBeNull();
 
@@ -297,10 +310,31 @@ describe('Flor Estrela Azul do Pedro Maker', () => {
     const boss = harness.simulation.boss;
 
     expect(boss).not.toBeNull();
-    expect(boss?.definition.name).toBe('Chefão Estrela Azul');
+    expect(worldBosses).withContext('é o chefão de um dos seis mundos').toContain(boss!.definition);
     expect(Math.abs(centerX(boss!.body) - portal!.x)).toBeLessThan(TILE_SIZE * 2);
     expect(portal?.isLocked).withContext('o portal some até o chefão cair').toBeTrue();
     expect(portal?.isOpen).toBeFalse();
+  });
+
+  it('o mascote fala o nome do chefão sorteado', () => {
+    const harness = start(levelWithFlower().build(META));
+
+    run(harness, 0.4, { right: true });
+
+    const name = harness.simulation.boss?.definition.name ?? '';
+    const mascot = harness.events.flatMap((event) => (event.type === 'mascot' ? [event.text] : [])).at(-1);
+
+    expect(name).not.toBe('');
+    expect(mascot).toContain(`virou o ${name}!`);
+  });
+
+  it('sorteia o chefão a cada partida da mesma fase, e a mesma semente repete o sorteio', () => {
+    expect(drawnBossName(7)).withContext('a mesma semente chama o mesmo chefão').toBe(drawnBossName(7));
+
+    const names = new Set(Array.from({ length: 12 }, (_, seed) => drawnBossName(seed)));
+
+    expect(names.size).withContext('partidas diferentes da mesma fase chamam chefões diferentes').toBeGreaterThan(1);
+    names.forEach((name) => expect(worldBosses.map((boss) => boss.name)).toContain(name ?? ''));
   });
 
   it('o chefão acorda quando o herói chega perto e aparece no placar com o nome dele', () => {
@@ -312,13 +346,36 @@ describe('Flor Estrela Azul do Pedro Maker', () => {
     const bossEvents = harness.events.flatMap((event) => (event.type === 'boss' && event.boss ? [event.boss] : []));
 
     expect(harness.simulation.boss?.isAwake).toBeTrue();
-    expect(bossEvents.at(-1)?.name).toBe('Chefão Estrela Azul');
+    expect(bossEvents.at(-1)?.name).toBe(harness.simulation.boss?.definition.name);
+  });
+
+  it('com dois finais, o que ainda falta vira o chefão, e o já passado fica como estava', () => {
+    const harness = start(
+      new LevelBuilder(60, 15)
+        .ground(0, 59, SURFACE)
+        .add('start', 2, SURFACE - 1)
+        .add('portal', 8, SURFACE - 1)
+        .add('portal', 55, SURFACE - 1)
+        .add('power-up', 12, SURFACE - 1, { powerUp: 'blue-star-flower' })
+        .build(META),
+    );
+    const [first, second] = harness.simulation.triggers.portals;
+
+    run(harness, 2.5, { right: true });
+
+    const boss = harness.simulation.boss;
+
+    expect(first?.isPassed).withContext('passou pelo primeiro final').toBeTrue();
+    expect(boss).not.toBeNull();
+    expect(Math.abs(centerX(boss!.body) - second!.x)).toBeLessThan(TILE_SIZE * 2);
+    expect(second?.isLocked).toBeTrue();
+    expect(first?.isLocked).withContext('o final já passado não volta a fechar').toBeFalse();
   });
 
   it('sem portal aberto para virar chefão, a flor só brilha', () => {
     const harness = start(levelWithFlower().build(META));
 
-    harness.simulation.triggers.closePortal();
+    harness.simulation.triggers.closePortals();
     run(harness, 0.4, { right: true });
 
     expect(harness.simulation.boss).toBeNull();

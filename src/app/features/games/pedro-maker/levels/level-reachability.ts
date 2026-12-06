@@ -31,6 +31,7 @@ const Surface = {
 type Surface = (typeof Surface)[keyof typeof Surface];
 
 export interface ReachabilityReport {
+  /** Todos os finais da fase podem ser alcançados: com dois, é preciso passar pelos dois. */
   readonly isPortalReachable: boolean;
   /** Objetos coletáveis (moedas, cristais, itens) fora do alcance. */
   readonly unreachableCollectibles: readonly LevelObject[];
@@ -50,10 +51,9 @@ export function analyzeReachability(blueprint: LevelBlueprint): ReachabilityRepo
   const wasTouched = (x: number, y: number): boolean =>
     x >= 0 && y >= 0 && x < grid.width && y < grid.height && touched[y * grid.width + x] === 1;
 
-  const portal = blueprint.objects.find((object) => object.type === 'portal');
-  const isPortalReachable = portal
-    ? wasTouched(portal.x, portal.y) || wasTouched(portal.x, portal.y - 1)
-    : false;
+  const portals = blueprint.objects.filter((object) => object.type === 'portal');
+  const isPortalReachable =
+    portals.length > 0 && portals.every((portal) => wasTouched(portal.x, portal.y) || wasTouched(portal.x, portal.y - 1));
 
   const unreachableCollectibles = blueprint.objects.filter((object) => {
     if (object.type === 'surprise') {

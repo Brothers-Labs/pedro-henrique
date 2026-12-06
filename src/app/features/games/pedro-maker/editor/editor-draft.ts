@@ -93,8 +93,10 @@ function parseDraft(value: unknown): EditorDraft | null {
     .filter((object): object is LevelObject => object !== null);
 
   const screen = isScreenMode(level.screen) ? { screen: level.screen } : {};
+  // Só o 2 é guardado; qualquer outro valor volta a ser a conta pelos finais da fase.
+  const finalCount = level.finalCount === 2 ? { finalCount: 2 as const } : {};
 
-  return { levelId, level: { name: level.name.slice(0, 40), theme, width, height, objects, ...screen } };
+  return { levelId, level: { name: level.name.slice(0, 40), theme, width, height, objects, ...screen, ...finalCount } };
 }
 
 function isWithin(value: unknown, minimum: number, maximum: number): value is number {

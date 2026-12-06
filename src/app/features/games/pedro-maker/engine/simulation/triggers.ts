@@ -11,6 +11,8 @@ export interface TriggerHost {
   /** Uma porta destrancou a fase secreta; `secretLevel` é a fase do Pedro escolhida, ou `null` na campanha. */
   onSecretDoor(secretLevel: string | null): void;
   onPortal(centerX: number, centerY: number): void;
+  /** Numa fase de dois finais, o herói passou pelo primeiro deles: ainda falta o outro. */
+  onPortalPassed(centerX: number, centerY: number): void;
   onChestOpened(chest: Chest, x: number, y: number): void;
   onMascotTip(text: string): void;
   /** A Flor Falante disse a frase dela: a tela mostra e lê em voz alta. */
@@ -91,6 +93,11 @@ export interface Portal {
   isLocked: boolean;
   /** Quando abriu depois do chefão, para a tela fazer o portal crescer. */
   openedAt: number | null;
+  /**
+   * Numa fase de dois finais, o herói já passou por este e ainda falta o
+   * outro: o redemoinho fecha e a bandeira fica descida.
+   */
+  isPassed: boolean;
 }
 
 /** O baú do chefão cai do alto e abre o portal; o baú de moedas já fica no chão da fase. */
@@ -140,7 +147,10 @@ export class TriggerSystem {
   readonly hints: Hint[] = [];
   readonly signs: Sign[] = [];
   readonly flowers: TalkingFlower[] = [];
-  portal: Portal | null = null;
+  /** Os finais da fase: um, ou dois quando é preciso passar pelos dois para terminar. */
+  readonly portals: Portal[] = [];
+  /** O final que terminou a fase: a tela escolhe a comemoração pelo desenho dele. */
+  finishedPortal: Portal | null = null;
   readonly chests: Chest[] = [];
   /** Porta ao alcance: a tela mostra o aviso do botão de ação em cima dela. */
   nearDoor: Door | null = null;
@@ -157,23 +167,31 @@ export class TriggerSystem {
     }
   }
 
-  /** Fecha o portal até o chefão ser vencido. */
-  closePortal(): void {
-    if (this.portal) {
-      this.portal.isOpen = false;
-      this.portal.isLocked = true;
+  /** Os finais por onde o herói ainda não passou. */
+  get pendingPortals(): readonly Portal[] {
+    return this.portals.filter((portal) => !portal.isPassed);
+  }
+
+  /** Fecha os finais que faltam até o chefão ser vencido; o já passado continua passado. */
+  closePortals(): void {
+    for (const portal of this.pendingPortals) {
+      portal.isOpen = false;
+      portal.isLocked = true;
     }
   }
 
-  openPortal(now: number): void {
-    if (!this.portal?.isLocked) {
-      return;
-    }
+  /** O chefão caiu: os finais fechados por ele abrem, crescendo na tela. */
+  openPortals(now: number): void {
+    for (const portal of this.portals) {
+      if (!portal.isLocked) {
+        continue;
+      }
 
-    this.portal.isOpen = true;
-    this.portal.isLocked = false;
-    this.portal.openedAt = now;
-    this.host.effects.burst('sparkle', this.portal.x, this.portal.y - 60, 30);
+      portal.isOpen = true;
+      portal.isLocked = false;
+      portal.openedAt = now;
+      this.host.effects.burst('sparkle', portal.x, portal.y - 60, 30);
+    }
   }
 
   /** Baú de recompensa do chefão, que cai do alto no centro da arena. */
@@ -184,7 +202,7 @@ export class TriggerSystem {
   update(now: number, playerX: number, playerY: number, actionPressed: boolean): void {
     this.checkCheckpoints(playerX, playerY);
     this.checkDoors(playerX, playerY, actionPressed);
-    this.checkPortal(playerX, playerY);
+    this.checkPortals(playerX, playerY);
     this.checkChests(now, playerX, playerY);
     this.updateHints(playerX);
     this.updateSigns(playerX);
@@ -218,7 +236,7 @@ export class TriggerSystem {
         this.chests.push({ kind: 'coins', x, groundY: y, droppedAt: -CHEST_DROP_MS, openedAt: null });
         return;
       case 'portal':
-        this.portal = { x, y, look: object.properties?.portalLook ?? 'arch', isOpen: true, isLocked: false, openedAt: null };
+        this.portals.push({ x, y, look: object.properties?.portalLook ?? 'arch', isOpen: true, isLocked: false, openedAt: null, isPassed: false });
         return;
       case 'sign':
         this.signs.push({ id: this.signs.length + 1, x, y, text: object.properties?.text ?? '', isNear: false });
@@ -293,31 +311,31 @@ export class TriggerSystem {
     }
   }
 
-  private checkPortal(playerX: number, playerY: number): void {
-    const portal = this.portal;
+  /**
+   * O herói encostou num final aberto. Com outro final ainda faltando, este
+   * fica passado e a fase continua; o último termina a fase.
+   */
+  private checkPortals(playerX: number, playerY: number): void {
+    const portal = this.portals.find((candidate) => candidate.isOpen && isTouchingPortal(candidate, playerX, playerY));
 
-    if (!portal?.isOpen) {
-      return;
-    }
-
-    if (portal.look === 'flag') {
-      // O mastro inteiro conta: pular nele lá no alto também termina a fase.
-      if (!isNear(playerX, playerY, portal.x, portal.y - GOAL_FLAG_HEIGHT / 2, GOAL_FLAG_REACH_X, GOAL_FLAG_HEIGHT / 2 + 24)) {
-        return;
-      }
-
-      portal.isOpen = false;
-      // O herói escorrega mastro abaixo até o pé dele, do lado esquerdo.
-      this.host.onPortal(portal.x - TILE_SIZE * 0.35, portal.y);
-      return;
-    }
-
-    if (!isNear(playerX, playerY, portal.x, portal.y - 64, 34, 64)) {
+    if (!portal) {
       return;
     }
 
     portal.isOpen = false;
-    this.host.onPortal(portal.x, portal.y - 64);
+    // O herói escorrega mastro abaixo até o pé dele, do lado esquerdo; no portal, ele entra pelo meio.
+    const centerX = portal.look === 'flag' ? portal.x - TILE_SIZE * 0.35 : portal.x;
+    const centerY = portal.look === 'flag' ? portal.y : portal.y - 64;
+    const isAnotherPending = this.portals.some((candidate) => candidate !== portal && !candidate.isPassed);
+
+    if (isAnotherPending) {
+      portal.isPassed = true;
+      this.host.onPortalPassed(centerX, centerY);
+      return;
+    }
+
+    this.finishedPortal = portal;
+    this.host.onPortal(centerX, centerY);
   }
 
   private checkChests(now: number, playerX: number, playerY: number): void {
@@ -381,6 +399,13 @@ export class TriggerSystem {
       }
     }
   }
+}
+
+function isTouchingPortal(portal: Portal, playerX: number, playerY: number): boolean {
+  // Na bandeira, o mastro inteiro conta: pular nele lá no alto também vale.
+  return portal.look === 'flag'
+    ? isNear(playerX, playerY, portal.x, portal.y - GOAL_FLAG_HEIGHT / 2, GOAL_FLAG_REACH_X, GOAL_FLAG_HEIGHT / 2 + 24)
+    : isNear(playerX, playerY, portal.x, portal.y - 64, 34, 64);
 }
 
 function isNear(playerX: number, playerY: number, x: number, y: number, reachX: number, reachY: number): boolean {

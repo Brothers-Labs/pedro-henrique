@@ -20,7 +20,15 @@ export interface EditorLevel {
   readonly objects: readonly LevelObject[];
   /** Tela da aba Telas; sem ela, a fase usa a tela dos ajustes de quem joga. */
   readonly screen?: ScreenMode;
+  /**
+   * Quantos finais o editor deixa colocar. Só o 2 é guardado: sem ele, a fase
+   * tem um final, ou os dois que já estão nela (veja `finalCountOf`).
+   */
+  readonly finalCount?: FinalCount;
 }
+
+/** Um final, ou dois: com dois, é preciso passar pelos dois para terminar a fase. */
+export type FinalCount = 1 | 2;
 
 export interface EditorHistory {
   readonly past: readonly EditorLevel[];
@@ -106,10 +114,37 @@ export function objectAt(level: EditorLevel, x: number, y: number): LevelObject 
 }
 
 /**
+ * Quantos finais o editor deixa colocar: o escolhido nos botões, ou dois
+ * quando a fase já chegou com dois finais (uma fase salva, por exemplo).
+ */
+export function finalCountOf(level: EditorLevel): FinalCount {
+  return level.finalCount ?? (countOfType(level, 'portal') >= 2 ? 2 : 1);
+}
+
+/**
+ * Escolhe entre um e dois finais. Voltando para um, fica só o final colocado
+ * por último e o outro sai da fase — tudo num passo só, que dá para desfazer.
+ */
+export function changeFinalCount(level: EditorLevel, count: FinalCount): EditorLevel {
+  if (finalCountOf(level) === count) {
+    return level;
+  }
+
+  if (count === 2) {
+    return { ...level, finalCount: 2 };
+  }
+
+  const { finalCount: _removed, ...rest } = level;
+
+  return { ...rest, objects: keepNewest(level.objects, 'portal', 1) };
+}
+
+/**
  * Coloca uma peça na célula, substituindo o que estiver nela.
  *
  * Início e portal são únicos: colocar outro move o existente, em vez de criar
- * uma fase com dois pontos de partida.
+ * uma fase com dois pontos de partida. Com dois finais, o portal vale dois:
+ * o terceiro substitui o mais antigo.
  */
 export function placeObject(
   level: EditorLevel,
@@ -129,10 +164,9 @@ export function placeObject(
     return level;
   }
 
-  const isUnique = OBJECT_BEHAVIOR[type].isUnique;
-  const kept = level.objects.filter(
-    (object) => !(object.x === x && object.y === y) && !(isUnique && object.type === type),
-  );
+  const others = level.objects.filter((object) => !(object.x === x && object.y === y));
+  // A peça nova ocupa uma das vagas: das que já existem, ficam as mais novas que couberem.
+  const kept = OBJECT_BEHAVIOR[type].isUnique ? keepNewest(others, type, uniqueLimit(level, type) - 1) : others;
 
   return {
     ...level,
@@ -358,6 +392,23 @@ export function changeScreen(level: EditorLevel, screen: ScreenMode | null): Edi
   }
 
   return { ...level, screen };
+}
+
+/** Quantas peças desse tipo único a fase pode ter. */
+function uniqueLimit(level: EditorLevel, type: LevelObjectType): number {
+  return type === 'portal' ? finalCountOf(level) : 1;
+}
+
+function countOfType(level: EditorLevel, type: LevelObjectType): number {
+  return level.objects.filter((object) => object.type === type).length;
+}
+
+/** Tira as peças mais antigas do tipo até sobrarem `limit`; a lista guarda a ordem em que foram colocadas. */
+function keepNewest(objects: readonly LevelObject[], type: LevelObjectType, limit: number): readonly LevelObject[] {
+  const ofType = objects.filter((object) => object.type === type);
+  const removed = new Set(ofType.slice(0, Math.max(0, ofType.length - limit)));
+
+  return removed.size === 0 ? objects : objects.filter((object) => !removed.has(object));
 }
 
 function isInside(level: EditorLevel, x: number, y: number): boolean {

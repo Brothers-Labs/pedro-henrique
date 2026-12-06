@@ -14,10 +14,12 @@ import {
 import {
   cellsInRect,
   cellsOnLine,
+  changeFinalCount,
   changeScreen,
   commit,
   createHistory,
   createStarterLevel,
+  finalCountOf,
   isRefillableSurprise,
   moveObject,
   objectAt,
@@ -337,5 +339,80 @@ describe('Estado do editor de fases', () => {
     expect(narrow.objects.every((object) => object.x < 40)).toBeTrue();
     expect(resizeLevel(starter, 5).width).toBe(30);
     expect(resizeLevel(starter, 9999).width).toBe(400);
+  });
+});
+
+describe('Um ou dois finais no editor de fases', () => {
+  let counter: number;
+  const nextId = (): string => {
+    counter += 1;
+    return `final-${counter}`;
+  };
+  const portalsOf = (level: EditorLevel): readonly { readonly x: number; readonly y: number }[] =>
+    level.objects.filter((object) => object.type === 'portal').map(({ x, y }) => ({ x, y }));
+  let starter: EditorLevel;
+
+  beforeEach(() => {
+    counter = 0;
+    starter = createStarterLevel('Minha fase', 'vale', nextId);
+  });
+
+  it('a fase nova e as fases antigas têm um final', () => {
+    expect(finalCountOf(starter)).toBe(1);
+    expect('finalCount' in starter).toBeFalse();
+  });
+
+  it('com um final, colocar outro portal move o que já existia', () => {
+    const moved = placeObject(starter, 'portal', 30, 11, nextId());
+
+    expect(portalsOf(moved)).toEqual([{ x: 30, y: 11 }]);
+  });
+
+  it('com dois finais, o segundo portal fica junto do primeiro, e o terceiro tira o mais antigo', () => {
+    const two = changeFinalCount(starter, 2);
+    const withSecond = placeObject(two, 'portal', 30, 11, nextId());
+    const withThird = placeObject(withSecond, 'portal', 40, 11, nextId());
+
+    expect(finalCountOf(two)).toBe(2);
+    expect(portalsOf(withSecond)).toEqual([{ x: 56, y: 11 }, { x: 30, y: 11 }]);
+    expect(portalsOf(withThird)).toEqual([{ x: 30, y: 11 }, { x: 40, y: 11 }]);
+  });
+
+  it('com dois finais, um traço de portal coloca só um, na última célula', () => {
+    const stroke = placeMany(changeFinalCount(starter, 2), 'portal', cellsOnLine({ x: 20, y: 11 }, { x: 25, y: 11 }), nextId);
+
+    expect(portalsOf(stroke)).toEqual([{ x: 56, y: 11 }, { x: 25, y: 11 }]);
+  });
+
+  it('uma fase que chegou com dois finais já abre com dois', () => {
+    const saved: EditorLevel = { ...starter, objects: [...starter.objects, { id: 'outro', type: 'portal', x: 30, y: 11 }] };
+
+    expect(finalCountOf(saved)).toBe(2);
+  });
+
+  it('voltar para um final deixa só o colocado por último, e dá para desfazer', () => {
+    const withSecond = placeObject(changeFinalCount(starter, 2), 'portal', 30, 11, nextId());
+    const history = commit(createHistory(withSecond), changeFinalCount(withSecond, 1));
+
+    expect(portalsOf(history.present)).toEqual([{ x: 30, y: 11 }]);
+    expect(finalCountOf(history.present)).toBe(1);
+    expect('finalCount' in history.present).toBeFalse();
+    expect(portalsOf(undo(history).present).length).withContext('o desfazer devolve o outro final').toBe(2);
+  });
+
+  it('escolher a mesma quantidade não muda nada', () => {
+    const two = changeFinalCount(starter, 2);
+
+    expect(changeFinalCount(starter, 1)).toBe(starter);
+    expect(changeFinalCount(two, 2)).toBe(two);
+  });
+
+  it('dois finais passam na conferência; três, não', () => {
+    const blueprint = (level: EditorLevel): Parameters<typeof findStructuralProblems>[0] => ({ ...level, id: 'x', targetTimeSeconds: 60 });
+    const two: EditorLevel = { ...starter, objects: [...starter.objects, { id: 'b', type: 'portal', x: 30, y: 11 }] };
+    const three: EditorLevel = { ...two, objects: [...two.objects, { id: 'c', type: 'portal', x: 40, y: 11 }] };
+
+    expect(findStructuralProblems(blueprint(two))).toEqual([]);
+    expect(findStructuralProblems(blueprint(three))).toEqual(['A fase pode ter no máximo 2 finais.']);
   });
 });

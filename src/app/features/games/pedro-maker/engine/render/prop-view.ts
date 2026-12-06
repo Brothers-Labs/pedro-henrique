@@ -17,7 +17,7 @@ import { paintSignText } from '../../art/sign-text-art';
 import { SLIDE_PHYSICS, TILE_SIZE } from '../../config/physics.config';
 import { warpPipeLook, type WarpPipeLook, type WarpPipeOrientation } from '../../config/warp-pipes.config';
 import type { LevelObject, LevelTheme } from '../../models/level.model';
-import { CHEST_DROP_MS, type Checkpoint, type DoorKind, GOAL_FLAG_HEIGHT, type Sign, type TriggerSystem } from '../simulation/triggers';
+import { CHEST_DROP_MS, type Checkpoint, type DoorKind, GOAL_FLAG_HEIGHT, type Portal, type Sign, type TriggerSystem } from '../simulation/triggers';
 import { disposeTree } from './dispose';
 import { backOut, bounceOut } from './easing';
 import { box, buildBoxesGeometry, type VoxelBox } from './voxel-geometry';
@@ -67,6 +67,17 @@ interface CheckpointModel {
   readonly flag: Mesh;
 }
 
+/** Um final da fase na tela: o arco ou o castelo com o redemoinho, ou o mastro com a bandeira. */
+interface PortalModel {
+  readonly portal: Portal;
+  readonly root: Group;
+  readonly swirl: Mesh | null;
+  /** O pano xadrez da bandeira final, que desce o mastro quando o herói encosta. */
+  readonly goalFlag: Mesh | null;
+  /** Quando o herói encostou neste final: a bandeira desce e, no final passado, o redemoinho fecha. */
+  reachedAt: number | null;
+}
+
 /**
  * Os objetos parados da fase — árvores, placas, portas, espinhos — e os que reagem
  * sem física: bandeira do checkpoint, portal e o baú do chefão.
@@ -83,11 +94,7 @@ export class PropView {
   private readonly swirlTexture: CanvasTexture;
   /** Uma textura por placa com texto; o `disposeTree` não libera texturas. */
   private readonly signTextures: CanvasTexture[] = [];
-  private readonly portal: Group | null = null;
-  private readonly swirl: Mesh | null = null;
-  /** O pano xadrez da bandeira final, que desce o mastro quando o herói encosta. */
-  private readonly goalFlag: Mesh | null = null;
-  private goalReachedAt: number | null = null;
+  private readonly portals: PortalModel[];
   /** Um modelo por baú, na ordem da lista do jogo: o do chefão entra quando cai. */
   private readonly chests: { readonly root: Group; readonly lid: Group }[] = [];
 
@@ -102,39 +109,12 @@ export class PropView {
     this.swirlTexture = paintSwirl();
     this.buildStatic(objects);
     this.buildCheckpoints();
-
-    const portal = triggers.portal;
-
-    if (portal) {
-      this.portal = new Group();
-      this.portal.position.set(space.x(portal.x), space.y(portal.y), -0.3);
-
-      if (portal.look === 'flag') {
-        // Sem redemoinho: o mastro fica na frente, onde o herói encosta nele.
-        this.portal.position.z = -0.15;
-        this.portal.add(this.voxelMesh(goalPole()));
-        this.goalFlag = this.voxelMesh(checkeredFlag());
-        this.goalFlag.position.y = GOAL_FLAG_TOP;
-        this.portal.add(this.goalFlag);
-        this.root.add(this.portal);
-        return;
-      }
-
-      this.portal.add(this.voxelMesh(portal.look === 'castle' ? castleFrame() : portalFrame()));
-
-      this.swirl = new Mesh(
-        new CircleGeometry(0.82, 36),
-        new MeshBasicMaterial({ map: this.swirlTexture, transparent: true, side: DoubleSide, depthWrite: false }),
-      );
-      this.swirl.position.y = PORTAL_SWIRL_Y;
-      this.portal.add(this.swirl);
-      this.root.add(this.portal);
-    }
+    this.portals = triggers.portals.map((portal) => this.buildPortal(portal));
   }
 
   update(now: number): void {
     this.updateCheckpoints(now);
-    this.updatePortal(now);
+    this.portals.forEach((model) => this.updatePortal(model, now));
     this.updateChests(now);
   }
 
@@ -298,33 +278,63 @@ export class PropView {
     }
   }
 
-  private updatePortal(now: number): void {
-    const portal = this.triggers.portal;
+  private buildPortal(portal: Portal): PortalModel {
+    const root = new Group();
 
-    if (!portal || !this.portal) {
-      return;
+    root.position.set(this.space.x(portal.x), this.space.y(portal.y), -0.3);
+    this.root.add(root);
+
+    if (portal.look === 'flag') {
+      // Sem redemoinho: o mastro fica na frente, onde o herói encosta nele.
+      root.position.z = -0.15;
+      root.add(this.voxelMesh(goalPole()));
+
+      const goalFlag = this.voxelMesh(checkeredFlag());
+
+      goalFlag.position.y = GOAL_FLAG_TOP;
+      root.add(goalFlag);
+
+      return { portal, root, swirl: null, goalFlag, reachedAt: null };
     }
 
-    this.portal.visible = !portal.isLocked;
+    root.add(this.voxelMesh(portal.look === 'castle' ? castleFrame() : portalFrame()));
 
-    if (this.swirl) {
-      this.swirl.rotation.z = -now / 250;
+    const swirl = new Mesh(
+      new CircleGeometry(0.82, 36),
+      new MeshBasicMaterial({ map: this.swirlTexture, transparent: true, side: DoubleSide, depthWrite: false }),
+    );
+
+    swirl.position.y = PORTAL_SWIRL_Y;
+    root.add(swirl);
+
+    return { portal, root, swirl, goalFlag: null, reachedAt: null };
+  }
+
+  private updatePortal(model: PortalModel, now: number): void {
+    const { portal, root, swirl, goalFlag } = model;
+
+    root.visible = !portal.isLocked;
+
+    if (!portal.isOpen && !portal.isLocked && model.reachedAt === null) {
+      model.reachedAt = now;
     }
 
-    if (this.goalFlag) {
+    const reached = model.reachedAt === null ? 0 : Math.min(1, (now - model.reachedAt) / GOAL_FLAG_LOWER_MS);
+
+    if (swirl) {
+      swirl.rotation.z = -now / 250;
+      // O final já passado fecha o redemoinho: dá para ver de longe que só falta o outro.
+      swirl.scale.setScalar(portal.isPassed ? 1 - reached : 1);
+    }
+
+    if (goalFlag) {
       // Herói no mastro: a bandeira desce até lá embaixo; antes, só balança ao vento.
-      if (!portal.isOpen && !portal.isLocked && this.goalReachedAt === null) {
-        this.goalReachedAt = now;
-      }
-
-      const lowering = this.goalReachedAt === null ? 0 : Math.min(1, (now - this.goalReachedAt) / GOAL_FLAG_LOWER_MS);
-
-      this.goalFlag.position.y = GOAL_FLAG_TOP - (GOAL_FLAG_TOP - GOAL_FLAG_BOTTOM) * lowering;
-      this.goalFlag.rotation.y = Math.sin(now / 300) * 0.18;
+      goalFlag.position.y = GOAL_FLAG_TOP - (GOAL_FLAG_TOP - GOAL_FLAG_BOTTOM) * reached;
+      goalFlag.rotation.y = Math.sin(now / 300) * 0.18;
     }
 
     const opening = portal.openedAt === null ? 1 : Math.min(1, (now - portal.openedAt) / PORTAL_OPEN_MS);
-    this.portal.scale.setScalar(backOut(opening));
+    root.scale.setScalar(backOut(opening));
   }
 
   private updateChests(now: number): void {
