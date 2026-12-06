@@ -99,10 +99,17 @@ export function findIntegrityProblems(content: CraftContent): readonly Integrity
 
     block('blocks', owner, definition.stacksInto);
     block('blocks', owner, definition.circuit?.switchesInto ?? null);
+    block('blocks', owner, definition.piston?.head ?? null);
+    definition.piston?.pulls.forEach((pulled) => block('blocks', owner, pulled));
     Object.values(definition.wallVariants ?? {}).forEach((variant) => block('blocks', owner, variant));
   }
 
-  problems.push(...findStackingProblems(content), ...findCircuitProblems(content), ...findWallProblems(content));
+  problems.push(
+    ...findStackingProblems(content),
+    ...findCircuitProblems(content),
+    ...findPistonProblems(content),
+    ...findWallProblems(content),
+  );
 
   for (const definition of content.items) {
     const owner = `item "${definition.id}"`;
@@ -278,6 +285,43 @@ function findCircuitProblems(content: CraftContent): readonly IntegrityProblem[]
         file: 'blocks',
         message: `${owner}: "${other.id}" precisa ser o mesmo tipo de peça no outro jeito (ligado ↔ desligado) e voltar para "${definition.id}"`,
       });
+    }
+  }
+
+  return problems;
+}
+
+/**
+ * O pistão é quem recebe o comando, e os dois jeitos dele (recolhido e
+ * esticado) usam o mesmo braço: senão, ao recolher, o braço que ficou no mundo
+ * não seria reconhecido. O braço é um bloco simples, que não é pistão nem peça
+ * de circuito e não dá nada ao quebrar.
+ */
+function findPistonProblems(content: CraftContent): readonly IntegrityProblem[] {
+  const blocks = new Map(content.blocks.map((block) => [block.id, block]));
+  const problems: IntegrityProblem[] = [];
+
+  for (const definition of content.blocks) {
+    const piston = definition.piston;
+
+    if (!piston) {
+      continue;
+    }
+
+    const owner = `bloco "${definition.id}"`;
+    const other = definition.circuit?.switchesInto ? blocks.get(definition.circuit.switchesInto) : undefined;
+    const head = blocks.get(piston.head);
+
+    if (definition.circuit?.role !== 'receiver' || definition.pairsVertically) {
+      problems.push({ file: 'blocks', message: `${owner}: o pistão precisa ser uma peça "receiver" do circuito, de uma célula só` });
+    }
+
+    if (other && other.piston?.head !== piston.head) {
+      problems.push({ file: 'blocks', message: `${owner}: "${other.id}" precisa ser o mesmo pistão no outro jeito, com o mesmo braço` });
+    }
+
+    if (head && (head.piston || head.circuit || head.drops !== null || head.id === definition.id)) {
+      problems.push({ file: 'blocks', message: `${owner}: o braço "${head.id}" não pode ser pistão nem peça de circuito, e não dá nada ao quebrar` });
     }
   }
 

@@ -288,6 +288,25 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     tip: 'Quando a alavanca está ligada, a linha inteira fica amarela: dá para ver por onde o comando passa.',
   },
   {
+    id: 'pistao',
+    emoji: '🗜️',
+    title: 'Pistão e slime',
+    summary: 'O pistão sobe e desce com a alavanca e puxa o bloco de slime.',
+    steps: [
+      { text: 'Derrote os slimes de lama: os pequenos deixam bolas de slime.', items: ['slime-ball'] },
+      { text: 'Na mesa, 9 bolas de slime viram um bloco de slime.', items: ['slime-ball', 'slime-block'] },
+      {
+        text: 'Na mesa, 3 tábuas em cima, pedregulho dos lados, 1 barra de ferro no meio e 1 bola de slime embaixo viram um pistão.',
+        items: ['oak-planks', 'cobblestone', 'iron-ingot', 'slime-ball', 'piston'],
+      },
+      { text: 'Coloque o pistão no chão e o bloco de slime em cima dele.', items: ['piston', 'slime-block'], control: 'use' },
+      { text: 'Coloque uma alavanca encostada no pistão, ou leve a linha até ele.', items: ['lever', 'string'], control: 'use' },
+      { text: 'Ligue a alavanca: o braço sobe e empurra o bloco de slime para cima!', items: ['lever'], control: 'use' },
+      { text: 'Desligue a alavanca: o braço desce e puxa o bloco de slime de volta.', items: ['lever', 'slime-block'], control: 'use' },
+    ],
+    tip: 'Só o bloco de slime gruda no braço. Outro bloco sobe quando o braço estica, mas fica lá em cima quando ele desce.',
+  },
+  {
     id: 'obsidiana',
     emoji: '🟪',
     title: 'Obsidiana',
@@ -612,6 +631,7 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
       { text: 'Com o Pincel, pinte os quadradinhos. A Borracha apaga e deixa branco de novo.' },
       { text: 'O Balde pinta de uma vez todos os quadradinhos juntinhos da mesma cor.' },
       { text: 'Errou? Toque em Desfazer. Mudou de ideia? Toque em Refazer. Limpar deixa tudo branco.' },
+      { text: 'Em O que é, escolha Bloco para construir ou Pistão: o seu desenho vira um pistão que sobe e desce com a alavanca.', items: ['piston'] },
       { text: 'Dê um nome e toque em Salvar bloco. Ele aparece primeiro na mochila do modo Criativo.', control: 'backpack' },
     ],
     tip: `Cabem até ${MAX_CUSTOM_BLOCKS} blocos pintados. Para criar outro, apague um que você não quer mais.`,

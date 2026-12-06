@@ -3,7 +3,9 @@ import {
   CUSTOM_BLOCK_NAME_MAX_LENGTH,
   type CustomBlock,
   customBlockId,
+  type CustomBlockKind,
   type CustomBlockLibrary,
+  isCustomBlockKind,
   MAX_CUSTOM_BLOCKS,
 } from '../models/custom-block.model';
 import { isPixelGrid } from './pixel-grid';
@@ -16,7 +18,11 @@ import { isPixelGrid } from './pixel-grid';
  * sozinho; os outros continuam.
  */
 
-/** Versão do formato guardado; um formato novo ganha outra chave no aparelho. */
+/**
+ * Versão do formato guardado; um formato novo ganha outra chave no aparelho.
+ * O "kind" (bloco ou pistão) entrou depois sem trocar a versão: é opcional, e
+ * o bloco guardado antes dele continua sendo o bloco de construir.
+ */
 export const CUSTOM_BLOCKS_VERSION = 1;
 
 export const EMPTY_LIBRARY: CustomBlockLibrary = { nextNumber: 1, blocks: [] };
@@ -44,6 +50,7 @@ export function addCustomBlock(
   library: CustomBlockLibrary,
   name: string,
   design: BlockDesign,
+  kind: CustomBlockKind,
 ): { readonly library: CustomBlockLibrary; readonly block: CustomBlock } | null {
   if (!canAddCustomBlock(library)) {
     return null;
@@ -52,6 +59,7 @@ export function addCustomBlock(
   const block: CustomBlock = {
     id: customBlockId(library.nextNumber),
     name: normalizeBlockName(name, suggestedBlockName(library)),
+    kind,
     design,
   };
 
@@ -59,13 +67,19 @@ export function addCustomBlock(
 }
 
 /**
- * Troca o desenho e o nome de um bloco já guardado. O id continua o mesmo:
- * os mundos onde ele foi colocado passam a mostrar o desenho novo.
+ * Troca o desenho, o nome e o que o bloco é. O id continua o mesmo: os
+ * mundos onde ele foi colocado passam a mostrar o desenho novo.
  */
-export function updateCustomBlock(library: CustomBlockLibrary, id: string, name: string, design: BlockDesign): CustomBlockLibrary {
+export function updateCustomBlock(
+  library: CustomBlockLibrary,
+  id: string,
+  name: string,
+  design: BlockDesign,
+  kind: CustomBlockKind,
+): CustomBlockLibrary {
   return {
     ...library,
-    blocks: library.blocks.map((block) => (block.id === id ? { id, name: normalizeBlockName(name, block.name), design } : block)),
+    blocks: library.blocks.map((block) => (block.id === id ? { id, name: normalizeBlockName(name, block.name), kind, design } : block)),
   };
 }
 
@@ -106,7 +120,10 @@ function parseCustomBlock(value: unknown): CustomBlock | null {
 
   const name = normalizeBlockName(value['name'], `Meu bloco ${numberOf(value['id'])}`);
 
-  return { id: value['id'], name, design: { top: design['top'], side: design['side'] } };
+  // Sem "kind" (guardado antes do pistão) ou com um que esta versão não conhece, o bloco é o de construir.
+  const kind = isCustomBlockKind(value['kind']) ? value['kind'] : 'block';
+
+  return { id: value['id'], name, kind, design: { top: design['top'], side: design['side'] } };
 }
 
 function uniqueById(blocks: readonly CustomBlock[]): readonly CustomBlock[] {

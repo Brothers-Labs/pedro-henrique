@@ -32,6 +32,7 @@ import { HOTBAR_SIZE, type Inventory, type ItemStack, type SlotClick, type SlotC
 import { ItemDrops } from './item-drops';
 import { blockMusicNote, musicNotePitch, musicNoteSeconds } from './music-notes';
 import { PhysicsBody } from './physics-body';
+import { Pistons } from './pistons';
 import { Portals } from './portals';
 import { Projectiles } from './projectiles';
 import { castRay, type RayHit } from './raycast';
@@ -172,6 +173,7 @@ export class CraftSimulation {
   private screenOwner: CraftPlayer | null = null;
   private readonly actions: BlockActions;
   private readonly circuits: Circuits;
+  private readonly pistons: Pistons;
   private readonly combat: Combat;
   private readonly random: () => number;
   private readonly events: SimulationEvent[] = [];
@@ -323,6 +325,7 @@ export class CraftSimulation {
           this.drops.spawn(x + 0.5, y + 0.5, z + 0.5, stack, this.random);
         }
 
+        this.pistons.removed(block, x, y, z);
         this.circuits.removed(block, x, y, z);
       },
       harvest: (x, y, z) => {
@@ -344,11 +347,18 @@ export class CraftSimulation {
       event: (event) => this.events.push(event),
       visual: (event) => this.visualEvents.push(event),
     });
+    this.pistons = new Pistons({
+      catalog: this.catalog,
+      world: this.world,
+      isOccupied: (x, y, z) => this.actions.blocksSomeone(x, y, z),
+      switchInto: (x, y, z, blockId) => this.actions.switchInto(x, y, z, blockId),
+    });
     this.circuits = new Circuits({
       catalog: this.catalog,
       world: this.world,
       switchInto: (x, y, z, blockId) => this.actions.switchInto(x, y, z, blockId),
       ignite: (x, y, z) => this.lightFuse(x, y, z),
+      movePiston: (x, y, z, piston, isPowered) => this.pistons.move(x, y, z, piston, isPowered),
     });
 
     this.portals = new Portals(this.world, this.catalog);

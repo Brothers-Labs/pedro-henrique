@@ -108,6 +108,19 @@
         </figure>
       </div>
 
+      <div class="kinds" role="radiogroup" aria-labelledby="o-que-e-titulo">
+        <span id="o-que-e-titulo" class="save__label">O que é:</span>
+        @for (option of kinds; track option.value) {
+          <button type="button" class="choice" role="radio" [attr.aria-checked]="kind() === option.value" (click)="chooseKind(option.value)">
+            <span aria-hidden="true">{{ option.emoji }}</span> {{ option.label }}
+          </button>
+        }
+      </div>
+
+      @if (kind() === 'piston') {
+        <p class="kinds__hint">Ligue a alavanca e o braço do pistão sobe; desligue e ele desce, puxando o bloco de slime.</p>
+      }
+
       <form class="save" (submit)="save($event)">
         <label class="save__label" for="nome-do-bloco">Nome do bloco</label>
         <input
@@ -150,7 +163,12 @@
           @for (entry of savedBlocks(); track entry.block.id) {
             <li class="saved" [class.saved--editing]="editingId() === entry.block.id">
               <img class="saved__image" [src]="entry.preview" alt="" />
-              <span class="saved__name">{{ entry.block.name }}</span>
+              <span class="saved__name">
+                {{ entry.block.name }}
+                @if (entry.block.kind === 'piston') {
+                  <span class="saved__kind"><span aria-hidden="true">🗜️</span> Pistão</span>
+                }
+              </span>
 
               @if (pendingDeletion() === entry.block.id) {
                 <div class="saved__actions" role="group" [attr.aria-label]="'Apagar o bloco ' + entry.block.name + '?'">

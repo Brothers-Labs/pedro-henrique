@@ -265,6 +265,21 @@ export interface CircuitPart {
 }
 
 /**
+ * O pistão: uma peça de circuito que recebe o comando (`receiver`) e tem
+ * dois jeitos, recolhido e esticado.
+ *
+ * Ligado, estica o braço uma casa para cima e empurra o bloco que estiver ali.
+ * Desligado, recolhe o braço e puxa de volta o bloco grudento (`pulls`, o
+ * bloco de slime) que estiver encostado na ponta dele.
+ */
+export interface PistonPart {
+  /** O braço esticado, na célula de cima: some quando o pistão recolhe. */
+  readonly head: string;
+  /** Blocos que grudam na ponta do braço e voltam com ele. */
+  readonly pulls: readonly string[];
+}
+
+/**
  * O lado da célula onde fica a parede em que a peça está colada: `north` é o
  * vizinho em z − 1, `south` em z + 1, `east` em x + 1 e `west` em x − 1.
  */
@@ -307,6 +322,8 @@ export interface BlockDefinition {
   readonly portal: PortalBlock | null;
   /** Peça de circuito (alavanca, linha, porta); `null` para o que não liga em nada. */
   readonly circuit: CircuitPart | null;
+  /** O pistão, nos dois jeitos dele; `null` para o resto. */
+  readonly piston: PistonPart | null;
   /** Meio bloco colocado em cima de outro igual: os dois viram este bloco inteiro; `null` para o resto. */
   readonly stacksInto: string | null;
   /** A peça está colada na parede deste lado da célula, e não deitada no chão; `null` para o resto. */

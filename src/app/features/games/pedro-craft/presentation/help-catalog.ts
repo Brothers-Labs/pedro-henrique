@@ -233,7 +233,17 @@ function blockSentence(blockId: string, catalog: CraftCatalog): string {
   const block = catalog.block(blockId);
 
   if (isCustomBlockId(block.id)) {
-    return 'Bloco que você pintou: coloque no mundo para enfeitar e construir. Para mudar o desenho, volte em Criar bloco.';
+    return block.piston
+      ? 'Pistão que você pintou: ligue a alavanca e o braço sobe; desligue e ele desce, puxando o bloco de slime. Para mudar o desenho, volte em Criar bloco.'
+      : 'Bloco que você pintou: coloque no mundo para enfeitar e construir. Para mudar o desenho, volte em Criar bloco.';
+  }
+
+  if (block.piston) {
+    return 'Coloque encostado na linha ou na alavanca. Ligada, o braço sobe e empurra o bloco de cima; desligada, ele desce e puxa de volta o bloco de slime.';
+  }
+
+  if (catalog.content.blocks.some((other) => other.piston?.pulls.includes(block.id))) {
+    return 'Bloco grudento: em cima de um pistão, ele sobe e desce junto com o braço quando você liga e desliga a alavanca.';
   }
 
   switch (block.interaction) {
