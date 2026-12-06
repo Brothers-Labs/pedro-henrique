@@ -56,6 +56,11 @@ const HAMMER_RAISED = -3;
 const HAMMER_LOWERED = -0.6;
 const PENGUIN_COLOR = '#364fc7';
 const PENGUIN_BEAK = '#ff922b';
+const ELEPHANT_GRAY = '#8d99ae';
+const ELEPHANT_EAR_INSIDE = '#f4a6b8';
+/** A tromba pendurada, quieta, e erguida para a frente no começo da trombada. */
+const TRUNK_HANGING = 0;
+const TRUNK_RAISED = -1.4;
 
 /** Estado do Pedro que o modelo precisa para se mexer. */
 export interface PedroPose {
@@ -114,6 +119,8 @@ export interface PedroPose {
   /** Quanto da martelada já foi, de 0 a 1; nulo sem martelada. */
   readonly hammerSwingProgress: number | null;
   readonly hasPenguinSuit: boolean;
+  /** Cogumelo Cereja de Elefante: orelhonas e a tromba, que dá a trombada junto com o golpe. */
+  readonly hasElephantSuit: boolean;
 }
 
 /**
@@ -146,6 +153,9 @@ export class PedroModel {
   /** O martelo vai na mão direita: o braço é que dá a martelada. */
   private readonly hammer: Mesh;
   private readonly penguinSuit: Group;
+  private readonly elephantSuit: Group;
+  /** Pivô da tromba, no meio do rosto: gira para dar a trombada. */
+  private readonly elephantTrunk: Group;
   private readonly material = new MeshStandardMaterial({ vertexColors: true, roughness: 0.75 });
 
   private heading = Math.PI / 2 - TURN_TOWARD_CAMERA;
@@ -179,6 +189,8 @@ export class PedroModel {
     this.wingCap = this.buildWingCap(headTop);
     this.hammer = this.buildHammer(this.rightArm);
     this.penguinSuit = this.buildPenguinSuit(headTop);
+    this.elephantTrunk = this.buildElephantTrunk(headTop);
+    this.elephantSuit = this.buildElephantSuit(headTop, this.elephantTrunk);
     this.body.add(
       this.leftArm,
       this.rightArm,
@@ -191,6 +203,7 @@ export class PedroModel {
       this.propellerSuit,
       this.wingCap,
       this.penguinSuit,
+      this.elephantSuit,
       this.bigBoot,
     );
 
@@ -214,6 +227,7 @@ export class PedroModel {
     this.wingCap.visible = pose.hasWingCap;
     this.hammer.visible = pose.hasHammer;
     this.penguinSuit.visible = pose.hasPenguinSuit;
+    this.elephantSuit.visible = pose.hasElephantSuit;
 
     this.showBigBoot(pose);
 
@@ -476,6 +490,12 @@ export class PedroModel {
 
       this.rightArm.rotation.set(MathUtils.lerp(HAMMER_RAISED, HAMMER_LOWERED, fall), 0, 0);
     }
+
+    // Sem trombada, a tromba fica pendurada; na trombada, sobe para a frente e desce de uma vez, como o martelo.
+    const trunkSwing = pose.hasElephantSuit ? pose.hammerSwingProgress : null;
+
+    this.elephantTrunk.rotation.x =
+      trunkSwing === null ? TRUNK_HANGING : MathUtils.lerp(TRUNK_RAISED, TRUNK_HANGING, trunkSwing * trunkSwing);
   }
 
   /** O alto da cabeça com a hélice: um chapeuzinho azul, o eixo e as duas pás, que giram sozinhas. */
@@ -568,6 +588,40 @@ export class PedroModel {
     suit.visible = false;
 
     return suit;
+  }
+
+  /** Orelhonas cinzentas dos dois lados da cabeça, por dentro rosadas, e a tromba no rosto. */
+  private buildElephantSuit(headTop: number, trunk: Group): Group {
+    const suit = new Group();
+
+    suit.add(
+      this.mesh(
+        [-1, 1].flatMap((side) => [
+          box(side * 0.33, headTop - 0.2, -0.02, 0.1, 0.36, 0.32, ELEPHANT_GRAY),
+          box(side * 0.385, headTop - 0.2, -0.02, 0.01, 0.24, 0.22, ELEPHANT_EAR_INSIDE),
+        ]),
+      ),
+      trunk,
+    );
+    suit.visible = false;
+
+    return suit;
+  }
+
+  /** A tromba em três gomos, cada um mais fino, pendurada a partir do nariz. */
+  private buildElephantTrunk(headTop: number): Group {
+    const trunk = new Group();
+
+    trunk.position.set(0, headTop - 0.24, 0.19);
+    trunk.add(
+      this.mesh([
+        box(0, -0.06, 0.02, 0.12, 0.14, 0.1, ELEPHANT_GRAY),
+        box(0, -0.18, 0.03, 0.1, 0.12, 0.09, ELEPHANT_GRAY),
+        box(0, -0.28, 0.05, 0.08, 0.1, 0.08, ELEPHANT_GRAY),
+      ]),
+    );
+
+    return trunk;
   }
 
   /** Orelhas pontudas no alto da cabeça e o rabo listrado saindo das costas, na altura do quadril. */

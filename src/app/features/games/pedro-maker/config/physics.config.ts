@@ -104,6 +104,10 @@ export const POWER_UP_DURATION_MS = {
   'pedrere-mushroom': 0,
   /** O Cogumelo Cereja também: o clone aparece na hora e fica até se machucar. */
   'double-cherry': 0,
+  /** O elefante é um traje: dura até proteger de um toque. */
+  'elephant-mushroom': 0,
+  /** A Flor Estrela Azul age na hora: o fim da fase vira o chefão. */
+  'blue-star-flower': 0,
 } as const;
 
 /**
@@ -228,6 +232,15 @@ export const GIGA_PHYSICS = {
   bodyScale: 2,
   /** Folga além da caixa que ainda conta como esbarrão num tijolo. */
   brickReach: 2,
+} as const;
+
+/**
+ * Cogumelo Cereja de Elefante: andando contra um tijolo, a tromba o quebra.
+ * Só o tijolo da frente: o do chão e o do teto ficam, como com o Martelo.
+ */
+export const ELEPHANT_PHYSICS = {
+  /** Folga à frente da caixa que ainda conta como empurrar o tijolo. */
+  brickReach: 4,
 } as const;
 
 /**

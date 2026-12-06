@@ -45,6 +45,8 @@ export interface HudState {
   readonly coins: number;
   readonly crystalsFound: number;
   readonly crystalsTotal: number;
+  /** Moedas Flor pegas na fase, somadas pelo valor de cada tamanho; contam à parte das comuns. */
+  readonly flowerCoins: number;
   readonly hasShield: boolean;
   /** Chaves no bolso, para as portas com cadeado. */
   readonly keys: number;

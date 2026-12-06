@@ -18,6 +18,11 @@ export const PEDRO_CRAFT_ROUTES: Routes = [
     loadComponent: () => import('./pages/craft-settings/craft-settings-page').then((m) => m.CraftSettingsPage),
   },
   {
+    path: 'criar-bloco',
+    title: 'Criar bloco — PedroCraft',
+    loadComponent: () => import('./pages/craft-block-editor/craft-block-editor-page').then((m) => m.CraftBlockEditorPage),
+  },
+  {
     path: 'jogar/:worldId',
     title: 'Jogando — PedroCraft',
     loadComponent: () => import('./pages/craft-play/craft-play-page').then((m) => m.CraftPlayPage),

@@ -118,6 +118,7 @@ export class MakerGameHost {
     coins: 0,
     crystalsFound: 0,
     crystalsTotal: 0,
+    flowerCoins: 0,
     hasShield: false,
     keys: 0,
   });

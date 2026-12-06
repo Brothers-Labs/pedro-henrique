@@ -71,6 +71,12 @@ export function migrateWorldSave(value: unknown): unknown {
  * Tira do save o que o conteúdo de hoje não conhece mais: um bloco, item,
  * bicho ou plantação que saiu dos JSON, uma pilha maior que o máximo, uma
  * posição fora do mundo. O resto do mundo continua inteiro.
+ *
+ * É também o que protege o mundo de um bloco pintado em "Criar bloco" e
+ * apagado depois: o save guarda o id `custom-<n>`, que o catálogo de hoje
+ * não conhece mais. Abrir o mundo não pode quebrar por causa de um desenho
+ * apagado; o lugar do bloco volta a ser o do terreno e a pilha dele sai da
+ * mochila.
  */
 export function cleanWorldSave(save: WorldSave, catalog: CraftCatalog): WorldSave {
   return save.state ? { ...save, state: cleanState(save.state, catalog) } : save;

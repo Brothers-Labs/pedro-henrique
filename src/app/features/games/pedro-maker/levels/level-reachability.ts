@@ -1,6 +1,6 @@
 import { CRUSHER_WIDTH_CELLS, isCrusherType, OBJECT_BEHAVIOR } from '../config/object-catalog';
 import { GRAVITY, PLAYER_PHYSICS, TILE_SIZE, VALIDATION_PHYSICS } from '../config/physics.config';
-import { isGiantCoinType, type LevelBlueprint, type LevelObject } from '../models/level.model';
+import { isFlowerCoinType, isGiantCoinType, type LevelBlueprint, type LevelObject } from '../models/level.model';
 import { skeletonWallColumn } from './skeleton-platform';
 
 /**
@@ -80,6 +80,8 @@ function isCollectible(object: LevelObject): boolean {
     object.type === 'huge-coin' ||
     object.type === 'mega-coin' ||
     isGiantCoinType(object.type) ||
+    isFlowerCoinType(object.type) ||
+    object.type === 'jumping-seed' ||
     object.type === 'key' ||
     object.type === 'crystal' ||
     object.type === 'heart' ||

@@ -30,7 +30,7 @@
       "description": "Face de bloco pintada em código: um padrão de pixels e as cores dele.",
       "properties": {
         "pattern": {
-          "enum": ["speckle", "cobble", "grass-side", "planks", "log-side", "log-top", "leaves", "ore", "bricks", "glass", "farmland", "water", "plant", "crop", "torch", "panel", "rail", "portal", "wire"]
+          "enum": ["speckle", "cobble", "grass-side", "planks", "log-side", "log-top", "leaves", "ore", "bricks", "glass", "farmland", "water", "plant", "crop", "torch", "panel", "rail", "portal", "wire", "pixels"], "description": "pixels: o desenho pronto, com 256 cores em colors, uma por pixel, linha por linha (os blocos pintados em Criar bloco)."
         },
         "colors": { "$ref": "#/$defs/colors" },
         "detail": { "enum": ["sapling", "flower", "grass", "grid", "oven", "latch", "pillow", "door", "door-open", "plain", "band", "lever", "radiation", "letter", "figure", "note"], "description": "band: faixa clara no meio, com três marquinhas (a TNT). lever: no padrão torch, a bolinha da alavanca no lugar da chama. radiation: no padrão panel, o símbolo de radiação (a bomba nuclear). letter: no padrão panel, a letra grande do label na cor do terceiro item de colors (os blocos do alfabeto). figure: no padrão panel, o personagem da Maze Maker do label, com o corpo na cor do terceiro item de colors e o número, a seta e a carinha na cor do quarto. note: no padrão panel, a figura da nota musical do label na cor do terceiro item de colors e a letra da nota, com o sustenido ou o bemol e a barrinha da nota alta, na cor do quarto; o bloco toca a nota." },

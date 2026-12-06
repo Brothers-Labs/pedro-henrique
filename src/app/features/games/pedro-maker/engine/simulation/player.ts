@@ -61,6 +61,7 @@ const PROTECTIVE_POWER_UPS: ReadonlySet<PowerUpKind> = new Set<PowerUpKind>([
   'boot',
   'hammer',
   'penguin-suit',
+  'elephant-mushroom',
 ]);
 
 /**
@@ -78,6 +79,7 @@ export const SUIT_POWER_UPS = [
   'boot',
   'hammer',
   'penguin-suit',
+  'elephant-mushroom',
 ] as const satisfies readonly PowerUpKind[];
 
 const SUIT_SET: ReadonlySet<PowerUpKind> = new Set<PowerUpKind>(SUIT_POWER_UPS);
@@ -459,11 +461,15 @@ export class Player {
     return true;
   }
 
-  /** Martelo Gigante: começa uma martelada, se o martelo já descansou da anterior. */
+  /**
+   * Martelo Gigante ou elefante: começa uma martelada (ou uma trombada, que
+   * acerta o mesmo pedaço na frente do herói), se o golpe anterior já descansou.
+   */
   startHammerSwing(now: number): boolean {
     const isResting = now - this.hammerSwungAt < HAMMER_PHYSICS.cooldownMs;
+    const canStrike = this.protections.has('hammer') || this.protections.has('elephant-mushroom');
 
-    if (!this.isActive || isResting || !this.protections.has('hammer')) {
+    if (!this.isActive || isResting || !canStrike) {
       return false;
     }
 

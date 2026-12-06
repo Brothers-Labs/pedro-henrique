@@ -14,6 +14,7 @@ import {
   type PowerUpKind,
 } from '../models/level.model';
 import { BIG_COIN_VALUE, HUGE_COIN_VALUE } from './physics.config';
+import { WARP_PIPE_LOOKS, WARP_PIPE_PAIRS } from './warp-pipes.config';
 
 /**
  * Como um objeto ocupa a grade.
@@ -85,6 +86,7 @@ export const OBJECT_BEHAVIOR: Readonly<Record<LevelObjectType, ObjectBehavior>> 
   ghost: { surface: 'none', isUnique: false },
   turtle: { surface: 'none', isUnique: false },
   piranha: { surface: 'none', isUnique: false },
+  'singing-plant': { surface: 'none', isUnique: false },
   penguin: { surface: 'none', isUnique: false },
   'lava-bubble': { surface: 'none', isUnique: false },
   bee: { surface: 'none', isUnique: false },
@@ -105,6 +107,10 @@ export const OBJECT_BEHAVIOR: Readonly<Record<LevelObjectType, ObjectBehavior>> 
   'huge-coin': { surface: 'none', isUnique: false },
   ...perGiantCoin((): ObjectBehavior => ({ surface: 'none', isUnique: false })),
   'mega-coin': { surface: 'none', isUnique: false },
+  'flower-coin-small': { surface: 'none', isUnique: false },
+  'flower-coin-medium': { surface: 'none', isUnique: false },
+  'flower-coin-large': { surface: 'none', isUnique: false },
+  'jumping-seed': { surface: 'none', isUnique: false },
   crystal: { surface: 'none', isUnique: false },
   heart: { surface: 'none', isUnique: false },
   'power-up': { surface: 'none', isUnique: false },
@@ -325,6 +331,8 @@ export const POWER_UP_LABELS = {
   hammer: { label: 'Martelo Gigante', emoji: '🔨' },
   'penguin-suit': { label: 'Roupa de Pinguim', emoji: '🐧' },
   'double-cherry': { label: 'Cogumelo Cereja', emoji: '🍒' },
+  'elephant-mushroom': { label: 'Cogumelo Cereja de Elefante', emoji: '🐘' },
+  'blue-star-flower': { label: 'Flor Estrela Azul', emoji: '🌟' },
   'coin-x2': { label: 'Moeda ×2', emoji: '🪙' },
   'coin-x4': { label: 'Moeda ×4', emoji: '🪙' },
   'coin-x1000': { label: 'Moeda ×1000', emoji: '🪙' },
@@ -358,6 +366,8 @@ export const SURPRISE_POWER_UPS = [
   'hammer',
   'penguin-suit',
   'double-cherry',
+  'elephant-mushroom',
+  'blue-star-flower',
 ] as const satisfies readonly PowerUpKind[];
 
 /**
@@ -374,12 +384,15 @@ const POWER_UP_SURPRISE_PIECES: readonly EditorPiece[] = SURPRISE_POWER_UPS.map(
   color: 'yellow',
 }));
 
-/** Canos mágicos em pares de A a F: entrar num leva ao outro cano da mesma letra. */
-const WARP_PIPE_PIECES: readonly EditorPiece[] = ['A', 'B', 'C', 'D', 'E', 'F'].map((pair): EditorPiece => ({
+/**
+ * Canos mágicos em pares de A a H: entrar num leva ao outro cano da mesma
+ * letra, e cada letra tem a sua cara (vermelho, azul, deitado...).
+ */
+const WARP_PIPE_PIECES: readonly EditorPiece[] = WARP_PIPE_PAIRS.map((pair): EditorPiece => ({
   id: `warp-pipe-${pair.toLowerCase()}`,
   category: 'portais',
   type: 'warp-pipe',
-  label: `Cano ${pair}`,
+  label: `Cano ${pair} ${WARP_PIPE_LOOKS[pair].label}`,
   properties: { pair },
   color: 'green',
 }));
@@ -434,6 +447,8 @@ export const EDITOR_PIECES: readonly EditorPiece[] = [
   { id: 'ghost', category: 'inimigos', type: 'ghost', label: 'Fantasminha', color: 'neutral' },
   { id: 'turtle', category: 'inimigos', type: 'turtle', label: 'Tartaruga', color: 'green' },
   { id: 'piranha', category: 'inimigos', type: 'piranha', label: 'Planta Carnívora', color: 'red' },
+  // Fica junto da Planta Carnívora no editor, mas não morde: só canta.
+  { id: 'singing-plant', category: 'inimigos', type: 'singing-plant', label: 'Planta Cantora', color: 'red' },
   { id: 'penguin', category: 'inimigos', type: 'penguin', label: 'Pinguim', color: 'neutral' },
   { id: 'lava-bubble', category: 'inimigos', type: 'lava-bubble', label: 'Bolinha de Lava', color: 'orange' },
   { id: 'bee', category: 'inimigos', type: 'bee', label: 'Abelha', color: 'yellow' },
@@ -453,6 +468,10 @@ export const EDITOR_PIECES: readonly EditorPiece[] = [
   { id: 'mega-coin', category: 'itens', type: 'mega-coin', label: 'Moeda Gigantesca', color: 'yellow' },
   ...GIANT_COIN_PIECES,
   ...COIN_MULTIPLIER_PIECES,
+  { id: 'flower-coin-small', category: 'itens', type: 'flower-coin-small', label: 'Moeda Flor Pequena', color: 'violet' },
+  { id: 'flower-coin-medium', category: 'itens', type: 'flower-coin-medium', label: 'Moeda Flor Média', color: 'violet' },
+  { id: 'flower-coin-large', category: 'itens', type: 'flower-coin-large', label: 'Moeda Flor Grande', color: 'violet' },
+  { id: 'jumping-seed', category: 'itens', type: 'jumping-seed', label: 'Semente Saltitante', color: 'green' },
   { id: 'key', category: 'itens', type: 'key', label: 'Chave', color: 'yellow' },
   { id: 'crystal', category: 'itens', type: 'crystal', label: 'Cristal', color: 'blue' },
   { id: 'coin-chest', category: 'itens', type: 'coin-chest', label: 'Baú de Moedas', color: 'orange' },
@@ -590,6 +609,22 @@ export const EDITOR_PIECES: readonly EditorPiece[] = [
   { id: 'power-wing-cap', category: 'cogumelos', type: 'power-up', label: 'Chapéu de Voar', properties: { powerUp: 'wing-cap' }, color: 'red' },
   { id: 'power-hammer', category: 'cogumelos', type: 'power-up', label: 'Martelo Gigante', properties: { powerUp: 'hammer' }, color: 'neutral' },
   {
+    id: 'power-blue-star-flower',
+    category: 'cogumelos',
+    type: 'power-up',
+    label: 'Flor Estrela Azul',
+    properties: { powerUp: 'blue-star-flower' },
+    color: 'blue',
+  },
+  {
+    id: 'power-elephant-mushroom',
+    category: 'cogumelos',
+    type: 'power-up',
+    label: 'Cogumelo Cereja de Elefante',
+    properties: { powerUp: 'elephant-mushroom' },
+    color: 'neutral',
+  },
+  {
     id: 'power-penguin-suit',
     category: 'cogumelos',
     type: 'power-up',
@@ -667,10 +702,11 @@ function matchingPiece<T extends RetiredPiece>(pieces: readonly T[], object: Pla
 }
 
 /**
- * Letras dos pares de portas. Da A à F são as de madeira da paleta; a G é a
- * da porta dourada. Portas com a mesma letra levam uma à outra.
+ * Letras dos pares de portas e canos. Da A à F são as de madeira da paleta; a
+ * G é a da porta dourada; a H chegou com o oitavo cano. Portas com a mesma
+ * letra levam uma à outra.
  */
-export const DOOR_PAIRS = ['A', 'B', 'C', 'D', 'E', 'F', 'G'] as const;
+export const DOOR_PAIRS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'] as const;
 
 export type DoorPair = (typeof DOOR_PAIRS)[number];
 
@@ -683,6 +719,7 @@ export const DOOR_PAIR_COLORS: Readonly<Record<DoorPair, string>> = {
   E: '#9a6cf0',
   F: '#e2559b',
   G: '#c99a06',
+  H: '#14a3a8',
 };
 
 /** Cor da plaquinha de um par; pares com nome (das fases do Pedro) ficam roxos. */

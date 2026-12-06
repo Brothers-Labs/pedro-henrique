@@ -365,6 +365,18 @@ const PAINTERS: Readonly<Record<TextureSpec['pattern'], (context: PainterContext
     verticalLine(set, 9, 0, LAST, shadow);
   },
 
+  /**
+   * [256 cores, linha por linha] — o desenho pronto dos blocos pintados em
+   * "Criar bloco": cada cor é um pixel, sem ruído nem moldura.
+   */
+  pixels: ({ solid, colors }) => {
+    for (let y = 0; y < TILE_SIZE; y += 1) {
+      for (let x = 0; x < TILE_SIZE; x += 1) {
+        solid(x, y, at(colors, y * TILE_SIZE + x, colors[0]));
+      }
+    }
+  },
+
   /** [fundo, moldura, detalhe, marca] — mesa, fornalha, baú, cama, porta, os personagens da Maze Maker e as notas musicais. */
   panel: ({ set, solid, random, colors, detail, label }) => {
     const [base, border] = [colors[0], at(colors, 1, darken(colors[0], 0.35))];

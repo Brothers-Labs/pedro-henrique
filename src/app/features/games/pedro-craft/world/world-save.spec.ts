@@ -1,8 +1,11 @@
-import type { CraftCatalog } from '../content/craft-catalog';
+import { createGrid } from '../block-editor/pixel-grid';
+import { CraftCatalog } from '../content/craft-catalog';
+import { withCustomBlocks } from '../content/custom-block-content';
 import { ContentError } from '../content/json-reader';
 import { captureWorld, restoreWorld } from '../engine/world-snapshot';
 import { CraftSimulation } from '../engine/simulation/craft-simulation';
 import { completedGoalIds, progressFromCompleted } from '../engine/simulation/goal-tracker';
+import type { CustomBlock } from '../models/custom-block.model';
 import type { WorldIdentity, WorldState } from '../models/world-save.model';
 import { loadTestCatalog } from '../testing/craft-test-content';
 import { VoxelWorld } from './voxel-world';
@@ -272,6 +275,28 @@ describe('Mundo salvo do PedroCraft', () => {
     expect(cleaned?.inventory[1]).toEqual({ item: 'stone', count: catalog.item('stone').maxStack, durability: null });
     expect(cleaned?.chunks[0].blocks).toEqual([[2, FLOOR_TOP, 2, 'stone']]);
     expect(cleaned?.creatures).toEqual([]);
+  });
+
+  it('o bloco pintado em Criar bloco é salvo pelo id e volta no mesmo lugar e na mochila', () => {
+    const painted: CustomBlock = { id: 'custom-1', name: 'Meu bloco 1', design: { top: createGrid('#e53935'), side: createGrid('#1e63d6') } };
+    const withPainted = new CraftCatalog(withCustomBlocks(catalog.content, [painted]));
+    const world = buildWorld();
+    const simulation = new CraftSimulation({ catalog: withPainted, world, spawn: { x: 5.5, y: FLOOR_TOP, z: 5.5, yaw: 0 }, autoJump: false, randomSeed: 1 });
+
+    world.set(4, FLOOR_TOP, 4, withPainted.blockNumber('custom-1'));
+    simulation.inventory.add('custom-1', 5);
+
+    const stored = parseWorldSave(JSON.parse(JSON.stringify(captureWorld(simulation, IDENTITY, SAVED_AT))));
+    const state = cleanWorldSave(stored, withPainted).state;
+
+    expect(state?.chunks.flatMap((chunk) => chunk.blocks)).toContain([4, FLOOR_TOP, 4, 'custom-1']);
+    expect(state?.inventory.some((slot) => slot?.item === 'custom-1' && slot.count === 5)).toBeTrue();
+
+    // Apagado o bloco, o mesmo save abre: o lugar dele volta ao terreno e a pilha sai da mochila.
+    const withoutPainted = cleanWorldSave(stored, catalog).state;
+
+    expect(withoutPainted?.chunks.flatMap((chunk) => chunk.blocks).some(([, , , block]) => block === 'custom-1')).toBeFalse();
+    expect(withoutPainted?.inventory.some((slot) => slot?.item === 'custom-1')).toBeFalse();
   });
 
   it('um mundo recém-criado, ainda sem estado, é lido e limpo sem problema', () => {

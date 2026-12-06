@@ -29,6 +29,11 @@
 
   <div class="hud__right">
     <span class="hud__pill"><span aria-hidden="true">🪙</span> {{ state.coins }}</span>
+    @if (state.flowerCoins > 0) {
+      <span class="hud__pill" role="img" [attr.aria-label]="state.flowerCoins + ' moedas flor'">
+        <span aria-hidden="true">🌸</span> {{ state.flowerCoins }}
+      </span>
+    }
     @if (state.keys > 0) {
       <span class="hud__pill" role="img" [attr.aria-label]="state.keys === 1 ? '1 chave' : state.keys + ' chaves'">
         <span aria-hidden="true">🔑</span> {{ state.keys }}

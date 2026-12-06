@@ -1,4 +1,4 @@
-import { coinMultiplierLabel, isCoinMultiplier, type PowerUpKind } from '../models/level.model';
+import { coinMultiplierLabel, type FlowerCoinType, isCoinMultiplier, type PowerUpKind } from '../models/level.model';
 import { circle, darken, ellipse, fillAndOutline, lighten, OUTLINE, roundedRect, shine, star } from './canvas';
 
 export const COIN_SIZE = 32;
@@ -57,6 +57,66 @@ export function paintNumberedCoin(context: CanvasRenderingContext2D, size: numbe
   context.textBaseline = 'middle';
   context.fillText(value, center, center + size * 0.025);
   shine(context, size * 0.3, size * 0.275, size * 0.1, size * 0.0625);
+}
+
+/** O quadrado em que a Moeda Flor é pintada: a grande ocupa tudo, as outras, menos. */
+export const FLOWER_COIN_ART_SIZE = 48;
+
+const FLOWER_COIN_PURPLE = '#b45cf0';
+const FLOWER_PETAL = '#ffe1f4';
+const FLOWER_CENTER = '#ffd23f';
+const FLOWER_PETALS = 5;
+
+/**
+ * Tamanho de cada Moeda Flor em relação à grande. O mesmo número vale no
+ * ícone do editor e no jogo, para a criança reconhecer o tamanho nos dois.
+ */
+export const FLOWER_COIN_SCALE: Readonly<Record<FlowerCoinType, number>> = {
+  'flower-coin-small': 0.55,
+  'flower-coin-medium': 0.75,
+  'flower-coin-large': 1,
+};
+
+/** Moeda Flor: disco roxo com uma flor de cinco pétalas no meio, pousado no chão do quadrado. */
+export function paintFlowerCoin(context: CanvasRenderingContext2D, kind: FlowerCoinType): void {
+  const radius = FLOWER_COIN_ART_SIZE * 0.45 * FLOWER_COIN_SCALE[kind];
+  const centerX = FLOWER_COIN_ART_SIZE / 2;
+  const centerY = FLOWER_COIN_ART_SIZE - radius - 2;
+
+  circle(context, centerX, centerY, radius);
+  fillAndOutline(context, FLOWER_COIN_PURPLE, Math.max(2, radius * 0.16));
+
+  for (let petal = 0; petal < FLOWER_PETALS; petal += 1) {
+    const angle = (petal / FLOWER_PETALS) * Math.PI * 2 - Math.PI / 2;
+
+    circle(context, centerX + Math.cos(angle) * radius * 0.42, centerY + Math.sin(angle) * radius * 0.42, radius * 0.28);
+    context.fillStyle = FLOWER_PETAL;
+    context.fill();
+  }
+
+  circle(context, centerX, centerY, radius * 0.24);
+  context.fillStyle = FLOWER_CENTER;
+  context.fill();
+  shine(context, centerX - radius * 0.5, centerY - radius * 0.55, radius * 0.18, radius * 0.12);
+}
+
+export const JUMPING_SEED_SIZE = 32;
+
+/** Semente Saltitante: grão marrom com broto verde e olhinhos, como no jogo. */
+export function paintJumpingSeed(context: CanvasRenderingContext2D): void {
+  context.fillStyle = '#5cc24a';
+  context.fillRect(15, 4, 3, 9);
+  ellipse(context, 11, 7, 5, 2.5);
+  fillAndOutline(context, '#5cc24a', 1.5);
+  ellipse(context, 22, 6, 5, 2.5);
+  fillAndOutline(context, '#5cc24a', 1.5);
+
+  ellipse(context, 16, 21, 10, 9);
+  fillAndOutline(context, '#a8692f', 2.5);
+  context.fillStyle = '#1f1a2e';
+  context.fillRect(11, 18, 3, 4);
+  context.fillRect(18, 18, 3, 4);
+  shine(context, 10, 15, 2.5, 1.5);
 }
 
 export function paintCrystal(context: CanvasRenderingContext2D): void {
@@ -144,6 +204,8 @@ const POWER_UP_COLORS: Readonly<Record<PowerUpKind, string>> = {
   hammer: '#adb5bd',
   'penguin-suit': '#364fc7',
   'double-cherry': '#e03131',
+  'elephant-mushroom': '#8d99ae',
+  'blue-star-flower': '#4c6ef5',
   ...COIN_MULTIPLIER_COLORS,
 };
 
@@ -181,6 +243,7 @@ export function paintPowerUp(context: CanvasRenderingContext2D, kind: PowerUpKin
       paintMushroom(context, color);
       break;
     case 'fire-flower':
+    case 'blue-star-flower':
       paintFlower(context, color, '#ffd23f');
       break;
     case 'ice-flower':
@@ -248,6 +311,7 @@ export function paintPowerUp(context: CanvasRenderingContext2D, kind: PowerUpKin
       paintPenguinHood(context, color);
       break;
     case 'double-cherry':
+    case 'elephant-mushroom':
       paintMushroom(context, color);
       paintCherries(context);
       break;
