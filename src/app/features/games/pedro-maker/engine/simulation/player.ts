@@ -1,6 +1,7 @@
 import type { HeroAbilities } from '../../config/hero.config';
 import {
   CAT_SUIT_PHYSICS,
+  CROUCH_PHYSICS,
   GIGA_PHYSICS,
   HAMMER_PHYSICS,
   LEAF_SUIT_PHYSICS,
@@ -187,6 +188,9 @@ export class Player {
   private hasUsedPropeller = false;
   private spinningDown = false;
   private hammerSwungAt = Number.NEGATIVE_INFINITY;
+  /** Tamanho escolhido pelos cogumelos; agachar encolhe a altura por cima dele. */
+  private scale: BodyScale = NORMAL_SCALE;
+  private crouching = false;
 
   constructor(
     feetX: number,
@@ -250,17 +254,22 @@ export class Player {
 
   /** Com o corpo dobrado do Giga Cogumelo. */
   get isGiant(): boolean {
-    return this.body.width > PLAYER_PHYSICS.bodyWidth;
+    return this.scale === GIGA_SCALE;
   }
 
   /** Com o corpo comprido do Cogumelo Alto: mais alto, mas da largura de sempre. */
   get isTall(): boolean {
-    return !this.isGiant && this.body.height > PLAYER_PHYSICS.bodyHeight;
+    return this.scale === TALL_SCALE;
   }
 
   /** Com o corpinho do Cogumelo de Encolher: menor que o normal na largura e na altura. */
   get isMini(): boolean {
-    return this.body.height < PLAYER_PHYSICS.bodyHeight;
+    return this.scale === MINI_SCALE;
+  }
+
+  /** Agachado no chão: mais baixo, e parado enquanto a tecla de agachar estiver apertada. */
+  get isCrouching(): boolean {
+    return this.crouching;
   }
 
   /** Super Estrela ou Giga Cogumelo: encostar derruba o inimigo, e nada machuca. */
@@ -334,6 +343,7 @@ export class Player {
     }
 
     this.fitBodySize();
+    this.updateCrouch(input.crouch);
 
     const grounded = this.isGrounded;
 
@@ -809,6 +819,26 @@ export class Player {
     }
   }
 
+  /**
+   * Agacha só com os pés no chão, fora da água e do escorregador. Agachar é
+   * encolher, e por isso é sempre seguro; levantar precisa de espaço em cima:
+   * debaixo de um teto baixo, o herói segue agachado até sair dali.
+   */
+  private updateCrouch(wantsToCrouch: boolean): void {
+    const shouldCrouch = wantsToCrouch && this.isGrounded && !this.isInWater && !this.slideRide;
+
+    if (shouldCrouch === this.crouching) {
+      return;
+    }
+
+    if (!shouldCrouch && !this.host.hasRoomFor(this.areaWithScale(this.scale, false))) {
+      return;
+    }
+
+    this.crouching = shouldCrouch;
+    this.resizeBody(this.scale);
+  }
+
   private wantedBodyScale(): BodyScale {
     if (this.timedPowerUps.has('giga-mushroom')) {
       return GIGA_SCALE;
@@ -835,9 +865,9 @@ export class Player {
   }
 
   /** A caixa de colisão numa escala da normal, com os pés no mesmo ponto de agora. */
-  private areaWithScale(scale: BodyScale): WorldArea {
+  private areaWithScale(scale: BodyScale, isCrouching: boolean = this.crouching): WorldArea {
     const width = PLAYER_PHYSICS.bodyWidth * scale.width;
-    const height = PLAYER_PHYSICS.bodyHeight * scale.height;
+    const height = PLAYER_PHYSICS.bodyHeight * scale.height * (isCrouching ? CROUCH_PHYSICS.heightScale : 1);
 
     return { x: centerX(this.body) - width / 2, y: bottom(this.body) - height, width, height };
   }
@@ -853,6 +883,7 @@ export class Player {
     body.y = area.y;
     body.width = area.width;
     body.height = area.height;
+    this.scale = scale;
   }
 
   /** Dentro da água a gravidade quase some e a queda fica lenta; ao entrar ou sair, espirra. */
@@ -881,7 +912,9 @@ export class Player {
   }
 
   private moveHorizontally(seconds: number, input: InputSnapshot, grounded: boolean, isOnIce: boolean): void {
-    const direction = (input.right ? 1 : 0) - (input.left ? 1 : 0);
+    // Agachado de propósito, o herói não anda; preso agachado embaixo de um teto, ele anda para sair dali.
+    const isHoldingCrouch = this.crouching && input.crouch;
+    const direction = isHoldingCrouch ? 0 : (input.right ? 1 : 0) - (input.left ? 1 : 0);
     const hasTurboMushroom = this.timedPowerUps.has('turbo-mushroom');
     const weakLegs = this.isTall ? TALL_MUSHROOM_PHYSICS.speedMultiplier : 1;
     const wingPush = !grounded && this.timedPowerUps.has('wing-cap') ? WING_CAP_PHYSICS.airSpeedMultiplier : 1;

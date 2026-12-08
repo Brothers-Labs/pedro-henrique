@@ -31,7 +31,7 @@ function start(blueprint: LevelBlueprint, screen: ScreenMode = '3d'): RunningGam
   document.body.appendChild(parent);
 
   const events: GameSessionEvent[] = [];
-  const input: VirtualInputState = { left: false, right: false, run: false, jump: false, action: false };
+  const input: VirtualInputState = { left: false, right: false, run: false, jump: false, action: false, crouch: false };
   const session = launchMakerGame({
     parent,
     blueprint,

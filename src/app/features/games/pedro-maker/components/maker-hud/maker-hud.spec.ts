@@ -11,7 +11,7 @@ const HUD: HudState = {
   coins: 12,
   crystalsFound: 0,
   crystalsTotal: 0,
-  flowerCoins: 0,
+  coinFraction: 0,
   hasShield: false,
   keys: 0,
 };
@@ -45,12 +45,22 @@ describe('Placar do Pedro Maker', () => {
     expect(host.querySelector('.hud__lives')?.getAttribute('aria-label')).toBe('1 vida');
   });
 
-  it('mostra as Moedas Flor só depois da primeira, num contador à parte', () => {
-    expect(render(HUD, 1).querySelector('[aria-label$="moedas flor"]')).toBeNull();
+  it('mostra as moedas inteiras sem vírgula', () => {
+    const pill = render(HUD, 1).querySelector('.hud__coins');
 
-    const pill = render({ ...HUD, flowerCoins: 61 }, 1).querySelector('[aria-label="61 moedas flor"]');
+    expect(pill?.textContent).toContain('12');
+    expect(pill?.textContent).not.toContain(',');
+    expect(pill?.getAttribute('aria-label')).toBe('12 moedas');
+  });
 
-    expect(pill?.textContent).toContain('🌸');
-    expect(pill?.textContent).toContain('61');
+  it('mostra o décimo das Moedas Flor pequenas com vírgula, no mesmo contador', () => {
+    const pill = render({ ...HUD, coinFraction: 3 }, 1).querySelector('.hud__coins');
+
+    expect(pill?.textContent).toContain('12,3');
+    expect(pill?.getAttribute('aria-label')).toBe('12,3 moedas');
+  });
+
+  it('lê "1 moeda" no singular', () => {
+    expect(render({ ...HUD, coins: 1 }, 1).querySelector('.hud__coins')?.getAttribute('aria-label')).toBe('1 moeda');
   });
 });

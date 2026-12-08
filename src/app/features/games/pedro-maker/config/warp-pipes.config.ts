@@ -10,7 +10,7 @@ export interface WarpPipePalette {
 }
 
 export interface WarpPipeLook {
-  /** Como o editor chama o cano depois da letra: "Cano C vermelho". */
+  /** Como o editor chama o cano depois da palavra "Cano": "Cano vermelho". */
   readonly label: string;
   readonly palette: WarpPipePalette;
   readonly orientation: WarpPipeOrientation;
@@ -27,7 +27,7 @@ const GLASS: WarpPipePalette = { body: '#bfe9ff', shine: '#ffffff', rim: '#7fbfd
 /**
  * Cada letra do cano mágico tem a sua cara, como o Pedro pediu: a letra diz
  * a que cano ele leva e também como ele é. Por isso a cara sai da letra, sem
- * outra escolha no editor: o Cano C é sempre o vermelho.
+ * outra escolha no editor: o par C é sempre o cano vermelho.
  */
 export const WARP_PIPE_LOOKS = {
   A: { label: 'normal', palette: GREEN, orientation: 'up', isGlass: false },

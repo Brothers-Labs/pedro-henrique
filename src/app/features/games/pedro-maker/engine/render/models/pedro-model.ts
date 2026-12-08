@@ -1,7 +1,7 @@
 import { Group, MathUtils, Mesh, MeshStandardMaterial, SphereGeometry } from 'three';
 
 import type { CharacterPalette } from '../../../config/character.config';
-import { BIG_PEDRO_SCALE, GIGA_PEDRO_SCALE, MINI_PEDRO_SCALE, TALL_PEDRO_STRETCH, TALL_PEDRO_THINNING } from '../../../config/physics.config';
+import { BIG_PEDRO_SCALE, CROUCH_PHYSICS, GIGA_PEDRO_SCALE, MINI_PEDRO_SCALE, TALL_PEDRO_STRETCH, TALL_PEDRO_THINNING } from '../../../config/physics.config';
 import type { PlayerMode } from '../../simulation/player';
 import { disposeTree } from '../dispose';
 import { box, buildBoxesGeometry, type VoxelBox } from '../voxel-geometry';
@@ -121,6 +121,8 @@ export interface PedroPose {
   readonly hasPenguinSuit: boolean;
   /** Cogumelo Cereja de Elefante: orelhonas e a tromba, que dá a trombada junto com o golpe. */
   readonly hasElephantSuit: boolean;
+  /** Agachado com S ou a seta para baixo: o desenho achata junto com a caixa de colisão. */
+  readonly isCrouching: boolean;
 }
 
 /**
@@ -273,12 +275,12 @@ export class PedroModel {
     // Comprido ou pequenininho, o desenho acompanha a caixa de colisão, e não o tamanho de grande.
     const target = this.sizeFor(pose);
     const blend = 1 - Math.exp(-GROW_RATE * deltaSeconds);
-    const stretchTarget = pose.isTall ? TALL_PEDRO_STRETCH : 1;
+    const stretchTarget = (pose.isTall ? TALL_PEDRO_STRETCH : 1) * (pose.isCrouching ? CROUCH_PHYSICS.heightScale : 1);
 
     this.size = MathUtils.lerp(this.size, target, blend);
     this.stretch = MathUtils.lerp(this.stretch, stretchTarget, blend);
 
-    // Comprido e magrelo: estica para cima e afina dos lados, sem mexer nos pés.
+    // Comprido e magrelo: estica para cima e afina dos lados, sem mexer nos pés. Agachado, o contrário: achata e alarga.
     const thinning = MathUtils.mapLinear(this.stretch, 1, TALL_PEDRO_STRETCH, 1, TALL_PEDRO_THINNING);
 
     this.root.scale.set(this.size * thinning, this.size * this.stretch, this.size * thinning);

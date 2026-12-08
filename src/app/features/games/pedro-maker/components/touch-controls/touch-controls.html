@@ -20,6 +20,18 @@
 <div class="actions">
   <button
     type="button"
+    class="action action--crouch"
+    aria-label="Agachar"
+    [class.action--pressed]="isCrouchPressed()"
+    (pointerdown)="pressButton($event, 'crouch')"
+    (pointerup)="releaseButton('crouch')"
+    (pointercancel)="releaseButton('crouch')"
+    (lostpointercapture)="releaseButton('crouch')"
+  >
+    <span aria-hidden="true">⬇</span>
+  </button>
+  <button
+    type="button"
     class="action action--small"
     [class.action--pressed]="isActionPressed()"
     (pointerdown)="pressButton($event, 'action')"

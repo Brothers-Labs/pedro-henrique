@@ -4,11 +4,11 @@ import { DIFFICULTY_RULES } from '../../config/rules.config';
 import { LevelBuilder } from '../../levels/level-builder';
 import { sanitizeLevelObject } from '../../levels/level-validation';
 import { WORLDS } from '../../levels/worlds.data';
-import { FLOWER_COIN_TYPES, type LevelBlueprint } from '../../models/level.model';
+import { FLOWER_COIN_TYPES, formatCoinTenths, type LevelBlueprint } from '../../models/level.model';
 import type { GameSessionEvent, HudState } from '../../models/session.model';
 import { IDLE_INPUT, type InputSnapshot } from '../input/input-snapshot';
 import { coinValue } from './collectibles';
-import { JUMPING_SEED, seedLanding } from './jumping-seed';
+import { JUMPING_SEED, seedLanding, transformGroundAround } from './jumping-seed';
 import { SINGING_PLANT_MELODY } from './singing-plants';
 import type { Enemy } from './enemy';
 import { GameSimulation, STEP_MS } from './game-simulation';
@@ -76,9 +76,10 @@ describe('Moedas Flor do Pedro Maker', () => {
     }
   });
 
-  it('soma 1, 10 e 50 no contador das Moedas Flor, sem mexer nas moedas comuns', () => {
+  it('soma 0,1, 1 e 10 no contador das moedas, junto com as comuns', () => {
     const harness = start(
       flatLevel()
+        .add('coin', 4, SURFACE - 1)
         .add('flower-coin-small', 6, SURFACE - 1)
         .add('flower-coin-medium', 10, SURFACE - 1)
         .add('flower-coin-large', 14, SURFACE - 1)
@@ -86,14 +87,52 @@ describe('Moedas Flor do Pedro Maker', () => {
     );
     run(harness, 0.1);
 
+    walkInto(harness, 4);
     walkInto(harness, 6);
-    expect(lastHud(harness.events)?.flowerCoins).toBe(1);
+    expect(lastHud(harness.events)).toEqual(jasmine.objectContaining({ coins: 1, coinFraction: 1 }));
 
     walkInto(harness, 10);
     walkInto(harness, 14);
-    expect(lastHud(harness.events)?.flowerCoins).toBe(61);
-    expect(lastHud(harness.events)?.coins).toBe(0);
+    expect(lastHud(harness.events)).toEqual(jasmine.objectContaining({ coins: 12, coinFraction: 1 }));
     expect(harness.simulation.collectibles.items.length).toBe(0);
+  });
+
+  it('fecha uma moeda inteira a cada dez pequenas, sem erro de arredondamento', () => {
+    const builder = flatLevel();
+
+    for (let column = 4; column < 14; column += 1) {
+      builder.add('flower-coin-small', column, SURFACE - 1);
+    }
+
+    const harness = start(builder.build(META));
+    run(harness, 0.1);
+
+    for (let column = 4; column < 14; column += 1) {
+      walkInto(harness, column);
+    }
+
+    expect(lastHud(harness.events)).toEqual(jasmine.objectContaining({ coins: 1, coinFraction: 0 }));
+  });
+
+  it('dez Moedas Flor grandes fecham 100 moedas e dão a vida extra', () => {
+    const harness = start(flatLevel().build(META));
+    run(harness, 0.1);
+    const livesBefore = lastHud(harness.events)?.lives ?? 0;
+
+    for (let pickup = 0; pickup < 10; pickup += 1) {
+      harness.simulation.collectibles.spawn('flower-coin-large', (6 + 0.5) * TILE_SIZE, (SURFACE - 0.5) * TILE_SIZE, {}, null);
+      walkInto(harness, 6);
+    }
+
+    expect(lastHud(harness.events)?.coins).toBe(100);
+    expect(lastHud(harness.events)?.lives).toBe(livesBefore + 1);
+  });
+
+  it('escreve os décimos com vírgula, como no placar', () => {
+    expect(formatCoinTenths(0)).toBe('0');
+    expect(formatCoinTenths(1)).toBe('0,1');
+    expect(formatCoinTenths(123)).toBe('12,3');
+    expect(formatCoinTenths(120)).toBe('12');
   });
 
   it('fica fora da meta de moedas das estrelas', () => {
@@ -136,6 +175,62 @@ describe('Semente Saltitante do Pedro Maker', () => {
 
     expect(seeds(harness).length).toBe(0);
     expect(lastHud(harness.events)?.coins).toBe(JUMPING_SEED.prizeCoins);
+  });
+
+  it('pega, transforma o chão ao lado do herói e avisa a tela para redesenhar', () => {
+    const harness = start(flatLevel().add('jumping-seed', 15, SURFACE - 1).build(META));
+    run(harness, 0.1);
+
+    let caughtAt = 15;
+
+    for (let touch = 0; touch <= JUMPING_SEED.hopsBeforeCaught && seeds(harness).length > 0; touch += 1) {
+      caughtAt = Math.floor(seeds(harness)[0].x / TILE_SIZE);
+      expect(harness.simulation.grid.materialAt(caughtAt, SURFACE)).withContext('antes de pegar').toBe('ground');
+      walkInto(harness, caughtAt);
+    }
+
+    const { transformReachCells } = JUMPING_SEED;
+
+    expect(seeds(harness).length).toBe(0);
+    expect(harness.simulation.grid.materialAt(caughtAt - transformReachCells, SURFACE)).toBe('sand');
+    expect(harness.simulation.grid.materialAt(caughtAt + transformReachCells, SURFACE)).toBe('sand');
+    expect(harness.simulation.grid.materialAt(caughtAt + transformReachCells + 1, SURFACE)).withContext('longe fica igual').toBe('ground');
+    expect(harness.simulation.grid.isSolidCell(caughtAt, SURFACE)).withContext('continua firme').toBeTrue();
+    expect(harness.events.some((event) => event.type === 'mascot' && event.text === 'A semente mudou o chão!')).toBeTrue();
+  });
+
+  it('cada chão vira o próximo da roda, e o cano e as tábuas ficam como estão', () => {
+    const blueprint = new LevelBuilder(12, 15)
+      .add('ice', 4, SURFACE)
+      .add('pipe', 5, SURFACE)
+      .add('platform', 6, SURFACE)
+      .add('rainbow-block', 7, SURFACE)
+      .add('start', 1, SURFACE - 1)
+      .add('portal', 10, SURFACE - 1)
+      .build(META);
+    const grid = TileGrid.fromBlueprint(blueprint);
+    const span = transformGroundAround(grid, 5, SURFACE - 1);
+
+    expect(grid.materialAt(4, SURFACE)).toBe('stone');
+    expect(grid.materialAt(5, SURFACE)).toBe('pipe');
+    expect(grid.materialAt(6, SURFACE)).toBe('platform');
+    expect(grid.materialAt(7, SURFACE)).toBe('ground');
+    expect(span).toEqual({
+      fromCellX: 4,
+      toCellX: 7,
+      surfaceCells: [
+        { cellX: 4, cellY: SURFACE },
+        { cellX: 7, cellY: SURFACE },
+      ],
+    });
+  });
+
+  it('sem chão que saiba transformar, não muda nada', () => {
+    const blueprint = new LevelBuilder(12, 15).add('pipe', 5, SURFACE).add('start', 1, SURFACE - 1).add('portal', 10, SURFACE - 1).build(META);
+    const grid = TileGrid.fromBlueprint(blueprint);
+
+    expect(transformGroundAround(grid, 5, SURFACE - 1)).toBeNull();
+    expect(grid.materialAt(5, SURFACE)).toBe('pipe');
   });
 
   it('pula para o outro lado quando não há chão do lado sorteado', () => {

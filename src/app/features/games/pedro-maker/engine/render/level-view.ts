@@ -439,6 +439,9 @@ export class LevelView {
         case 'coin-fountain':
           this.collectibles?.addFountain(event.x, event.y, event.count, now);
           break;
+        case 'terrain-changed':
+          this.terrain.rebuildColumns(event.fromCellX, event.toCellX);
+          break;
       }
     }
   }
@@ -684,6 +687,7 @@ function poseOf(player: Player, now: number): PedroPose {
     hammerSwingProgress: player.hammerSwingProgress(now),
     hasPenguinSuit: player.hasPowerUp('penguin-suit'),
     hasElephantSuit: player.hasPowerUp('elephant-mushroom'),
+    isCrouching: player.isCrouching,
   };
 }
 

@@ -5,16 +5,18 @@ interface KeyMap {
   readonly left: readonly string[];
   readonly right: readonly string[];
   readonly jump: readonly string[];
+  readonly crouch: readonly string[];
   readonly run: readonly string[];
   readonly action: readonly string[];
   readonly pause: readonly string[];
 }
 
-/** Sozinho, o Jogador 1 usa o teclado todo: setas ou W A S D. */
+/** Sozinho, o Jogador 1 usa o teclado todo: setas ou W A S D (S e a seta para baixo agacham). */
 const WHOLE_KEYBOARD: KeyMap = {
   left: ['ArrowLeft', 'KeyA'],
   right: ['ArrowRight', 'KeyD'],
   jump: ['ArrowUp', 'KeyW', 'Space'],
+  crouch: ['ArrowDown', 'KeyS'],
   run: ['ShiftLeft', 'ShiftRight'],
   action: ['KeyE'],
   pause: ['Escape'],
@@ -22,12 +24,13 @@ const WHOLE_KEYBOARD: KeyMap = {
 
 /**
  * Jogando junto, o Jogador 1 fica com o lado esquerdo do teclado (A D, W ou
- * espaço, Shift da esquerda e E): as setas são do Jogador 2, como no Pedro Craft.
+ * espaço, S, Shift da esquerda e E): as setas são do Jogador 2, como no Pedro Craft.
  */
 const LEFT_SIDE: KeyMap = {
   left: ['KeyA'],
   right: ['KeyD'],
   jump: ['KeyW', 'Space'],
+  crouch: ['KeyS'],
   run: ['ShiftLeft'],
   action: ['KeyE'],
   pause: ['Escape'],
@@ -104,6 +107,7 @@ export class PlayerInput {
       right: virtual.right || this.isDown(keys.right),
       run: virtual.run || this.isDown(keys.run),
       jumpHeld,
+      crouch: virtual.crouch || this.isDown(keys.crouch),
       jumpPressed: jumpHeld && !this.wasJumpHeld,
       actionPressed: actionHeld && !this.wasActionHeld,
       pausePressed: pauseHeld && !this.wasPauseHeld,
@@ -123,6 +127,7 @@ export class PlayerInput {
     this.virtual.run = false;
     this.virtual.jump = false;
     this.virtual.action = false;
+    this.virtual.crouch = false;
     this.pressed.clear();
     this.wasJumpHeld = true;
     this.wasActionHeld = true;

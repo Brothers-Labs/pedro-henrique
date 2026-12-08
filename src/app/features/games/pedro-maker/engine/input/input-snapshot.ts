@@ -4,6 +4,8 @@ export interface InputSnapshot {
   readonly right: boolean;
   readonly run: boolean;
   readonly jumpHeld: boolean;
+  /** S ou seta para baixo segurada: o herói agacha enquanto estiver no chão. */
+  readonly crouch: boolean;
   /** Verdadeiro só no passo em que o pulo foi apertado. */
   readonly jumpPressed: boolean;
   readonly actionPressed: boolean;
@@ -15,6 +17,7 @@ export const IDLE_INPUT: InputSnapshot = {
   right: false,
   run: false,
   jumpHeld: false,
+  crouch: false,
   jumpPressed: false,
   actionPressed: false,
   pausePressed: false,

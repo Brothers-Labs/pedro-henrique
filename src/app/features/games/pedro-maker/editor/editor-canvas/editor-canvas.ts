@@ -139,6 +139,11 @@ export class EditorCanvas {
   }
 
   /** Célula sob um ponto da tela, ou `null` fora da grade. Usado no arrastar da paleta. */
+  /** A célula sob o ponteiro do mouse, onde o Ctrl+V cola; nula com o ponteiro fora da grade. */
+  get hoveredCell(): GridCell | null {
+    return this.hover;
+  }
+
   cellAt(clientX: number, clientY: number): GridCell | null {
     const viewport = this.viewport().nativeElement;
     const bounds = viewport.getBoundingClientRect();
