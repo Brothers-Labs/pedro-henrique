@@ -377,10 +377,14 @@ const PAINTERS: Readonly<Record<TextureSpec['pattern'], (context: PainterContext
     }
   },
 
-  /** [fundo, moldura, detalhe, marca] — mesa, fornalha, baú, cama, porta, os personagens da Maze Maker e as notas musicais. */
+  /**
+   * [fundo, moldura, detalhe, marca] — mesa, fornalha, baú, cama, porta, os personagens da Maze Maker e as notas musicais.
+   * No lugar do Verity (`dots`), as cores depois da marca são as bolinhas.
+   */
   panel: ({ set, solid, random, colors, detail, label }) => {
     const [base, border] = [colors[0], at(colors, 1, darken(colors[0], 0.35))];
     const accent = at(colors, 2, border);
+    const mark = at(colors, 3, border);
 
     if (detail === 'door-open') {
       clear(set);
@@ -391,7 +395,13 @@ const PAINTERS: Readonly<Record<TextureSpec['pattern'], (context: PainterContext
 
     speckle(solid, random, base, [darken(base, 0.06), lighten(base, 0.05)], 0.25);
     frame(solid, border, 0);
-    paintPanelDetail(solid, random, detail, label, base, border, accent, at(colors, 3, border));
+
+    if (detail === 'dots') {
+      paintVerityPlace(solid, accent, mark, colors.slice(4));
+      return;
+    }
+
+    paintPanelDetail(solid, random, detail, label, base, border, accent, mark);
   },
 };
 
@@ -493,8 +503,45 @@ function paintPanelDetail(
     case 'grass':
     case 'door-open':
     case 'lever':
+    case 'dots':
       return;
   }
+}
+
+/** Onde começa cada uma das três bolinhas de uma fileira (e de uma coluna) do lugar do Verity. */
+const VERITY_PLACE_DOT_STARTS = [4, 7, 10] as const;
+const VERITY_PLACE_DOT_SIZE = 2;
+
+/**
+ * O lugar do Verity, como na foto do Pedro: a faixa larga em volta, com a
+ * beirada de dentro ondulada, e o meio claro com nove bolinhas coloridas, em
+ * três fileiras de três. Sem cor de bolinha, o meio fica liso.
+ */
+function paintVerityPlace(solid: SetPixel, band: string, scallop: string, dotColors: readonly string[]): void {
+  frame(solid, band, 1);
+  frame(solid, band, 2);
+
+  for (let step = 3; step < LAST - 2; step += 2) {
+    for (const [x, y] of [[step, 3], [step, LAST - 3], [3, step], [LAST - 3, step]] as const) {
+      solid(x, y, scallop);
+    }
+  }
+
+  if (dotColors.length === 0) {
+    return;
+  }
+
+  VERITY_PLACE_DOT_STARTS.forEach((top, row) => {
+    VERITY_PLACE_DOT_STARTS.forEach((left, column) => {
+      const color = dotColors[(row * VERITY_PLACE_DOT_STARTS.length + column) % dotColors.length];
+
+      for (let y = top; y < top + VERITY_PLACE_DOT_SIZE; y += 1) {
+        for (let x = left; x < left + VERITY_PLACE_DOT_SIZE; x += 1) {
+          solid(x, y, color);
+        }
+      }
+    });
+  });
 }
 
 /** Algarismos de 3 × 5 pixels, linha por linha: `#` é pixel pintado. */

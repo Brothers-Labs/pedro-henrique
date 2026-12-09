@@ -1165,6 +1165,23 @@
       "textures": { "all": { "pattern": "speckle", "colors": ["#2f5fd0", "#244ca8", "#4f7ee6"] } }
     },
     {
+      "id": "verity-place",
+      "name": "Lugar do Verity",
+      "shape": "carpet",
+      "solid": false,
+      "transparent": false,
+      "hardness": 0.2,
+      "drops": "verity-place",
+      "mapColor": "#f3ece0",
+      "textures": {
+        "all": {
+          "pattern": "panel",
+          "colors": ["#f3ece0", "#5a3a22", "#d8b27a", "#8a5a32", "#ff3333", "#8a4dff", "#2fbf71", "#ff9f43", "#ff3cf5", "#ffc23a", "#3356ff", "#4caf50", "#ff3333"],
+          "detail": "dots"
+        }
+      }
+    },
+    {
       "id": "white-block",
       "name": "Bloco branco",
       "shape": "cube",
