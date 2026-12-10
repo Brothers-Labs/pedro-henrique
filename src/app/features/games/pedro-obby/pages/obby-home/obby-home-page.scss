@@ -1,0 +1,87 @@
+@use 'mixins' as *;
+@use '../../../pedro-maker/maker' as maker;
+@use '../../obby' as obby;
+
+.home {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.home__hero {
+  @include obby.panel;
+
+  display: grid;
+  gap: var(--space-4);
+  align-items: center;
+  justify-items: center;
+  text-align: center;
+
+  @include from($breakpoint-md) {
+    grid-template-columns: auto 1fr;
+    justify-items: start;
+    text-align: start;
+  }
+}
+
+.home__avatar {
+  --avatar-size: 7rem;
+}
+
+.home__intro {
+  display: grid;
+  gap: var(--space-3);
+  justify-items: inherit;
+}
+
+.home__title {
+  @include obby.section-title;
+}
+
+.home__text {
+  margin: 0;
+  font-weight: 700;
+}
+
+.home__play {
+  @include maker.game-button;
+
+  & {
+    --tone: #5ccf6b;
+    --tone-dark: #36a046;
+
+    font-size: var(--text-lg);
+  }
+}
+
+.home__stages {
+  @include obby.card-grid(13rem);
+}
+
+.home__stage {
+  @include obby.panel;
+
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+}
+
+.home__stage-emoji {
+  font-size: 2rem;
+}
+
+.home__stage-name {
+  @include obby.section-title;
+
+  font-size: var(--text-lg);
+}
+
+.home__stage-text {
+  margin: 0;
+}
+
+.home__record {
+  @include maker.pill;
+
+  justify-self: center;
+  margin: 0;
+}

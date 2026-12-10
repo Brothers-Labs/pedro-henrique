@@ -1,0 +1,126 @@
+@use 'mixins' as *;
+@use '../../../pedro-maker/maker' as maker;
+@use '../../obby' as obby;
+
+:host {
+  display: block;
+  min-height: calc(100dvh - var(--header-height) - var(--bottom-nav-height));
+  background: linear-gradient(180deg, obby.$purple-light 0%, #eee8ff 50%, #e3f9e5 100%);
+}
+
+.obby {
+  @include container;
+
+  display: grid;
+  gap: var(--space-3);
+  padding-block: var(--space-4) var(--space-7);
+}
+
+.obby__header {
+  display: grid;
+  gap: var(--space-3);
+  align-items: center;
+
+  @include from($breakpoint-md) {
+    grid-template-columns: auto 1fr auto;
+  }
+}
+
+.obby__back {
+  @include maker.game-button;
+
+  & {
+    justify-self: start;
+    font-size: var(--text-md);
+    padding-inline: 1rem;
+  }
+}
+
+.obby__title {
+  @include maker.title-text(clamp(1.8rem, 1.2rem + 2.4vw, 3rem));
+
+  margin: 0;
+  text-align: center;
+}
+
+.obby__status {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.obby__player,
+.obby__coins {
+  @include maker.pill;
+
+  font-size: var(--text-lg);
+}
+
+.obby__player-avatar {
+  --avatar-size: 1.8rem;
+}
+
+.obby__tabs {
+  @include snap-row;
+
+  & {
+    justify-content: center;
+  }
+}
+
+.obby__tab {
+  @include maker.game-button;
+
+  & {
+    font-size: var(--text-md);
+    padding: 0.45rem 1rem;
+    white-space: nowrap;
+  }
+
+  &.obby__tab--active {
+    --tone: #ffcf3f;
+    --tone-dark: #e0a613;
+
+    color: maker.$ink;
+    text-shadow: none;
+  }
+}
+
+.obby__message {
+  min-height: 2.75rem;
+}
+
+.obby__toast {
+  @include maker.pill;
+
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin: 0 auto;
+  max-inline-size: 40rem;
+  padding: 0.5rem 0.5rem 0.5rem 1rem;
+  background: #e3f9ee;
+}
+
+.obby__toast--warning {
+  background: #fff0c9;
+}
+
+.obby__toast-close {
+  @include touch-target(2rem);
+
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font-weight: 800;
+  cursor: pointer;
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+}

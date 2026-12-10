@@ -1,0 +1,30 @@
+<section class="characters" aria-labelledby="obby-characters-title">
+  <div class="characters__header">
+    <h2 id="obby-characters-title" class="characters__title">Personagens ({{ characters().length }} de {{ maxCharacters }})</h2>
+    <a class="characters__new" routerLink="/jogos/pedro-obby/criar"><span aria-hidden="true">＋</span> Criar outro</a>
+  </div>
+
+  <ul class="characters__list" aria-label="Personagens salvos">
+    @for (character of characters(); track character.id) {
+      <li class="characters__card" [class.characters__card--selected]="character.id === selectedId()">
+        <app-obby-avatar class="characters__avatar" [look]="character.look" />
+        <h3 class="characters__name">{{ character.name }}</h3>
+
+        @if (character.id === selectedId()) {
+          <p class="characters__badge"><span aria-hidden="true">⭐</span> Escolhido</p>
+          <a class="characters__play" routerLink="/jogos/pedro-obby/testar"><span aria-hidden="true">▶</span> Testar</a>
+        } @else {
+          <button type="button" class="characters__choose" (click)="choose(character)">
+            Escolher {{ character.name }}
+          </button>
+        }
+
+        @if (characters().length > 1) {
+          <button type="button" class="characters__delete" (click)="remove(character)" [attr.aria-label]="'Apagar ' + character.name">
+            <span aria-hidden="true">🗑️</span> Apagar
+          </button>
+        }
+      </li>
+    }
+  </ul>
+</section>

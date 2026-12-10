@@ -1,0 +1,72 @@
+@use '../../obby' as obby;
+
+.shop {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.shop__intro,
+.shop__section {
+  @include obby.panel;
+
+  display: grid;
+  gap: var(--space-3);
+}
+
+.shop__title {
+  @include obby.section-title;
+}
+
+.shop__text {
+  margin: 0;
+}
+
+.shop__section-title {
+  @include obby.section-title;
+
+  font-size: var(--text-lg);
+}
+
+.shop__items {
+  @include obby.card-grid(10rem);
+}
+
+.shop__item {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: center;
+  align-content: start;
+  padding: var(--space-3);
+  border: 3px solid obby.$ink;
+  border-radius: var(--radius-lg, 1rem);
+  background: #ffffff;
+  text-align: center;
+}
+
+.shop__avatar {
+  --avatar-size: 4.5rem;
+}
+
+.shop__item-name {
+  margin: 0;
+  font-weight: 800;
+}
+
+.shop__owned {
+  margin: 0;
+  font-weight: 800;
+  color: #2f8f3a;
+}
+
+.shop__buy {
+  @include obby.button;
+
+  & {
+    inline-size: 100%;
+    font-size: var(--text-sm);
+  }
+}
+
+.shop__buy--short {
+  opacity: 0.7;
+}

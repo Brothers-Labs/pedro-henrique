@@ -1,0 +1,37 @@
+<section class="shop" aria-labelledby="obby-shop-title">
+  <div class="shop__intro">
+    <h2 id="obby-shop-title" class="shop__title">Loja de Pedrocoins</h2>
+    <p class="shop__text">
+      Você tem <strong>{{ coins() }} Pedrocoins</strong>. Ganhe mais pegando as moedas do obby (1 cada) e chegando ao
+      fim (+{{ finishReward }}). Tudo aqui é de brincadeira: nada custa dinheiro de verdade.
+    </p>
+  </div>
+
+  @for (section of sections(); track section.slot) {
+    <section class="shop__section" [attr.aria-label]="section.label">
+      <h3 class="shop__section-title"><span aria-hidden="true">{{ section.emoji }}</span> {{ section.label }}</h3>
+
+      <ul class="shop__items">
+        @for (offer of section.offers; track offer.item.id) {
+          <li class="shop__item">
+            <app-obby-avatar class="shop__avatar" [look]="offer.preview" />
+            <h4 class="shop__item-name">{{ offer.item.name }}</h4>
+
+            @if (isOwned(offer.item)) {
+              <p class="shop__owned"><span aria-hidden="true">✅</span> Já é seu</p>
+            } @else {
+              <button
+                type="button"
+                class="shop__buy"
+                [class.shop__buy--short]="!canAfford(offer.item)"
+                (click)="buy(offer.item)"
+              >
+                Comprar {{ offer.item.name }} por {{ offer.item.price }} Pedrocoins
+              </button>
+            }
+          </li>
+        }
+      </ul>
+    </section>
+  }
+</section>

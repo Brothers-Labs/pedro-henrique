@@ -123,6 +123,14 @@ export const SITE_SECTIONS: readonly SiteSection[] = [
     color: 'blue',
   },
   {
+    id: 'pedro-obby',
+    label: 'Pedro Obby',
+    route: '/jogos/pedro-obby',
+    emoji: '🧱',
+    description: 'Meu obby: crio o meu personagem de blocos, passo pela lava e pelas peças que mexem e falo no chat.',
+    color: 'purple',
+  },
+  {
     id: 'mascote',
     label: 'Mascote',
     route: '/mascote',
@@ -177,7 +185,7 @@ export const NAVIGATION_GROUPS: readonly NavigationGroup[] = [
   {
     id: 'brincar',
     label: 'Brincar',
-    sections: ['aventura', 'jogos', 'pedro-maker', 'pedro-kart', 'pedro-flash', 'pedro-craft', 'pedro-sprunks', 'pedro-pedrere', 'pedro-harbor', 'mascote'].map(findSection),
+    sections: ['aventura', 'jogos', 'pedro-maker', 'pedro-kart', 'pedro-flash', 'pedro-craft', 'pedro-sprunks', 'pedro-pedrere', 'pedro-harbor', 'pedro-obby', 'mascote'].map(findSection),
   },
   { id: 'memorias', label: 'Memórias', sections: ['galeria', 'historia', 'videos'].map(findSection) },
 ];

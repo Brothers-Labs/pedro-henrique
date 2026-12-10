@@ -1,0 +1,60 @@
+<form class="create" aria-labelledby="obby-create-title" (submit)="save($event)">
+  <div class="create__preview">
+    <h2 id="obby-create-title" class="create__title">Criar personagem</h2>
+    <app-obby-avatar class="create__avatar" [look]="look()" />
+    <p class="create__name-tag" aria-hidden="true">{{ name() || 'Sem nome' }}</p>
+
+    <label class="create__label" for="obby-character-name">Nome</label>
+    <input
+      id="obby-character-name"
+      class="create__input"
+      type="text"
+      autocomplete="off"
+      [maxLength]="maxNameLength"
+      [value]="name()"
+      (input)="updateName($event)"
+      required
+    />
+
+    <button type="submit" class="create__save">
+      <span aria-hidden="true">💾</span> Salvar personagem
+    </button>
+  </div>
+
+  <div class="create__parts">
+    @for (part of slots; track part.slot) {
+      <fieldset class="create__part">
+        <legend class="create__legend"><span aria-hidden="true">{{ part.emoji }}</span> {{ part.label }}</legend>
+
+        <div class="create__choices">
+          @for (item of part.items; track item.id) {
+            @if (isOwned(item)) {
+              <button
+                type="button"
+                class="create__choice"
+                [style.--swatch]="item.color"
+                [attr.aria-pressed]="isChosen(part.slot, item)"
+                [attr.aria-label]="part.label + ': ' + item.name"
+                (click)="choose(part.slot, item)"
+              >
+                <span class="create__swatch" aria-hidden="true"></span>
+                {{ item.name }}
+              </button>
+            } @else {
+              <a
+                class="create__choice create__choice--locked"
+                [style.--swatch]="item.color"
+                routerLink="/jogos/pedro-obby/loja"
+                [attr.aria-label]="part.label + ': ' + item.name + ', ' + item.price + ' Pedrocoins na loja'"
+              >
+                <span class="create__swatch" aria-hidden="true"></span>
+                {{ item.name }}
+                <span class="create__price" aria-hidden="true">🔒 {{ item.price }}</span>
+              </a>
+            }
+          }
+        </div>
+      </fieldset>
+    }
+  </div>
+</form>

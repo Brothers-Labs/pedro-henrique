@@ -1,0 +1,36 @@
+<section class="help" aria-labelledby="obby-help-title">
+  <div class="help__panel">
+    <h2 id="obby-help-title" class="help__title">Como responder no chat</h2>
+
+    <ol class="help__steps">
+      <li><strong>Clique no jogo.</strong> Toque ou clique no obby para ele ouvir o teclado.</li>
+      <li><strong>Teste o obby.</strong> O chat funciona enquanto você está jogando.</li>
+      <li>
+        <strong>Aperte uma letra, de <kbd>Q</kbd> a <kbd>W</kbd>,</strong> para falar qualquer coisa. A caixa de
+        fala abre com a letra já escrita. No celular, toque em <span aria-hidden="true">💬</span> Falar.
+      </li>
+      <li><strong>Aperte <kbd>Enter</kbd></strong> para mandar, ou <kbd>Esc</kbd> para desistir.</li>
+    </ol>
+
+    <p class="help__note">
+      O balão de chat aparece acima do nome e some depois de {{ bubbleSeconds }} segundos. Cada fala tem até
+      {{ maxLength }} letras e fica só neste aparelho.
+    </p>
+
+    <p class="help__note">
+      No obby, o boneco anda com as setas <kbd>←</kbd> <kbd>→</kbd> e pula com <kbd>Espaço</kbd> ou <kbd>↑</kbd>.
+      As letras ficam livres para o chat.
+    </p>
+
+    <a class="help__play" routerLink="/jogos/pedro-obby/testar"><span aria-hidden="true">▶</span> Testar e falar</a>
+  </div>
+
+  <figure class="help__example">
+    <div class="help__scene" aria-hidden="true">
+      <p class="help__bubble">Oi! Vamos jogar?</p>
+      <p class="help__tag">{{ character().name }}</p>
+      <app-obby-avatar class="help__avatar" [look]="character().look" />
+    </div>
+    <figcaption class="help__caption">Assim o balão aparece no obby: em cima do nome.</figcaption>
+  </figure>
+</section>
