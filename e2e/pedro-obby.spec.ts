@@ -60,6 +60,8 @@ test('Obby creates a character, guards the shop, plays and shows the chat bubble
   await pause.getByRole('button', { name: 'Sair' }).click();
   await expect(page).toHaveURL(/\/jogos\/pedro-obby$/);
 
+  // O recarregamento baixa de novo as partes do jogo; com a máquina cheia isso demora.
   await page.reload();
+  await expect(page.getByRole('heading', { name: 'PEDRO OBBY' })).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('link', { name: /Testar com Lia/ })).toBeVisible();
 });
