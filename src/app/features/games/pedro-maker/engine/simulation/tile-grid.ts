@@ -100,6 +100,17 @@ export class TileGrid {
     return this.contains(cellX, cellY) ? (this.materials[this.index(cellX, cellY)] ?? null) : null;
   }
 
+  /**
+   * Troca o material de uma célula que já é terreno, sem mexer na colisão:
+   * a Semente Saltitante muda o chão de um lugar para outro (terra vira areia,
+   * areia vira gelo). Célula vazia continua vazia.
+   */
+  setMaterial(cellX: number, cellY: number, material: TerrainMaterial): void {
+    if (this.materialAt(cellX, cellY) !== null) {
+      this.materials[this.index(cellX, cellY)] = material;
+    }
+  }
+
   isSolidCell(cellX: number, cellY: number): boolean {
     return this.collisionAt(cellX, cellY) === COLLISION.solid;
   }

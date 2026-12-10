@@ -60,6 +60,17 @@ describe('Entrada do Jogador 2 do Pedro Maker', () => {
     expect(input.read()).toEqual(jasmine.objectContaining({ right: true, jumpHeld: false, pausePressed: false }));
   });
 
+  it('a seta para baixo e o direcional para baixo agacham', () => {
+    press(PARTNER_KEYS.crouch);
+
+    expect(input.read().crouch).toBeTrue();
+
+    press(PARTNER_KEYS.crouch, 'keyup');
+    pads = [fakePad([0, 0, 0, 0], [13])];
+
+    expect(input.read().crouch).toBeTrue();
+  });
+
   it('o analógico empurrado até a ponta corre', () => {
     pads = [fakePad([1, 0, 0, 0])];
 
@@ -94,7 +105,7 @@ describe('Entrada do Jogador 3 do Pedro Maker', () => {
 });
 
 describe('Teclado do Jogador 1 do Pedro Maker', () => {
-  const virtual = (): VirtualInputState => ({ left: false, right: false, run: false, jump: false, action: false });
+  const virtual = (): VirtualInputState => ({ left: false, right: false, run: false, jump: false, action: false, crouch: false });
 
   it('sozinho, as setas e o W A S D andam', () => {
     const input = new PlayerInput(virtual(), window);
@@ -104,6 +115,42 @@ describe('Teclado do Jogador 1 do Pedro Maker', () => {
     expect(input.read().right).toBeTrue();
 
     press('ArrowRight', 'keyup');
+    input.dispose();
+  });
+
+  it('sozinho, o S e a seta para baixo agacham enquanto estiverem apertados', () => {
+    const input = new PlayerInput(virtual(), window);
+
+    for (const code of ['KeyS', 'ArrowDown']) {
+      press(code);
+      expect(input.read().crouch).withContext(code).toBeTrue();
+      press(code, 'keyup');
+      expect(input.read().crouch).withContext(`${code} solto`).toBeFalse();
+    }
+
+    input.dispose();
+  });
+
+  it('o botão de agachar da tela de toque também agacha', () => {
+    const state = virtual();
+    const input = new PlayerInput(state, window);
+
+    state.crouch = true;
+
+    expect(input.read().crouch).toBeTrue();
+    input.dispose();
+  });
+
+  it('em turma, a seta para baixo é do Jogador 2 e o Jogador 1 agacha com S', () => {
+    const input = new PlayerInput(virtual(), window, 'left-side');
+
+    press('ArrowDown');
+    expect(input.read().crouch).toBeFalse();
+    press('ArrowDown', 'keyup');
+
+    press('KeyS');
+    expect(input.read().crouch).toBeTrue();
+    press('KeyS', 'keyup');
     input.dispose();
   });
 

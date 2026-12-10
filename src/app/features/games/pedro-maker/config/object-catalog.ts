@@ -386,13 +386,15 @@ const POWER_UP_SURPRISE_PIECES: readonly EditorPiece[] = SURPRISE_POWER_UPS.map(
 
 /**
  * Canos mágicos em pares de A a H: entrar num leva ao outro cano da mesma
- * letra, e cada letra tem a sua cara (vermelho, azul, deitado...).
+ * letra, e cada letra tem a sua cara (vermelho, azul, deitado...). No nome
+ * fica só a palavra "Cano" e a cara, como o Pedro pediu: a letra continua no
+ * par (`properties.pair`), para as fases salvas abrirem iguais.
  */
 const WARP_PIPE_PIECES: readonly EditorPiece[] = WARP_PIPE_PAIRS.map((pair): EditorPiece => ({
   id: `warp-pipe-${pair.toLowerCase()}`,
   category: 'portais',
   type: 'warp-pipe',
-  label: `Cano ${pair} ${WARP_PIPE_LOOKS[pair].label}`,
+  label: `Cano ${WARP_PIPE_LOOKS[pair].label}`,
   properties: { pair },
   color: 'green',
 }));

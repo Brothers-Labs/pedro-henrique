@@ -106,7 +106,7 @@ export class MakerGameHost {
   private readonly timers = new Set<ReturnType<typeof setTimeout>>();
 
   /** Estado dos botões de toque, lido pelo motor a cada quadro. */
-  protected readonly virtualInput: VirtualInputState = { left: false, right: false, run: false, jump: false, action: false };
+  protected readonly virtualInput: VirtualInputState = { left: false, right: false, run: false, jump: false, action: false, crouch: false };
 
   protected readonly phase = signal<HostPhase>('loading');
   protected readonly loadingProgress = signal(0);
@@ -118,7 +118,7 @@ export class MakerGameHost {
     coins: 0,
     crystalsFound: 0,
     crystalsTotal: 0,
-    flowerCoins: 0,
+    coinFraction: 0,
     hasShield: false,
     keys: 0,
   });

@@ -147,7 +147,7 @@ export function coinValue(kind: CollectibleKind): number {
     return giantCoinValue(kind);
   }
 
-  // A Moeda Flor tem contador próprio: não entra na meta das moedas comuns nem no ímã.
+  // A Moeda Flor soma em décimos, por um caminho próprio: fica fora da meta das estrelas e do ímã.
   if (isFlowerCoinType(kind)) {
     return 0;
   }

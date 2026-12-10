@@ -29,18 +29,18 @@ describe('canos mágicos de A a H', () => {
     expect(warpPipeLook('toString')).toBe(warpPipeLook('A'));
   });
 
-  it('põe os oito canos no editor, com a letra e a cara no nome', () => {
+  it('põe os oito canos no editor, só com a palavra Cano e a cara no nome, sem a letra', () => {
     const pipes = EDITOR_PIECES.filter((piece) => piece.type === 'warp-pipe');
 
     expect(pipes.map((piece) => piece.label)).toEqual([
-      'Cano A normal',
-      'Cano B de cabeça pra baixo',
-      'Cano C vermelho',
-      'Cano D azul',
-      'Cano E amarelo',
-      'Cano F transparente',
-      'Cano G virado para a direita',
-      'Cano H virado para a esquerda',
+      'Cano normal',
+      'Cano de cabeça pra baixo',
+      'Cano vermelho',
+      'Cano azul',
+      'Cano amarelo',
+      'Cano transparente',
+      'Cano virado para a direita',
+      'Cano virado para a esquerda',
     ]);
     expect(pipes.map((piece) => piece.properties?.pair)).toEqual([...WARP_PIPE_PAIRS]);
   });

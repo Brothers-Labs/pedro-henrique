@@ -1,14 +1,15 @@
 import { IDLE_INPUT, type InputSnapshot } from './input-snapshot';
 
 /**
- * Teclas do Jogador 2 no lado direito do teclado: as setas andam e pulam, o
- * Shift da direita corre e o Enter é o botão de ação. O Jogador 1 fica com
+ * Teclas do Jogador 2 no lado direito do teclado: as setas andam, pulam e
+ * agacham, o Shift da direita corre e o Enter é o botão de ação. O Jogador 1 fica com
  * A, D, W e o espaço, do outro lado.
  */
 export const PARTNER_KEYS = {
   left: 'ArrowLeft',
   right: 'ArrowRight',
   jump: 'ArrowUp',
+  crouch: 'ArrowDown',
   run: 'ShiftRight',
   action: 'Enter',
 } as const;
@@ -16,7 +17,7 @@ export const PARTNER_KEYS = {
 const PARTNER_CODES: ReadonlySet<string> = new Set(Object.values(PARTNER_KEYS));
 
 /** Botões do controle no mapa padrão do navegador (Xbox: A, B, X, Y, Start e o direcional). */
-const PAD = { jump: 0, jumpAlt: 1, run: 2, action: 3, pause: 9, left: 14, right: 15 } as const;
+const PAD = { jump: 0, jumpAlt: 1, run: 2, action: 3, pause: 9, down: 13, left: 14, right: 15 } as const;
 
 /** Analógico com folga no meio: controle velho não anda sozinho. */
 const DEAD_ZONE = 0.3;
@@ -113,6 +114,7 @@ export class PartnerInput {
       right: this.isDown(PARTNER_KEYS.right) || isPressed(pad, PAD.right) || stick > 0,
       run: this.isDown(PARTNER_KEYS.run) || isPressed(pad, PAD.run) || Math.abs(stick) >= RUN_TILT,
       jumpHeld,
+      crouch: this.isDown(PARTNER_KEYS.crouch) || isPressed(pad, PAD.down),
       jumpPressed: jumpHeld && !this.wasJumpHeld,
       actionPressed: actionHeld && !this.wasActionHeld,
       pausePressed: pauseHeld && !this.wasPauseHeld,

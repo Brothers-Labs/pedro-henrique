@@ -45,8 +45,8 @@ export interface HudState {
   readonly coins: number;
   readonly crystalsFound: number;
   readonly crystalsTotal: number;
-  /** Moedas Flor pegas na fase, somadas pelo valor de cada tamanho; contam à parte das comuns. */
-  readonly flowerCoins: number;
+  /** Décimo de moeda além das moedas inteiras (de 0 a 9), vindo das Moedas Flor pequenas. */
+  readonly coinFraction: number;
   readonly hasShield: boolean;
   /** Chaves no bolso, para as portas com cadeado. */
   readonly keys: number;
@@ -100,6 +100,7 @@ export interface VirtualInputState {
   run: boolean;
   jump: boolean;
   action: boolean;
+  crouch: boolean;
 }
 
 export interface GameLaunchOptions {
