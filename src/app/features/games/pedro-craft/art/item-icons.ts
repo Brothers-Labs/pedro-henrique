@@ -120,7 +120,7 @@ const SPRITES: Readonly<Record<IconShape, (brush: SpriteBrush, colors: readonly 
     brush.rect(11, 10, 2, 4, color);
     brush.line(5, 3, 5, 6, shine ?? lighten(color, 0.35), 1);
   },
-  /** A bolinha das criaturas (Verity, Falsity, Cruelty, Lovity): corpo, bochecha e boca nas cores dela. */
+  /** A bolinha das criaturas (Verity, Falsity, Cruelty, Lovity, Curiosity, Negativity): corpo, bochecha e boca nas cores dela. */
   blob: (brush, [skin, cheek, mouth]) => {
     const body = skin ?? '#ffc23a';
 

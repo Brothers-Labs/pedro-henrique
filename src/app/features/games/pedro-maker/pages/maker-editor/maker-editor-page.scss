@@ -79,13 +79,17 @@ $side-layout: '(min-width: #{$breakpoint-lg}), #{$short-landscape}';
 
 .toolbar__title {
   flex-shrink: 0;
-  margin-right: auto;
   font-size: var(--text-lg);
   color: #ffffff;
 
   @include until($breakpoint-lg) {
     @include visually-hidden;
   }
+}
+
+/* Os Atalhos ficam colados ao título; o resto da barra vai para a direita. */
+.toolbar__shortcuts {
+  margin-right: auto;
 }
 
 .toolbar__field {
@@ -357,6 +361,57 @@ $side-layout: '(min-width: #{$breakpoint-lg}), #{$short-landscape}';
   transform: translateX(-50%);
   color: maker.$ink;
   font-weight: 700;
+}
+
+.shortcuts {
+  position: fixed;
+  top: calc(4.5rem + var(--safe-top));
+  left: 50%;
+  z-index: 1001;
+  display: grid;
+  gap: 0.6rem;
+  width: min(26rem, 92vw);
+  padding: 0.8rem 1rem;
+  border: 3px solid maker.$ink;
+  border-radius: 1rem;
+  transform: translateX(-50%);
+  background: #ffffff;
+  color: maker.$ink;
+  box-shadow: 0 6px 0 rgb(42 35 80 / 35%);
+}
+
+.shortcuts__title {
+  margin: 0;
+  font-size: var(--text-md);
+}
+
+.shortcuts__list {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0;
+}
+
+.shortcuts__row {
+  display: grid;
+  grid-template-columns: 9.5rem 1fr;
+  align-items: center;
+  gap: 0.5rem;
+
+  dd {
+    margin: 0;
+    font-size: var(--text-sm);
+  }
+
+  kbd {
+    padding: 0.1rem 0.4rem;
+    border: 2px solid maker.$ink;
+    border-radius: 0.4rem;
+    background: #fff0c9;
+    font-family: inherit;
+    font-size: var(--text-xs);
+    font-weight: 800;
+    white-space: nowrap;
+  }
 }
 
 .problems {

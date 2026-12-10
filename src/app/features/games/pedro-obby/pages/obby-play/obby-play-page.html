@@ -1,0 +1,110 @@
+<canvas
+  #canvas
+  class="stage"
+  tabindex="0"
+  role="img"
+  aria-label="Obby do Pedro: plataformas, lava, bandeiras e a chegada"
+  (pointerdown)="focusGame()"
+></canvas>
+
+<div #tag class="tag" aria-hidden="true">
+  @if (bubble(); as message) {
+    <p class="tag__bubble">{{ message.text }}</p>
+  }
+  <p class="tag__name">{{ character.name }}</p>
+</div>
+
+<div class="hud">
+  <ul class="hud__list" aria-label="Painel da partida">
+    <li class="hud__pill"><span aria-hidden="true">🪙</span> {{ hud().coins }} <span class="visually-hidden">Pedrocoins pegas</span></li>
+    <li class="hud__pill"><span aria-hidden="true">🚩</span> Etapa {{ hud().stage }}/{{ stageCount }}</li>
+    <li class="hud__pill"><span aria-hidden="true">⏱️</span> <span class="visually-hidden">Tempo:</span> {{ hud().time }}</li>
+  </ul>
+
+  <div class="hud__buttons">
+    <button type="button" class="hud__button" (click)="openChat()"><span aria-hidden="true">💬</span> Falar</button>
+    <button type="button" class="hud__button" aria-label="Pausar" (click)="pause()">⏸</button>
+  </div>
+</div>
+
+<section class="chat" aria-label="Chat">
+  <ol class="chat__log" aria-label="Conversa" aria-live="polite">
+    @for (message of chatLog(); track message.id) {
+      <li class="chat__line"><strong>{{ message.author }}:</strong> {{ message.text }}</li>
+    }
+  </ol>
+
+  @if (isChatOpen()) {
+    <form class="chat__form" (submit)="sendChat($event)">
+      <label class="visually-hidden" for="obby-chat-input">Escreva para falar no chat</label>
+      <input
+        #chatInput
+        id="obby-chat-input"
+        class="chat__input"
+        type="text"
+        autocomplete="off"
+        enterkeyhint="send"
+        [maxLength]="chatMaxLength"
+        [value]="chatDraft()"
+        (input)="updateDraft($event)"
+        (keydown.escape)="closeChat()"
+        placeholder="Fale qualquer coisa…"
+      />
+      <button type="submit" class="chat__send">Enviar</button>
+    </form>
+  }
+</section>
+
+@if (flash(); as text) {
+  <p class="flash" aria-live="assertive">{{ text }}</p>
+}
+
+@if (isTouch) {
+  <app-pedrere-touch-controls [state]="controls" layout="plataforma" />
+} @else {
+  <p class="hint">Clique no jogo · ← → andar · Espaço pular · Letras de Q a W: falar no chat · Esc pausar</p>
+}
+
+@if (phase() === 'pausado') {
+  <div class="overlay" role="dialog" aria-modal="true" aria-labelledby="obby-pause-title">
+    <div class="overlay__panel">
+      <h2 id="obby-pause-title" class="overlay__title">Pausado</h2>
+      <button type="button" class="overlay__button" data-tone="green" (click)="resume()">
+        <span aria-hidden="true">▶</span> Continuar
+      </button>
+      <button type="button" class="overlay__button" data-tone="orange" (click)="exit()">
+        <span aria-hidden="true">🚪</span> Sair
+      </button>
+    </div>
+  </div>
+}
+
+@if (phase() === 'chegou') {
+  <div class="overlay" role="dialog" aria-modal="true" aria-labelledby="obby-finish-title">
+    <div class="overlay__panel">
+      <h2 id="obby-finish-title" class="overlay__title">Você chegou!</h2>
+      <p class="overlay__text">
+        Tempo: {{ finishTime() }} · Moedas pegas: {{ hud().coins }} · Prêmio da chegada: +{{ finishReward }} Pedrocoins
+      </p>
+      <button type="button" class="overlay__button" data-tone="green" (click)="playAgain()">
+        <span aria-hidden="true">🔁</span> Testar de novo
+      </button>
+      <a class="overlay__button" data-tone="purple" routerLink="/jogos/pedro-obby/loja">
+        <span aria-hidden="true">🛍️</span> Ir à loja
+      </a>
+      <button type="button" class="overlay__button" data-tone="orange" (click)="exit()">
+        <span aria-hidden="true">🧱</span> Voltar ao obby
+      </button>
+    </div>
+  </div>
+}
+
+@if (phase() === 'erro') {
+  <div class="overlay" role="alertdialog" aria-modal="true" aria-labelledby="obby-error-title">
+    <div class="overlay__panel">
+      <h2 id="obby-error-title" class="overlay__title">Ops!</h2>
+      <p class="overlay__text">Não conseguimos abrir o obby neste aparelho.</p>
+      <button type="button" class="overlay__button" (click)="exit()">Voltar</button>
+    </div>
+  </div>
+}

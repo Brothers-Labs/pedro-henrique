@@ -498,8 +498,8 @@ describe('Conteúdo do PedroCraft', () => {
       ]);
     });
 
-    it('Verity, Falsity, Cruelty e Lovity têm item na mochila do Criativo, que não sai de receita nem de drop', () => {
-      const dolls = ['verity', 'falsity', 'cruelty', 'lovity'];
+    it('Verity, Falsity, Cruelty, Lovity, Curiosity e Negativity têm item na mochila do Criativo, que não sai de receita nem de drop', () => {
+      const dolls = ['verity', 'falsity', 'cruelty', 'lovity', 'curiosity', 'negativity'];
       const obtainable = new Set([
         ...content.recipes.crafting.map((recipe) => recipe.output.item),
         ...content.lootTables.flatMap((table) => table.entries.map((entry) => entry.item)),
@@ -531,6 +531,39 @@ describe('Conteúdo do PedroCraft', () => {
         ['Cruelty', 'hostile', 'night', 'cruelty'],
       ]);
       expect(dolls.every((doll) => doll?.drops === doll?.id && content.lootTables.some((table) => table.id === doll?.drops))).toBeTrue();
+    });
+
+    it('Curiosity é a amiga verde do dia; Negativity, a inimiga preta igual a netherite, da noite', () => {
+      const dolls = ['curiosity', 'negativity'].map((id) => content.creatures.find((creature) => creature.id === id));
+      const netherite = content.blocks.find((block) => block.id === 'netherite-block');
+
+      expect(dolls.map((doll) => [doll?.name, doll?.temperament, doll?.spawn?.period, doll?.model])).toEqual([
+        ['Curiosity', 'passive', 'day', 'curiosity'],
+        ['Negativity', 'hostile', 'night', 'negativity'],
+      ]);
+      expect(dolls[0]?.colors[0]).withContext('a Curiosity é verde').toBe('#4caf50');
+      expect(dolls[1]?.colors[0]).withContext('a Negativity tem a cor da netherite').toBe(netherite?.textures.side.colors[0]);
+      expect(dolls.every((doll) => doll?.drops === doll?.id && content.lootTables.some((table) => table.id === doll?.drops))).toBeTrue();
+    });
+
+    it('o Lugar do Verity é um tapete de bolinhas que sai de lã e flores e volta ao ser quebrado', () => {
+      const place = content.blocks.find((block) => block.id === 'verity-place');
+      const recipe = content.recipes.crafting.find((candidate) => candidate.output.item === 'verity-place');
+      const loot = content.lootTables.find((table) => table.id === place?.drops);
+
+      expect(place?.shape).toBe('carpet');
+      expect(place?.textures.top.detail).toBe('dots');
+      expect(place?.textures.top.colors.length).withContext('fundo, moldura, faixa, beirada e as bolinhas').toBeGreaterThan(4);
+      expect(recipe?.station).toBe('hand');
+      expect(recipe ? recipeRequirements(recipe) : []).toEqual(
+        jasmine.arrayWithExactContents([
+          { item: 'wool', count: 2 },
+          { item: 'flower-yellow', count: 1 },
+          { item: 'flower-red', count: 1 },
+        ]),
+      );
+      expect(loot?.entries.map((entry) => entry.item)).toEqual(['verity-place']);
+      expect(content.items.find((item) => item.id === 'verity-place')?.places).toBe('verity-place');
     });
 
     it('Obesity e Squareity são bonecos amigos do dia; Pointy atira flechas à noite', () => {

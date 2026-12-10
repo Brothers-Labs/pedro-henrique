@@ -19,7 +19,9 @@ export type VisualEvent =
   | { readonly type: 'shake'; readonly intensity: ShakeIntensity }
   | { readonly type: 'flash' }
   /** Moedas que saltam de um bloco surpresa e somem no ar. */
-  | { readonly type: 'coin-fountain'; readonly x: number; readonly y: number; readonly count: number };
+  | { readonly type: 'coin-fountain'; readonly x: number; readonly y: number; readonly count: number }
+  /** O chão destas colunas mudou de material (a Semente Saltitante): a tela redesenha esse pedaço. */
+  | { readonly type: 'terrain-changed'; readonly fromCellX: number; readonly toCellX: number };
 
 /** Fila de efeitos de um quadro: a simulação escreve, a tela esvazia. */
 export class VisualEventQueue {
@@ -43,6 +45,10 @@ export class VisualEventQueue {
 
   coinFountain(x: number, y: number, count: number): void {
     this.events.push({ type: 'coin-fountain', x, y, count });
+  }
+
+  terrainChanged(fromCellX: number, toCellX: number): void {
+    this.events.push({ type: 'terrain-changed', fromCellX, toCellX });
   }
 
   /** Entrega tudo o que se acumulou e recomeça vazia. */

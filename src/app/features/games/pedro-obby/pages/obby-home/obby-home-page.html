@@ -1,0 +1,33 @@
+<section class="home" aria-labelledby="obby-home-title">
+  <div class="home__hero">
+    <app-obby-avatar class="home__avatar" [look]="character().look" />
+    <div class="home__intro">
+      <h2 id="obby-home-title" class="home__title">{{ course.name }}</h2>
+      <p class="home__text">
+        Quatro etapas, três bandeiras e {{ coinCount }} moedas no caminho. Cada moeda vale 1 Pedrocoin, e chegar ao fim
+        vale mais {{ finishReward }}.
+      </p>
+      <a class="home__play" routerLink="/jogos/pedro-obby/testar">
+        <span aria-hidden="true">▶</span> Testar com {{ character().name }}
+      </a>
+    </div>
+  </div>
+
+  <ol class="home__stages" aria-label="Etapas do obby">
+    @for (stage of course.stages; track stage.name; let index = $index) {
+      <li class="home__stage">
+        <span class="home__stage-emoji" aria-hidden="true">{{ stage.emoji }}</span>
+        <h3 class="home__stage-name">{{ index + 1 }}. {{ stage.name }}</h3>
+        <p class="home__stage-text">{{ stage.description }}</p>
+      </li>
+    }
+  </ol>
+
+  <p class="home__record">
+    @if (bestTime(); as time) {
+      <span aria-hidden="true">⏱️</span> Melhor tempo: {{ time }} · Chegadas: {{ finishes() }}
+    } @else {
+      <span aria-hidden="true">🏁</span> Você ainda não chegou ao fim. Será que consegue?
+    }
+  </p>
+</section>

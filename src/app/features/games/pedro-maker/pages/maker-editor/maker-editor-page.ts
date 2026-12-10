@@ -44,6 +44,14 @@ import {
   MAX_EDITOR_ZOOM,
   MIN_EDITOR_ZOOM,
 } from '../../editor/editor-canvas/editor-canvas';
+import {
+  type ClipboardSlot,
+  clipboardSlotOf,
+  copyToClipboard,
+  EMPTY_CLIPBOARD,
+  type EditorClipboard,
+  pasteFromClipboard,
+} from '../../editor/editor-clipboard';
 import { clearEditorDraft, loadEditorDraft, saveEditorDraft } from '../../editor/editor-draft';
 import { EditorMinimap } from '../../editor/editor-minimap/editor-minimap';
 import {
@@ -204,6 +212,30 @@ const FINAL_COUNT_CHOICES: readonly FinalCountChoice[] = [
   { count: 2, emoji: '🏁🏁', label: '2 finais' },
 ];
 
+/** Uma linha da ajuda de atalhos: as teclas e o que elas fazem. */
+interface EditorShortcut {
+  readonly keys: string;
+  readonly action: string;
+}
+
+/** A ajuda "Atalhos", ao lado de "Criar minha fase": o que cada tecla faz no editor e no jogo. */
+const EDITOR_SHORTCUTS: readonly EditorShortcut[] = [
+  { keys: 'Ctrl + C', action: 'Copiar o recurso selecionado' },
+  { keys: 'Ctrl + V', action: 'Colar o recurso onde está o mouse' },
+  { keys: 'Ctrl + Shift + C', action: 'Copiar o personagem selecionado' },
+  { keys: 'Ctrl + Shift + V', action: 'Colar o personagem onde está o mouse' },
+  { keys: 'Ctrl + Z', action: 'Desfazer' },
+  { keys: 'Ctrl + Y', action: 'Refazer' },
+  { keys: 'Delete', action: 'Apagar a peça selecionada' },
+  { keys: 'S ou ↓', action: 'Agachar, jogando a fase' },
+];
+
+/** Como cada gaveta da área de cópia aparece nos avisos, com a tecla de copiar e a de colar. */
+const CLIPBOARD_WORDS: Readonly<Record<ClipboardSlot, { readonly name: string; readonly copyKeys: string; readonly pasteKeys: string }>> = {
+  recurso: { name: 'Recurso', copyKeys: 'Ctrl + C', pasteKeys: 'Ctrl + V' },
+  personagem: { name: 'Personagem', copyKeys: 'Ctrl + Shift + C', pasteKeys: 'Ctrl + Shift + V' },
+};
+
 /** Abas da paleta com as peças de final, onde aparecem os botões de quantos finais. */
 const FINAL_CATEGORIES: ReadonlySet<string> = new Set(['portais', 'bandeiras']);
 
@@ -261,6 +293,10 @@ export class MakerEditorPage {
   protected readonly finalCountChoices = FINAL_COUNT_CHOICES;
   protected readonly testBonusHearts = TEST_BONUS_HEARTS;
   protected readonly rangeLimits = RANGE_LIMITS;
+  protected readonly shortcuts = EDITOR_SHORTCUTS;
+  protected readonly isShortcutsOpen = signal(false);
+  /** O recurso e o personagem copiados, cada um na sua gaveta; só valem enquanto o editor está aberto. */
+  private clipboard: EditorClipboard = EMPTY_CLIPBOARD;
 
   protected readonly history = signal<EditorHistory>(createHistory(this.newLevel()));
   /** Traço em andamento: só vira histórico quando o dedo sai da tela. */
@@ -859,7 +895,16 @@ export class MakerEditorPage {
     const isShortcut = event.ctrlKey || event.metaKey;
     const key = event.key.toLowerCase();
 
-    if (isShortcut && key === 'z' && !event.shiftKey) {
+    if (isShortcut && (key === 'c' || key === 'v')) {
+      event.preventDefault();
+      const slot: ClipboardSlot = event.shiftKey ? 'personagem' : 'recurso';
+
+      if (key === 'c') {
+        this.copyPiece(slot);
+      } else {
+        this.pastePiece(slot);
+      }
+    } else if (isShortcut && key === 'z' && !event.shiftKey) {
       event.preventDefault();
       this.undo();
     } else if (isShortcut && (key === 'y' || (key === 'z' && event.shiftKey))) {
@@ -869,6 +914,63 @@ export class MakerEditorPage {
       event.preventDefault();
       this.removeSelected();
     }
+  }
+
+  protected toggleShortcuts(): void {
+    this.isShortcutsOpen.update((isOpen) => !isOpen);
+  }
+
+  /* Copiar e colar ----------------------------------------------------------------------- */
+
+  /** Ctrl+C guarda o recurso e Ctrl+Shift+C o personagem da peça selecionada (ou da que está sob o mouse). */
+  private copyPiece(slot: ClipboardSlot): void {
+    const cell = this.selected() ?? this.canvas()?.hoveredCell ?? null;
+    const object = cell ? objectAt(this.level(), cell.x, cell.y) : undefined;
+    const words = CLIPBOARD_WORDS[slot];
+
+    if (!object) {
+      this.showNotice(`Selecione uma peça da fase e aperte ${words.copyKeys} para copiar.`);
+      return;
+    }
+
+    if (isRetiredPiece(object)) {
+      this.showNotice(`🚫 ${editorPieceLabel(object)} saiu do editor: não dá para copiar.`);
+      return;
+    }
+
+    const objectSlot = clipboardSlotOf(object);
+
+    if (objectSlot !== slot) {
+      const other = CLIPBOARD_WORDS[objectSlot];
+
+      this.showNotice(`${editorPieceLabel(object)} é um ${other.name.toLowerCase()}: copie com ${other.copyKeys}.`);
+      return;
+    }
+
+    this.clipboard = copyToClipboard(this.clipboard, object);
+    this.showNotice(`📋 ${words.name} copiado: ${editorPieceLabel(object)}. Cole com ${words.pasteKeys}.`);
+  }
+
+  /** Ctrl+V cola o recurso e Ctrl+Shift+V o personagem na célula sob o mouse (ou na selecionada). */
+  private pastePiece(slot: ClipboardSlot): void {
+    const copied = this.clipboard[slot];
+    const words = CLIPBOARD_WORDS[slot];
+
+    if (!copied) {
+      this.showNotice(`Nenhum ${words.name.toLowerCase()} copiado ainda: use ${words.copyKeys} antes.`);
+      return;
+    }
+
+    const cell = this.canvas()?.hoveredCell ?? this.selected();
+
+    if (!cell) {
+      this.showNotice('Aponte com o mouse o lugar da fase onde colar.');
+      return;
+    }
+
+    this.apply(pasteFromClipboard(this.level(), this.clipboard, slot, cell, createId('peca')));
+    this.audio.play('button');
+    this.showNotice(`📋 Pronto! ${editorPieceLabel(copied)} na fase.`);
   }
 
   /* Auxiliares --------------------------------------------------------------------------- */

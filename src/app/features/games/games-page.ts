@@ -16,6 +16,7 @@ import { FlashLauncherCard } from './pedro-flash/components/flash-launcher-card/
 import { KartLauncherCard } from './pedro-kart/components/kart-launcher-card/kart-launcher-card';
 import { MakerLauncherCard } from './pedro-maker/components/maker-launcher-card/maker-launcher-card';
 import { HarborLauncherCard } from './pedro-harbor/components/harbor-launcher-card/harbor-launcher-card';
+import { ObbyLauncherCard } from './pedro-obby/components/obby-launcher-card/obby-launcher-card';
 import { PedrereLauncherCard } from './pedro-pedrere/components/pedrere-launcher-card/pedrere-launcher-card';
 import { SprunksLauncherCard } from './pedro-sprunks/components/sprunks-launcher-card/sprunks-launcher-card';
 import { PetCelebrations } from '../pet/pet-celebrations/pet-celebrations';
@@ -65,6 +66,7 @@ const SCORE_FORMAT = new Intl.NumberFormat('pt-BR');
     SprunksLauncherCard,
     PedrereLauncherCard,
     HarborLauncherCard,
+    ObbyLauncherCard,
   ],
   templateUrl: './games-page.html',
   styleUrl: './games-page.scss',

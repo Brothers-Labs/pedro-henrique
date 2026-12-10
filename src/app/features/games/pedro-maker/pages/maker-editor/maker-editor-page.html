@@ -5,6 +5,17 @@
     <div class="toolbar__scroll">
       <h1 class="toolbar__title"><span aria-hidden="true">🛠️</span> Criar minha fase</h1>
 
+      <button
+        type="button"
+        class="tool toolbar__shortcuts"
+        [class.tool--active]="isShortcutsOpen()"
+        [attr.aria-expanded]="isShortcutsOpen()"
+        aria-controls="editor-shortcuts"
+        (click)="toggleShortcuts()"
+      >
+        <span aria-hidden="true">⌨️</span> <span class="tool__label">Atalhos</span>
+      </button>
+
       <label class="toolbar__field">
         <span class="visually-hidden">Nome da fase</span>
         <input
@@ -348,6 +359,21 @@
         }
       </ul>
     </div>
+  }
+
+  @if (isShortcutsOpen()) {
+    <section id="editor-shortcuts" class="shortcuts" aria-labelledby="editor-shortcuts-title">
+      <h2 id="editor-shortcuts-title" class="shortcuts__title"><span aria-hidden="true">⌨️</span> Atalhos do teclado</h2>
+      <dl class="shortcuts__list">
+        @for (shortcut of shortcuts; track shortcut.keys) {
+          <div class="shortcuts__row">
+            <dt><kbd>{{ shortcut.keys }}</kbd></dt>
+            <dd>{{ shortcut.action }}</dd>
+          </div>
+        }
+      </dl>
+      <button type="button" class="tool" (click)="toggleShortcuts()">Fechar</button>
+    </section>
   }
 
   @if (notice(); as message) {

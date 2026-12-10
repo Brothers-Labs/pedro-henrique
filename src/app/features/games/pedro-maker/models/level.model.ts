@@ -351,21 +351,31 @@ export function formatCoinValue(value: number): string {
 }
 
 /**
- * Moedas Flor: roxas, com uma flor estampada, em três tamanhos. Contam à
- * parte das moedas comuns, num contador próprio, e cada tamanho vale mais.
+ * Moedas Flor: roxas, com uma flor estampada, em três tamanhos. Somam no
+ * mesmo contador das moedas comuns: a pequena vale 0,1, a média 1 e a grande
+ * 10. O valor fica em décimos inteiros para a soma de muitas pequenas não
+ * acumular erro de arredondamento.
  */
-export const FLOWER_COIN_VALUES = {
+export const FLOWER_COIN_TENTHS = {
   'flower-coin-small': 1,
   'flower-coin-medium': 10,
-  'flower-coin-large': 50,
+  'flower-coin-large': 100,
 } as const;
 
-export type FlowerCoinType = keyof typeof FLOWER_COIN_VALUES;
+export type FlowerCoinType = keyof typeof FLOWER_COIN_TENTHS;
 
-export const FLOWER_COIN_TYPES = Object.keys(FLOWER_COIN_VALUES) as readonly FlowerCoinType[];
+export const FLOWER_COIN_TYPES = Object.keys(FLOWER_COIN_TENTHS) as readonly FlowerCoinType[];
 
 export function isFlowerCoinType(type: string): type is FlowerCoinType {
-  return Object.hasOwn(FLOWER_COIN_VALUES, type);
+  return Object.hasOwn(FLOWER_COIN_TENTHS, type);
+}
+
+/** Décimos de moeda escritos como a criança lê no placar: 123 vira "12,3", e 120 vira "12". */
+export function formatCoinTenths(tenths: number): string {
+  const whole = Math.floor(tenths / 10);
+  const fraction = tenths % 10;
+
+  return fraction === 0 ? String(whole) : `${whole},${fraction}`;
 }
 
 /**
@@ -373,7 +383,8 @@ export function isFlowerCoinType(type: string): type is FlowerCoinType {
  * Gigantesca (`mega-coin`) ocupa dois blocos e, pega, estoura numa chuva de
  * moedas de verdade, que o herói sai catando. A Semente Saltitante
  * (`jumping-seed`) foge pulando para outro lugar nas duas primeiras vezes que
- * o herói encosta e, na terceira, deixa pegar e dá moedas.
+ * o herói encosta e, na terceira, deixa pegar, dá moedas e transforma o chão
+ * ao lado do herói.
  */
 export type ItemType =
   | 'coin'

@@ -1,0 +1,143 @@
+@use 'mixins' as *;
+@use '../../../pedro-maker/maker' as maker;
+@use '../../obby' as obby;
+
+.create {
+  display: grid;
+  gap: var(--space-4);
+
+  @include from($breakpoint-md) {
+    grid-template-columns: minmax(14rem, 18rem) 1fr;
+    align-items: start;
+  }
+}
+
+.create__preview {
+  @include obby.panel;
+
+  display: grid;
+  gap: var(--space-2);
+  justify-items: center;
+
+  @include from($breakpoint-md) {
+    position: sticky;
+    top: calc(var(--header-height) + var(--space-3));
+  }
+}
+
+.create__title {
+  @include obby.section-title;
+}
+
+.create__avatar {
+  --avatar-size: 9rem;
+}
+
+.create__name-tag {
+  margin: 0;
+  padding: 0.1rem 0.7rem;
+  border-radius: var(--radius-pill);
+  background: rgb(42 35 80 / 80%);
+  color: #ffffff;
+  font-weight: 800;
+}
+
+.create__label {
+  justify-self: start;
+  font-weight: 800;
+}
+
+.create__input {
+  inline-size: 100%;
+  min-block-size: 2.75rem;
+  padding-inline: var(--space-3);
+  border: 3px solid obby.$ink;
+  border-radius: var(--radius-md, 0.75rem);
+  font: inherit;
+  font-weight: 700;
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+}
+
+.create__save {
+  @include maker.game-button;
+
+  & {
+    --tone: #5ccf6b;
+    --tone-dark: #36a046;
+
+    inline-size: 100%;
+  }
+}
+
+.create__parts {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.create__part {
+  @include obby.panel;
+
+  margin: 0;
+}
+
+.create__legend {
+  @include obby.section-title;
+
+  float: left;
+  inline-size: 100%;
+  margin-block-end: var(--space-2);
+  font-size: var(--text-lg);
+}
+
+.create__choices {
+  clear: both;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.create__choice {
+  @include touch-target(2.75rem);
+
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0.35rem 0.8rem;
+  border: 3px solid obby.$ink;
+  border-radius: var(--radius-pill);
+  background: #ffffff;
+  color: obby.$ink;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+
+  &[aria-pressed='true'] {
+    background: #ffcf3f;
+    box-shadow: 0 0 0 3px #ffffff, 0 0 0 6px obby.$purple;
+  }
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+}
+
+.create__choice--locked {
+  opacity: 0.75;
+  border-style: dashed;
+}
+
+.create__swatch {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+  border: 2px solid obby.$ink;
+  border-radius: 4px;
+  background: var(--swatch);
+}
+
+.create__price {
+  font-size: var(--text-sm);
+}

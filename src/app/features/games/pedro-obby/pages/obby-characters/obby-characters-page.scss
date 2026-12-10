@@ -1,0 +1,86 @@
+@use '../../../pedro-maker/maker' as maker;
+@use '../../obby' as obby;
+
+.characters {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.characters__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.characters__title {
+  @include obby.section-title;
+}
+
+.characters__new {
+  @include obby.button;
+}
+
+.characters__list {
+  @include obby.card-grid(11rem);
+}
+
+.characters__card {
+  @include obby.panel;
+
+  display: grid;
+  gap: var(--space-2);
+  justify-items: center;
+  align-content: start;
+  text-align: center;
+}
+
+.characters__card--selected {
+  box-shadow: 0 0 0 4px #ffcf3f, 0 6px 0 rgb(42 35 80 / 35%);
+}
+
+.characters__avatar {
+  --avatar-size: 5.5rem;
+}
+
+.characters__name {
+  @include obby.section-title;
+
+  font-size: var(--text-lg);
+  overflow-wrap: anywhere;
+}
+
+.characters__badge {
+  margin: 0;
+  font-weight: 800;
+  color: obby.$purple;
+}
+
+.characters__play,
+.characters__choose {
+  @include obby.button;
+
+  & {
+    inline-size: 100%;
+  }
+}
+
+.characters__play {
+  & {
+    --tone: #5ccf6b;
+    --tone-dark: #36a046;
+  }
+}
+
+.characters__delete {
+  @include obby.button;
+
+  & {
+    --tone: #ff8a3d;
+    --tone-dark: #d9661c;
+
+    inline-size: 100%;
+    font-size: var(--text-sm);
+  }
+}

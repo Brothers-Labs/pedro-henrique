@@ -54,6 +54,10 @@ export function creatureBoxes(definition: CreatureDefinition, isShorn: boolean):
       return squareity(blobShape(definition), color(0), color(1), color(2));
     case 'pointy':
       return pointy(blobShape(definition), color(0), color(1), color(2));
+    case 'curiosity':
+      return curiosity(blobShape(definition), color(0), color(1), color(2), color(3));
+    case 'negativity':
+      return negativity(blobShape(definition), color(0), color(1));
     case 'maker-hero':
       return makerHero(definition.hero ?? 'pedro', definition.height);
   }
@@ -437,6 +441,64 @@ function pointy(shape: BlobShape, skin: string, spikes: string, mouth: string): 
     ...[-0.15, -0.05, 0.05, 0.15].map((x, index) =>
       faceMark(shape, x * width, mouthY + (index % 2 === 0 ? 0 : width * 0.05), width * 0.1, width * 0.05, mouth),
     ),
+  ];
+}
+
+/**
+ * Curiosity: verde, supertriste e curiosa. As sobrancelhas caem para fora,
+ * uma lágrima escorre, a boca é um bico para baixo e um ponto de interrogação
+ * flutua em cima da cabeça.
+ */
+function curiosity(shape: BlobShape, skin: string, tear: string, mouth: string, question: string): readonly VoxelBox[] {
+  const { width } = shape;
+  const eyeY = bodyY(shape, 0.64);
+  const browY = bodyY(shape, 0.77);
+  const frownY = bodyY(shape, 0.36);
+  const dot = width * 0.1;
+  const questionX = width * 0.3;
+  const questionBottom = shape.feet + shape.bodyHeight + dot;
+
+  return [
+    ...blob(shape, skin),
+    ...dotEyes(shape, eyeY),
+    ...[-1, 1].flatMap((side) => [
+      faceMark(shape, side * width * 0.14, browY + width * 0.03, width * 0.1, width * 0.05, mouth),
+      faceMark(shape, side * width * 0.26, browY, width * 0.1, width * 0.05, mouth),
+    ]),
+    faceMark(shape, width * 0.2, eyeY - width * 0.18, dot * 0.8, width * 0.16, tear),
+    faceMark(shape, 0, frownY + width * 0.04, width * 0.24, width * 0.05, mouth),
+    faceMark(shape, -width * 0.14, frownY, width * 0.06, width * 0.06, mouth),
+    faceMark(shape, width * 0.14, frownY, width * 0.06, width * 0.06, mouth),
+    box(questionX, questionBottom + dot / 2, 0, dot, dot, dot, question),
+    box(questionX, questionBottom + dot * 2, 0, dot, dot * 1.2, dot, question),
+    box(questionX + dot, questionBottom + dot * 3.1, 0, dot, dot * 1.2, dot, question),
+    box(questionX, questionBottom + dot * 4, 0, dot * 1.6, dot, dot, question),
+    box(questionX - dot, questionBottom + dot * 3.4, 0, dot, dot * 0.8, dot, question),
+  ];
+}
+
+/**
+ * Negativity: preta igual a netherite, com o sinal de menos na testa, as
+ * sobrancelhas bravas descendo para o meio e a boca virada para baixo.
+ */
+function negativity(shape: BlobShape, skin: string, marks: string): readonly VoxelBox[] {
+  const { width } = shape;
+  const eyeY = bodyY(shape, 0.58);
+  const browY = bodyY(shape, 0.7);
+  const frownY = bodyY(shape, 0.32);
+
+  return [
+    ...blob(shape, skin),
+    faceMark(shape, 0, bodyY(shape, 0.79), width * 0.3, width * 0.07, marks),
+    ...[-1, 1].flatMap((side) => [
+      box(side * width * 0.2, eyeY, shape.faceZ + 0.005, width * 0.28, width * 0.28, 0.01, EYE),
+      faceMark(shape, side * width * 0.11, browY, width * 0.1, width * 0.05, marks),
+      faceMark(shape, side * width * 0.24, browY + width * 0.04, width * 0.14, width * 0.05, marks),
+    ]),
+    ...dotEyes(shape, eyeY),
+    faceMark(shape, 0, frownY + width * 0.04, width * 0.28, width * 0.06, marks),
+    faceMark(shape, -width * 0.17, frownY, width * 0.06, width * 0.06, marks),
+    faceMark(shape, width * 0.17, frownY, width * 0.06, width * 0.06, marks),
   ];
 }
 

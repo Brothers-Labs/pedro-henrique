@@ -67,6 +67,40 @@ describe('Faces pintadas do PedroCraft', () => {
     expect(new Set(drawings).size).toBe(26);
   });
 
+  describe('lugar do Verity', () => {
+    const BORDER = '#5a3a22';
+    const BAND_COLOR = '#d8b27a';
+    const SCALLOP = '#8a5a32';
+    const DOTS = ['#ff3333', '#8a4dff', '#2fbf71'];
+    const place = (dots: readonly string[]): ((x: number, y: number) => string) =>
+      painted({ pattern: 'panel', colors: ['#f3ece0', BORDER, BAND_COLOR, SCALLOP, ...dots], detail: 'dots', label: null });
+
+    it('pinta a moldura, a faixa larga e a beirada ondulada por dentro', () => {
+      const pixel = place(DOTS);
+
+      expect([pixel(0, 0), pixel(15, 15)]).withContext('a moldura').toEqual([BORDER, BORDER]);
+      expect([pixel(1, 8), pixel(2, 8), pixel(13, 8), pixel(14, 8)]).withContext('a faixa').toEqual([BAND_COLOR, BAND_COLOR, BAND_COLOR, BAND_COLOR]);
+      expect([pixel(3, 3), pixel(5, 3), pixel(12, 5)]).withContext('as ondinhas').toEqual([SCALLOP, SCALLOP, SCALLOP]);
+      expect(pixel(4, 3)).withContext('o vão entre as ondinhas').not.toBe(SCALLOP);
+    });
+
+    it('pinta três fileiras de três bolinhas, repetindo as cores na ordem', () => {
+      const pixel = place(DOTS);
+
+      expect([pixel(4, 4), pixel(7, 4), pixel(10, 4)]).toEqual(DOTS);
+      expect([pixel(5, 5), pixel(8, 8), pixel(11, 11)]).toEqual([DOTS[0], DOTS[1], DOTS[2]]);
+      expect([pixel(4, 7), pixel(4, 10)]).withContext('a segunda e a terceira fileira continuam a lista').toEqual([DOTS[0], DOTS[0]]);
+      expect(pixel(6, 6)).withContext('o meio claro entre as bolinhas').not.toBe(DOTS[0]);
+    });
+
+    it('sem cor de bolinha, o meio fica liso', () => {
+      const pixel = place([]);
+
+      expect([pixel(4, 4), pixel(7, 7)].includes(BAND_COLOR)).toBeFalse();
+      expect([pixel(4, 4), pixel(7, 7)].includes(SCALLOP)).toBeFalse();
+    });
+  });
+
   describe('personagens da Maze Maker', () => {
     const BORDER = '#34344a';
     const BODY = '#e8323c';

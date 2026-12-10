@@ -1,0 +1,61 @@
+.launcher__art--obby {
+  background: linear-gradient(180deg, #c9b8ff 0%, #eae3ff 65%);
+}
+
+.launcher__block {
+  position: absolute;
+  z-index: 1;
+  width: 18%;
+  height: 12%;
+  border: 3px solid var(--border-strong);
+  border-radius: 6px;
+  background: #5ccf6b;
+}
+
+.launcher__block--one {
+  bottom: 30%;
+  left: 8%;
+}
+
+.launcher__block--two {
+  bottom: 44%;
+  left: 38%;
+  background: #3d7be8;
+}
+
+.launcher__block--three {
+  bottom: 30%;
+  right: 10%;
+}
+
+.launcher__trophy {
+  position: absolute;
+  z-index: 1;
+  right: 14%;
+  bottom: 42%;
+  font-size: 2.4rem;
+}
+
+.launcher__chat {
+  position: absolute;
+  z-index: 1;
+  top: 12%;
+  left: 36%;
+  padding: 0.2rem 0.7rem;
+  border: 3px solid var(--border-strong);
+  border-radius: 1rem;
+  background: #ffffff;
+  font-weight: 800;
+}
+
+.launcher__lava {
+  position: absolute;
+  inset: auto 0 0;
+  height: 22%;
+  border-top: 3px solid var(--border-strong);
+  background: linear-gradient(180deg, #ff8a3d 0%, #e8473d 100%);
+}
+
+.launcher__title--obby {
+  color: var(--color-purple);
+}

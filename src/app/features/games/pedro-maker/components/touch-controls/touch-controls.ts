@@ -5,6 +5,9 @@ import { MakerSettingsService } from '../../services/maker-settings.service';
 
 type Direction = 'left' | 'right' | null;
 
+/** Os botões redondos da direita: cada um liga a tecla de mesmo nome no estado do motor. */
+type TouchButton = 'jump' | 'action' | 'crouch';
+
 /**
  * Parte do direcional, a partir do centro, que já conta como "correr".
  *
@@ -21,8 +24,8 @@ const JUMP_VIBRATION_MS = 12;
  *
  * À esquerda, um direcional só: o lado do polegar decide a direção, então dá
  * para passar de ← para → deslizando, sem levantar o dedo; na ponta, o Pedro
- * corre. À direita, PULAR e AÇÃO, grandes o bastante para uma mão de sete anos
- * acertar sem olhar.
+ * corre. À direita, AGACHAR, AÇÃO e PULAR, grandes o bastante para uma mão de
+ * sete anos acertar sem olhar.
  *
  * Os botões escrevem direto no estado compartilhado com o motor, que o lê a
  * cada passo — nenhum evento passa pelo Angular no meio do caminho.
@@ -43,6 +46,13 @@ export class TouchControls {
   protected readonly isRunning = signal(false);
   protected readonly isJumpPressed = signal(false);
   protected readonly isActionPressed = signal(false);
+  protected readonly isCrouchPressed = signal(false);
+
+  private readonly pressedSignals = {
+    jump: this.isJumpPressed,
+    action: this.isActionPressed,
+    crouch: this.isCrouchPressed,
+  } as const satisfies Record<TouchButton, unknown>;
 
   protected pressPad(event: PointerEvent): void {
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
@@ -66,7 +76,7 @@ export class TouchControls {
     this.apply(null, false);
   }
 
-  protected pressButton(event: PointerEvent, button: 'jump' | 'action'): void {
+  protected pressButton(event: PointerEvent, button: TouchButton): void {
     (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
     this.setButton(button, true);
 
@@ -75,7 +85,7 @@ export class TouchControls {
     }
   }
 
-  protected releaseButton(button: 'jump' | 'action'): void {
+  protected releaseButton(button: TouchButton): void {
     this.setButton(button, false);
   }
 
@@ -90,15 +100,8 @@ export class TouchControls {
     this.isRunning.set(running);
   }
 
-  private setButton(button: 'jump' | 'action', isPressed: boolean): void {
-    const state = this.state();
-
-    if (button === 'jump') {
-      state.jump = isPressed;
-      this.isJumpPressed.set(isPressed);
-    } else {
-      state.action = isPressed;
-      this.isActionPressed.set(isPressed);
-    }
+  private setButton(button: TouchButton, isPressed: boolean): void {
+    this.state()[button] = isPressed;
+    this.pressedSignals[button].set(isPressed);
   }
 }

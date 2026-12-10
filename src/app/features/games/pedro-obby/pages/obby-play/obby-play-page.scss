@@ -1,0 +1,231 @@
+@use 'mixins' as *;
+@use '../../../pedro-maker/maker' as maker;
+
+:host {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: block;
+  overflow: hidden;
+  background: #8fd6ff;
+  touch-action: none;
+  user-select: none;
+}
+
+.stage {
+  display: block;
+  width: 100%;
+  height: 100%;
+  outline: none;
+}
+
+/* O crachá segue o boneco: o JavaScript só troca o `translate` dele a cada quadro. */
+.tag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.tag__name,
+.tag__bubble {
+  position: relative;
+  max-inline-size: 16rem;
+  margin: 0;
+}
+
+.tag__name {
+  padding: 0 0.6rem;
+  border-radius: var(--radius-pill);
+  background: rgb(42 35 80 / 80%);
+  color: #ffffff;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.tag__bubble {
+  padding: 0.35rem 0.8rem;
+  border: 3px solid maker.$ink;
+  border-radius: 1rem;
+  background: #ffffff;
+  color: maker.$ink;
+  font-weight: 800;
+  text-align: center;
+  overflow-wrap: anywhere;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 100% auto auto 50%;
+    border: 0.45rem solid transparent;
+    border-top-color: maker.$ink;
+    transform: translateX(-50%);
+  }
+}
+
+.hud {
+  position: absolute;
+  inset: max(0.75rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right)) auto max(0.75rem, env(safe-area-inset-left));
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  pointer-events: none;
+}
+
+.hud__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hud__pill {
+  @include maker.pill;
+
+  font-size: var(--text-lg);
+  font-variant-numeric: tabular-nums;
+}
+
+.hud__buttons {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.hud__button {
+  @include maker.game-button;
+
+  & {
+    pointer-events: auto;
+    padding-inline: 0.9rem;
+  }
+}
+
+.chat {
+  position: absolute;
+  top: 4.5rem;
+  left: max(0.75rem, env(safe-area-inset-left));
+  display: grid;
+  gap: 0.4rem;
+  inline-size: min(22rem, calc(100% - 1.5rem));
+}
+
+.chat__log {
+  display: grid;
+  gap: 0.15rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  pointer-events: none;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.chat__line {
+  padding: 0.15rem 0.6rem;
+  border-radius: 0.5rem;
+  background: rgb(17 17 34 / 55%);
+  color: #ffffff;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.chat__form {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.chat__input {
+  flex: 1;
+  min-inline-size: 0;
+  min-block-size: 2.75rem;
+  padding-inline: 0.75rem;
+  border: 3px solid maker.$ink;
+  border-radius: 0.75rem;
+  font: inherit;
+  font-weight: 700;
+  user-select: text;
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+}
+
+.chat__send {
+  @include maker.game-button;
+
+  & {
+    padding-inline: 0.9rem;
+    font-size: var(--text-md);
+  }
+}
+
+.flash {
+  @include maker.pill;
+
+  position: absolute;
+  inset: 30% 0 auto;
+  width: max-content;
+  max-width: calc(100% - 2rem);
+  margin: 0 auto;
+  font-size: var(--text-xl);
+  text-align: center;
+  pointer-events: none;
+}
+
+.hint {
+  @include maker.pill;
+
+  position: absolute;
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
+  left: 50%;
+  width: max-content;
+  max-width: calc(100% - 2rem);
+  margin: 0;
+  transform: translateX(-50%);
+  text-align: center;
+  opacity: 0.9;
+  pointer-events: none;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgb(17 17 34 / 55%);
+}
+
+.overlay__panel {
+  @include maker.panel;
+
+  display: grid;
+  gap: 0.75rem;
+  width: min(100%, 22rem);
+  padding: 1.5rem;
+  text-align: center;
+}
+
+.overlay__title {
+  @include maker.title-text(var(--text-3xl, 2.4rem));
+}
+
+.overlay__text {
+  margin: 0;
+  color: maker.$ink;
+  font-weight: 700;
+}
+
+.overlay__button {
+  @include maker.game-button;
+}

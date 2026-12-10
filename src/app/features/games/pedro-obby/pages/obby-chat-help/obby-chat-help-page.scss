@@ -1,0 +1,113 @@
+@use 'mixins' as *;
+@use '../../../pedro-maker/maker' as maker;
+@use '../../obby' as obby;
+
+.help {
+  display: grid;
+  gap: var(--space-4);
+
+  @include from($breakpoint-md) {
+    grid-template-columns: 1fr minmax(14rem, 18rem);
+    align-items: start;
+  }
+}
+
+.help__panel {
+  @include obby.panel;
+
+  display: grid;
+  gap: var(--space-3);
+}
+
+.help__title {
+  @include obby.section-title;
+}
+
+.help__steps {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-inline-start: 1.5rem;
+  font-size: var(--text-lg);
+}
+
+.help__note {
+  margin: 0;
+}
+
+kbd {
+  display: inline-block;
+  min-inline-size: 1.6rem;
+  padding: 0 0.35rem;
+  border: 2px solid obby.$ink;
+  border-radius: 6px;
+  background: #ffffff;
+  box-shadow: 0 2px 0 obby.$ink;
+  font-family: inherit;
+  font-weight: 800;
+  text-align: center;
+}
+
+.help__play {
+  @include maker.game-button;
+
+  & {
+    --tone: #5ccf6b;
+    --tone-dark: #36a046;
+
+    justify-self: start;
+  }
+}
+
+.help__example {
+  @include obby.panel;
+
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  background: linear-gradient(180deg, #8fd6ff 0%, #d9f2ff 100%);
+}
+
+.help__scene {
+  display: grid;
+  gap: var(--space-1, 0.25rem);
+  justify-items: center;
+}
+
+.help__bubble {
+  position: relative;
+  margin: 0 0 0.4rem;
+  padding: 0.35rem 0.8rem;
+  border: 3px solid obby.$ink;
+  border-radius: 1rem;
+  background: #ffffff;
+  font-weight: 800;
+  text-align: center;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 100% auto auto 50%;
+    border: 0.45rem solid transparent;
+    border-top-color: obby.$ink;
+    transform: translateX(-50%);
+  }
+}
+
+.help__tag {
+  margin: 0;
+  padding: 0 0.6rem;
+  border-radius: var(--radius-pill);
+  background: rgb(42 35 80 / 80%);
+  color: #ffffff;
+  font-weight: 800;
+}
+
+.help__avatar {
+  --avatar-size: 5rem;
+}
+
+.help__caption {
+  font-weight: 700;
+  text-align: center;
+}

@@ -1,0 +1,55 @@
+@use 'mixins' as *;
+@use '../pedro-maker/maker' as maker;
+
+/**
+ * Peças visuais do Pedro Obby.
+ *
+ * O mesmo vocabulário do Pedro Maker e do Pedro Harbor — contorno grosso,
+ * botões gordinhos que afundam ao toque — com o roxo e o verde dos blocos.
+ */
+
+$ink: maker.$ink;
+$purple: #6c4bd8;
+$purple-light: #c9b8ff;
+$grass: #5ccf6b;
+
+@mixin panel {
+  @include maker.panel;
+
+  padding: var(--space-4);
+  color: $ink;
+}
+
+@mixin section-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 800;
+  line-height: 1.15;
+  color: $ink;
+}
+
+/** Botão de ação dentro dos painéis: menor que o botão de menu do Maker. */
+@mixin button {
+  @include maker.game-button;
+
+  & {
+    font-size: var(--text-md);
+    padding: 0.45rem 1rem;
+  }
+}
+
+@mixin muted {
+  color: var(--text-soft);
+  font-weight: 700;
+}
+
+/** Grade de cartões que se ajusta à largura da tela. */
+@mixin card-grid($min: 9rem) {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax($min, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

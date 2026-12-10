@@ -26,8 +26,9 @@ import {
   COIN_MULTIPLIERS,
   type BossDefinition,
   type EnemyKind,
-  FLOWER_COIN_VALUES,
+  FLOWER_COIN_TENTHS,
   type FlowerCoinType,
+  formatCoinTenths,
   isEnemyKind,
   isFlowerCoinType,
   isGiantCoinType,
@@ -51,7 +52,7 @@ import { type Collectible, CollectibleSystem, type CollectibleHost, coinValue, M
 import { Enemy, ENEMY_DEFEAT_MS, WALKING_BOMB } from './enemy';
 import { type BallElement, type Fireball, FireballSystem } from './fireballs';
 import { type LockHost, LockSystem } from './locks';
-import { JUMPING_SEED, seedLanding } from './jumping-seed';
+import { JUMPING_SEED, seedLanding, transformGroundAround } from './jumping-seed';
 import { SingingPlantSystem } from './singing-plants';
 import { NoteHopSystem } from './note-hops';
 import {
@@ -244,7 +245,8 @@ export class GameSimulation implements PlayerHost, BlockHost, CollectibleHost, T
   private lives: number = LIVES.starting;
   private currentHero: HeroId;
   private coins = 0;
-  private flowerCoins = 0;
+  /** Décimos de moeda que ainda não fecharam uma moeda inteira (de 0 a 9). */
+  private coinFraction = 0;
   private readonly coinsTotal: number;
   private readonly crystalsFound: boolean[];
   private enemiesDefeated = 0;
@@ -1610,7 +1612,8 @@ export class GameSimulation implements PlayerHost, BlockHost, CollectibleHost, T
 
   /**
    * A semente foge para outro chão perto até ter fugido as vezes dela; aí
-   * deixa pegar e dá o prêmio. Sem chão por perto, ela desiste de fugir.
+   * deixa pegar, dá o prêmio e transforma o chão ao lado do herói. Sem chão
+   * por perto, ela desiste de fugir.
    */
   private touchJumpingSeed(item: Collectible): void {
     const hops = item.hops ?? 0;
@@ -1621,6 +1624,7 @@ export class GameSimulation implements PlayerHost, BlockHost, CollectibleHost, T
       this.addCoins(JUMPING_SEED.prizeCoins, item.x, item.y);
       this.effects.burst('sparkle', item.x, item.y, 16);
       this.effects.floatingText(item.x, item.y - 30, '🌱 PEGUEI!', '#9be36b');
+      this.transformGround(item);
       return;
     }
 
@@ -1632,14 +1636,38 @@ export class GameSimulation implements PlayerHost, BlockHost, CollectibleHost, T
     this.collectibles.spawn('jumping-seed', x, y, { hops: hops + 1 }, this.clockMs);
   }
 
-  /** A Moeda Flor soma no contador dela, nunca nas moedas comuns, e o multiplicador não vale para ela. */
-  private collectFlowerCoin(kind: FlowerCoinType, x: number, y: number): void {
-    const value = FLOWER_COIN_VALUES[kind];
+  /** O chão ao redor da semente pega muda para outro (terra vira areia, areia vira gelo...), com um brilho em cada coluna. */
+  private transformGround(seed: Collectible): void {
+    const span = transformGroundAround(this.grid, cellOf(seed.x), cellOf(seed.y));
 
-    this.flowerCoins += value;
+    if (!span) {
+      return;
+    }
+
+    this.effects.terrainChanged(span.fromCellX, span.toCellX);
+
+    for (const cell of span.surfaceCells) {
+      this.effects.burst('sparkle', (cell.cellX + 0.5) * TILE_SIZE, cell.cellY * TILE_SIZE, 4);
+    }
+
+    this.playSound('powerup');
+    this.emit({ type: 'mascot', text: 'A semente mudou o chão!' });
+  }
+
+  /**
+   * A Moeda Flor soma no contador das moedas pelo valor do tamanho dela, em
+   * décimos: dez pequenas fecham uma moeda inteira, que conta para a vida
+   * extra como qualquer outra. O multiplicador não vale para ela.
+   */
+  private collectFlowerCoin(kind: FlowerCoinType, x: number, y: number): void {
+    const tenths = FLOWER_COIN_TENTHS[kind];
+    const total = this.coinFraction + tenths;
+
+    this.coinFraction = total % 10;
+    this.gainCoins(Math.floor(total / 10), x, y);
     this.playSound('coin');
-    this.effects.burst('crystal', x, y, 6 + value / 5);
-    this.effects.floatingText(x, y - 30, `🌸 +${value}`, '#e9a6ff');
+    this.effects.burst('crystal', x, y, 6 + tenths / 10);
+    this.effects.floatingText(x, y - 30, `🌸 +${formatCoinTenths(tenths)}`, '#e9a6ff');
   }
 
   onCheckpoint(feetX: number, feetY: number): void {
@@ -1937,7 +1965,7 @@ export class GameSimulation implements PlayerHost, BlockHost, CollectibleHost, T
         coins: this.coins,
         crystalsFound: this.crystalsFound.filter(Boolean).length,
         crystalsTotal: this.crystalsFound.length,
-        flowerCoins: this.flowerCoins,
+        coinFraction: this.coinFraction,
         hasShield: this.player.hasShield,
         keys: this.locks.keyCount,
       },

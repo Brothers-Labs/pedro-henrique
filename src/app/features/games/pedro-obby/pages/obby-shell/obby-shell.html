@@ -1,0 +1,44 @@
+<div class="obby">
+  <header class="obby__header">
+    <a class="obby__back" routerLink="/jogos"><span aria-hidden="true">←</span> Jogos</a>
+    <h1 class="obby__title">PEDRO OBBY</h1>
+
+    <ul class="obby__status" aria-label="Seu jogo">
+      <li class="obby__player">
+        <app-obby-avatar class="obby__player-avatar" [look]="character().look" />
+        <span class="visually-hidden">Personagem escolhido:</span>
+        {{ character().name }}
+      </li>
+      <li class="obby__coins">
+        <span aria-hidden="true">🪙</span> {{ coins() }} <span class="visually-hidden">Pedrocoins</span>
+      </li>
+    </ul>
+  </header>
+
+  <nav class="obby__tabs" aria-label="Partes do obby">
+    @for (tab of tabs; track tab.path) {
+      <a
+        class="obby__tab"
+        [routerLink]="tab.path"
+        routerLinkActive="obby__tab--active"
+        [routerLinkActiveOptions]="{ exact: true }"
+        ariaCurrentWhenActive="page"
+      >
+        <span aria-hidden="true">{{ tab.emoji }}</span> {{ tab.label }}
+      </a>
+    }
+  </nav>
+
+  <div class="obby__message" aria-live="polite">
+    @if (message(); as current) {
+      <p class="obby__toast" [class.obby__toast--warning]="current.tone === 'warning'">
+        {{ current.text }}
+        <button type="button" class="obby__toast-close" (click)="dismissMessage()" aria-label="Fechar aviso">✕</button>
+      </p>
+    }
+  </div>
+
+  <div class="obby__content">
+    <router-outlet />
+  </div>
+</div>

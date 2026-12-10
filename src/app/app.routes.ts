@@ -122,6 +122,14 @@ export const routes: Routes = [
       import('./features/games/pedro-harbor/pedro-harbor.routes').then((m) => m.PEDRO_HARBOR_ROUTES),
   },
   {
+    path: 'jogos/pedro-obby',
+    data: {
+      description:
+        'Pedro Obby: crie o seu personagem de blocos, passe pelo obby com lava e peças que mexem, fale no chat e compre roupas com Pedrocoins.',
+    },
+    loadChildren: () => import('./features/games/pedro-obby/pedro-obby.routes').then((m) => m.PEDRO_OBBY_ROUTES),
+  },
+  {
     path: 'jogos',
     title: 'Jogos',
     data: {

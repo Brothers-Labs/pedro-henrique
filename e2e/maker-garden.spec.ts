@@ -26,8 +26,8 @@ test('Maker saves the pipes G and H, the flower coins, the jumping seed, the sin
     await grid.click({ position: { x, y: 112 } });
   };
 
-  await place('Portais', 'Cano G virado para a direita', 208);
-  await place('Portais', 'Cano H virado para a esquerda', 240);
+  await place('Portais', 'Cano virado para a direita', 208);
+  await place('Portais', 'Cano virado para a esquerda', 240);
   await place('Itens', 'Moeda Flor Pequena', 272);
   await place('Itens', 'Moeda Flor Média', 304);
   await place('Itens', 'Moeda Flor Grande', 336);

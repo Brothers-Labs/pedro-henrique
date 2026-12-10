@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 
 import type { CharacterPalette } from '../../config/character.config';
 import { POWER_UP_LABELS } from '../../config/object-catalog';
-import type { PowerUpKind } from '../../models/level.model';
+import { formatCoinTenths, type PowerUpKind } from '../../models/level.model';
 import type { BossHudState, HudState } from '../../models/session.model';
 import { PedroFigure } from '../pedro-figure/pedro-figure';
 
@@ -50,6 +50,19 @@ export class MakerHud {
     const { lives } = this.hud();
 
     return lives === 1 ? '1 vida' : `${lives} vidas`;
+  });
+
+  /** As moedas com o décimo das Moedas Flor pequenas, com vírgula: "12,3". */
+  protected readonly coins = computed(() => {
+    const { coins, coinFraction } = this.hud();
+
+    return formatCoinTenths(coins * 10 + coinFraction);
+  });
+
+  protected readonly coinsLabel = computed(() => {
+    const coins = this.coins();
+
+    return coins === '1' ? '1 moeda' : `${coins} moedas`;
   });
 
   protected readonly hearts = computed(() => {

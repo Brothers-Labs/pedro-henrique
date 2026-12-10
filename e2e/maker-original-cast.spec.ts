@@ -280,8 +280,8 @@ test('Maker saves warp pipes, a talking flower and a fire bar and plays the leve
     await expect(piece).toHaveAttribute('aria-pressed', 'true');
     await grid.click({ position: { x, y: 112 } });
   };
-  await place('Portais', 'Cano C vermelho', 208);
-  await place('Portais', 'Cano C vermelho', 400);
+  await place('Portais', 'Cano vermelho', 208);
+  await place('Portais', 'Cano vermelho', 400);
   await place('Decoração', 'Flor Falante', 272);
   await place('Blocos', 'Bastão de Fogo Comprido', 336);
   await page.getByRole('button', { name: 'Salvar', exact: true }).click();

@@ -276,6 +276,11 @@ export const TALL_MUSHROOM_PHYSICS = {
  * Quando o efeito acaba dentro de um buraquinho, ele continua pequeno até ter
  * espaço para crescer de novo.
  */
+/** Agachado (S ou seta para baixo), o herói fica com esta fração da altura e para de andar. */
+export const CROUCH_PHYSICS = {
+  heightScale: 0.6,
+} as const;
+
 export const MINI_MUSHROOM_PHYSICS = {
   bodyScale: 0.5,
   /** Levinho: o pulo tem esta fração da velocidade normal. */

@@ -21,7 +21,8 @@ export type GameId =
   | 'pedro-craft'
   | 'pedro-sprunks'
   | 'pedro-pedrere'
-  | 'pedro-harbor';
+  | 'pedro-harbor'
+  | 'pedro-obby';
 
 /**
  * Nome da unidade de desafio de cada jogo.

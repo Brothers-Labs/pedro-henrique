@@ -196,6 +196,17 @@ export const GAME_CATALOG: readonly GameDefinition[] = [
     challengesPerLevel: 3,
     tracksAccuracy: false,
   },
+  {
+    id: 'pedro-obby',
+    label: 'Pedro Obby',
+    emoji: '🧱',
+    color: 'purple',
+    /** Cada chegada ao fim do obby conta como um desafio vencido. */
+    tagline: 'Crie o seu personagem, passe pelo obby e fale no chat.',
+    unit: 'desafio',
+    challengesPerLevel: 3,
+    tracksAccuracy: false,
+  },
 ];
 
 const CATALOG_BY_ID = new Map(GAME_CATALOG.map((game) => [game.id, game]));

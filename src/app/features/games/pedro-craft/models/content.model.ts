@@ -70,6 +70,7 @@ export const TEXTURE_DETAILS = [
   'letter',
   'figure',
   'note',
+  'dots',
 ] as const;
 
 export type TextureDetail = (typeof TEXTURE_DETAILS)[number];
@@ -554,6 +555,8 @@ export const CREATURE_MODELS = [
   'obesity',
   'squareity',
   'pointy',
+  'curiosity',
+  'negativity',
   'maker-hero',
 ] as const;
 

@@ -487,6 +487,11 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
         items: ['flower-red', 'carrot', 'flower-yellow', 'oak-leaves', 'lapis', 'beetroot', 'coal'],
       },
       { text: 'Coloque o tapete no chão. Ele é fininho e dá para andar em cima!', items: ['carpet-red', 'carpet-blue', 'carpet-green', 'carpet-purple'], control: 'use' },
+      {
+        text: 'Lugar do Verity: 2 lãs, 1 flor amarela e 1 flor vermelha viram 2 tapetes de bolinhas coloridas, o cantinho dos bonecos.',
+        items: ['wool', 'flower-yellow', 'flower-red', 'verity-place'],
+        control: 'backpack',
+      },
     ],
     tip: 'O tapete precisa de chão firme embaixo. Se o chão sumir, o tapete cai junto.',
   },
@@ -509,7 +514,7 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
     id: 'bonecos',
     emoji: '🧸',
     title: 'Bonecos',
-    summary: 'Verity, Lovity, Obesity e Squareity passeiam de dia; Falsity, Cruelty e Pointy aparecem à noite.',
+    summary: 'Verity, Lovity, Obesity, Squareity e Curiosity passeiam de dia; Falsity, Cruelty, Pointy e Negativity aparecem à noite.',
     steps: [
       { text: 'Verity: a bolinha amarela do sorrisão. É amiga, passeia na grama de dia e às vezes deixa ouro.', items: ['gold-ingot'] },
       { text: 'Toque na Verity com o botão de usar: ela pula de alegria e fala com você!', items: ['verity'], control: 'use' },
@@ -520,8 +525,16 @@ export const HELP_TOPICS: readonly HelpTopic[] = [
       { text: 'Cruelty: a bolinha vermelha dos dentões. Aparece à noite e corre atrás de você. Use a espada!', items: ['wooden-sword'], control: 'break' },
       { text: 'Pointy: o cheio de pontas. Aparece à noite e atira flechas de longe. Um escudo ajuda!', items: ['arrow', 'shield'] },
       {
-        text: 'No modo Criativo, a Verity, a Falsity, o Cruelty e a Lovity estão na mochila. Use no chão e eles chegam mansinhos para brincar.',
-        items: ['verity', 'falsity', 'cruelty', 'lovity'],
+        text: 'Curiosity: a bolinha verde, supertriste e curiosa, com uma lágrima e um ponto de interrogação na cabeça. É amiga, aparece de dia e deixa mudas e, às vezes, esmeralda.',
+        items: ['curiosity', 'oak-sapling', 'emerald'],
+      },
+      {
+        text: 'Negativity: a bolinha preta igual a netherite, com o sinal de menos na testa. Aparece à noite, corre atrás de você e deixa carvão.',
+        items: ['negativity', 'coal'],
+      },
+      {
+        text: 'No modo Criativo, a Verity, a Falsity, o Cruelty, a Lovity, a Curiosity e a Negativity estão na mochila. Use no chão e eles chegam mansinhos para brincar.',
+        items: ['verity', 'falsity', 'cruelty', 'lovity', 'curiosity', 'negativity'],
         control: 'use',
       },
     ],
