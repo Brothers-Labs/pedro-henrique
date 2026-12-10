@@ -4,7 +4,7 @@ import { loadTestCatalog } from '../testing/craft-test-content';
 import { creatureBoxes } from './creature-models';
 
 describe('Modelos dos bonecos do PedroCraft', () => {
-  const DOLLS = ['verity', 'falsity', 'cruelty', 'lovity', 'obesity', 'squareity', 'pointy'] as const;
+  const DOLLS = ['verity', 'falsity', 'cruelty', 'lovity', 'obesity', 'squareity', 'pointy', 'curiosity', 'negativity'] as const;
   let catalog: CraftCatalog;
 
   beforeAll(async () => {
@@ -57,6 +57,34 @@ describe('Modelos dos bonecos do PedroCraft', () => {
     const bodies = ['verity', 'falsity', 'cruelty', 'lovity'].map((id) => catalog.creature(id).colors[0]);
 
     expect(bodies).toEqual(['#ffc23a', '#3356ff', '#ff3333', '#ff3cf5']);
+  });
+
+  it('cada boneco-bolinha tem um desenho próprio', () => {
+    const looks = DOLLS.map((id) => JSON.stringify(creatureBoxes(catalog.creature(id), false)));
+
+    expect(new Set(looks).size).toBe(DOLLS.length);
+  });
+
+  it('a Curiosity tem a lágrima na cara e o ponto de interrogação flutuando acima da cabeça', () => {
+    const definition = catalog.creature('curiosity');
+    const [, tear, , question] = definition.colors;
+    const boxes = creatureBoxes(definition, false);
+    const body = boxes.filter((part) => part.color === definition.colors[0]);
+    const top = Math.max(...body.map((part) => part.y + part.height / 2));
+
+    expect(boxes.some((part) => part.color === tear && part.z < 0)).withContext('a lágrima').toBeTrue();
+    expect(boxes.filter((part) => part.color === question).every((part) => part.y - part.height / 2 > top)).withContext('a interrogação').toBeTrue();
+  });
+
+  it('a Negativity tem o sinal de menos na testa, acima dos olhos', () => {
+    const definition = catalog.creature('negativity');
+    const boxes = creatureBoxes(definition, false);
+    const marks = boxes.filter((part) => part.color === definition.colors[1]);
+    const highestEye = Math.max(...boxes.filter((part) => part.color === '#ffffff').map((part) => part.y));
+    const minus = marks.reduce((highest, part) => (part.y > highest.y ? part : highest));
+
+    expect(minus.y).toBeGreaterThan(highestEye);
+    expect(minus.width).withContext('um traço deitado').toBeGreaterThan(minus.height * 3);
   });
 
   it('o Obesity segura um hambúrguer do lado de fora do corpo', () => {

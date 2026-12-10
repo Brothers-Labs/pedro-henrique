@@ -77,6 +77,9 @@ test('Craft splits the screen for two players with Maker heroes and saves player
     'Half G#.',
     'Whole Ab',
     'Whole Bb.',
+    'Lugar do Verity',
+    'Curiosity',
+    'Negativity',
   ]) {
     await expect(page.getByRole('button', { name: `Pegar ${item}`, exact: true })).toBeVisible();
   }

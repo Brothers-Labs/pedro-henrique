@@ -282,6 +282,36 @@
       "spawn": { "period": "night", "on": ["grass", "stone", "sand"], "groupMin": 1, "groupMax": 1, "weight": 1.5 }
     },
     {
+      "id": "curiosity",
+      "name": "Curiosity",
+      "temperament": "passive",
+      "health": 8,
+      "speed": 1.1,
+      "behavior": "grazer",
+      "model": "curiosity",
+      "colors": ["#4caf50", "#5ec8ff", "#1f1f1f", "#ffe066"],
+      "width": 0.8,
+      "height": 1.1,
+      "drops": "curiosity",
+      "spawn": { "period": "day", "on": ["grass", "dirt"], "groupMin": 1, "groupMax": 1, "weight": 2 }
+    },
+    {
+      "id": "negativity",
+      "name": "Negativity",
+      "temperament": "hostile",
+      "health": 12,
+      "speed": 1.5,
+      "damage": 1,
+      "attackCooldownMs": 1200,
+      "behavior": "chaser",
+      "model": "negativity",
+      "colors": ["#4a4549", "#8a7f86"],
+      "width": 0.8,
+      "height": 1.1,
+      "drops": "negativity",
+      "spawn": { "period": "night", "on": ["grass", "dirt", "stone"], "groupMin": 1, "groupMax": 1, "weight": 1.5 }
+    },
+    {
       "id": "boneco-pedro",
       "name": "Pedro",
       "temperament": "passive",

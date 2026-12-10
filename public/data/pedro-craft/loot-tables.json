@@ -71,6 +71,7 @@
     { "id": "carpet-purple", "entries": [{ "item": "carpet-purple" }] },
     { "id": "carpet-black", "entries": [{ "item": "carpet-black" }] },
     { "id": "carpet-blue", "entries": [{ "item": "carpet-blue" }] },
+    { "id": "verity-place", "entries": [{ "item": "verity-place" }] },
     { "id": "white-block", "entries": [{ "item": "white-block" }] },
     { "id": "letter-a", "entries": [{ "item": "letter-a" }] },
     { "id": "letter-b", "entries": [{ "item": "letter-b" }] },
@@ -301,6 +302,8 @@
     { "id": "cruelty", "entries": [{ "item": "coal", "min": 1, "max": 2 }, { "item": "bone", "chance": 0.5 }] },
     { "id": "obesity", "entries": [{ "item": "fries", "min": 1, "max": 2 }, { "item": "hamburger", "chance": 0.3 }] },
     { "id": "squareity", "entries": [{ "item": "stone-bricks", "min": 1, "max": 2 }, { "item": "iron-ingot", "chance": 0.2 }] },
-    { "id": "pointy", "entries": [{ "item": "arrow", "min": 1, "max": 3 }, { "item": "flint", "chance": 0.5 }] }
+    { "id": "pointy", "entries": [{ "item": "arrow", "min": 1, "max": 3 }, { "item": "flint", "chance": 0.5 }] },
+    { "id": "curiosity", "entries": [{ "item": "oak-sapling", "min": 1, "max": 2 }, { "item": "emerald", "chance": 0.2 }] },
+    { "id": "negativity", "entries": [{ "item": "coal", "min": 1, "max": 2 }, { "item": "obsidian", "chance": 0.2 }] }
   ]
 }

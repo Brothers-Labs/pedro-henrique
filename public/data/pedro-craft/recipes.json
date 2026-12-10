@@ -93,6 +93,7 @@
     { "id": "carpet-purple", "type": "shapeless", "station": "hand", "ingredients": [{ "item": "wool", "count": 2 }, { "item": "beetroot" }], "output": { "item": "carpet-purple", "count": 3 } },
     { "id": "carpet-black", "type": "shapeless", "station": "hand", "ingredients": [{ "item": "wool", "count": 2 }, { "item": "coal" }], "output": { "item": "carpet-black", "count": 3 } },
     { "id": "carpet-blue", "type": "shapeless", "station": "hand", "ingredients": [{ "item": "wool", "count": 2 }, { "item": "lapis" }], "output": { "item": "carpet-blue", "count": 3 } },
+    { "id": "verity-place", "type": "shapeless", "station": "hand", "ingredients": [{ "item": "wool", "count": 2 }, { "item": "flower-yellow" }, { "item": "flower-red" }], "output": { "item": "verity-place", "count": 2 } },
     { "id": "white-block", "type": "shaped", "station": "hand", "pattern": ["SS", "SS"], "key": { "S": "sand" }, "output": { "item": "white-block", "count": 4 } },
     { "id": "letter-a", "type": "shapeless", "station": "hand", "ingredients": [{ "item": "white-block" }], "output": { "item": "letter-a" } },
     { "id": "letter-b", "type": "shapeless", "station": "hand", "ingredients": [{ "item": "letter-a" }], "output": { "item": "letter-b" } },
